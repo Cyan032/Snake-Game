@@ -74,6 +74,8 @@
   .tb { flex: 1 0 auto; min-width: 66px; border: 0; border-radius: 12px; padding: 6px 8px 5px; background: rgba(255,255,255,.12); color: #fff; cursor: pointer;
     font: 600 13px 'Fredoka', sans-serif; display: flex; flex-direction: column; align-items: center; gap: 2px; position: relative; overflow: hidden; }
   .tb i { width: 22px; height: 22px; border-radius: 7px; box-shadow: inset 0 -3px 0 rgba(0,0,0,.25); }
+  .tb img { width: 40px; height: 40px; margin: -4px 0 -2px; filter: drop-shadow(0 2px 2px rgba(0,0,0,.25)); }
+  .tb:disabled img { filter: grayscale(1); }
   .tb small { font-size: 12px; color: #ffe082; }
   .tb.on { background: #fff; color: #203018; } .tb.on small { color: #8a6d00; }
   .tb.poor small { color: #ff8a80; }
@@ -126,7 +128,7 @@
       <button class="btn primary" id="start" type="button">Spielen</button>
     </div>
     <p class="keys">Turm unten wählen, dann aufs Feld tippen. Turm antippen: verbessern, Ziel wählen, verkaufen.<br>
-      1–5 Türme · Q W E Fähigkeiten · Leertaste nächste Welle · F Tempo · Esc Menü</p>
+      1–5 Türme · Q W E Fähigkeiten · R Dynamit (sprengt Felsen und Bäume) · Leertaste nächste Welle · F Tempo · Esc Menü</p>
   </div>
 </div>
 
@@ -168,6 +170,7 @@
     { id: 'air', name: 'Luftschlag', key: 'Q', cd: 45, lvl: 2, color: '#e53935' },
     { id: 'mine', name: 'Mine', key: 'W', cd: 20, lvl: 4, color: '#6d4c41' },
     { id: 'wall', name: 'Barrikade', key: 'E', cd: 35, lvl: 6, color: '#8d6e63' },
+    { id: 'dyn', name: 'Dynamit', key: 'R', cd: 2, lvl: 1, color: '#d84315', cost: 40 },
   ];
   // ---------- Zombies ----------
   const ZT = {
@@ -227,7 +230,7 @@
 
   // ---------- Spielzustand ----------
   let map, world, pathCells, buildable, deco, towers, zombies, shots, fx, coins, lives, wave, spawnQ, spawnT, between, betweenT, state = 'ready', speed = 1, t = 0;
-  let sel = null, buildType = -1, armed = -1, abilCd = [0, 0, 0], mines, walls, wavesCleared = 0, earnedXp = 0, toastMsg = null;
+  let sel = null, buildType = -1, armed = -1, abilCd = [0, 0, 0, 0], mines, walls, strikes = [], blasts = [], wavesCleared = 0, earnedXp = 0, toastMsg = null;
   function rasterize(path) {
     const cells = [];
     for (let i = 0; i < path.length - 1; i++) {
@@ -243,14 +246,14 @@
     // Deko-Steine und Büsche (fest pro Karte), dort kann man nicht bauen
     deco = new Map(); let seed = v('map') * 97 + 13;
     const rnd = () => ((seed = (seed * 9301 + 49297) % 233280) / 233280);
-    for (let i = 0; i < 9; i++) { const x = Math.floor(rnd() * (COLS - 1)), y = Math.floor(rnd() * ROWS), k = y * COLS + x; if (!pathCells.has(k) && !(x === HOUSE[0] && y === HOUSE[1])) deco.set(k, rnd() < 0.5 ? 'rock' : 'bush'); }
-    towers = []; zombies = []; shots = []; fx = []; mines = []; walls = [];
+    for (let i = 0; i < 16; i++) { const x = 1 + Math.floor(rnd() * (COLS - 2)), y = Math.floor(rnd() * ROWS), k = y * COLS + x, r = rnd(); if (!pathCells.has(k) && !(x === HOUSE[0] && y === HOUSE[1])) deco.set(k, r < 0.4 ? 'rock' : r < 0.8 ? 'tree' : 'bush'); }
+    towers = []; zombies = []; shots = []; fx = []; mines = []; walls = []; strikes = []; blasts = [];
     coins = v('start'); lives = 20; wave = 0; wavesCleared = 0; spawnQ = []; between = true; betweenT = 0; earnedXp = 0;
-    abilCd = [0, 0, 0]; sel = null; armed = -1; buildType = -1; state = 'ready';
+    abilCd = [0, 0, 0, 0]; sel = null; armed = -1; buildType = -1; state = 'ready';
     hideTPanel(); hud(); buildBar(); resize(); buildMap3D();
   }
   const isPath = (x, y) => pathCells.has(y * COLS + x);
-  const canBuild = (x, y) => x >= 0 && y >= 0 && x < COLS && y < ROWS && !isPath(x, y) && !deco.has(y * COLS + x) && !(x === HOUSE[0] && y === HOUSE[1]) && !towers.some((tw) => tw.x === x && tw.y === y);
+  const canBuild = (x, y) => x >= 1 && y >= 0 && x < COLS && y < ROWS && !isPath(x, y) && !deco.has(y * COLS + x) && !(x === HOUSE[0] && y === HOUSE[1]) && !towers.some((tw) => tw.x === x && tw.y === y);
 
   // ---------- Wellen ----------
   function makeWave(n) {
@@ -269,13 +272,14 @@
     if (!between) return;
     // früher starten gibt Bonus
     if (wave > 0 && betweenT > 0) { const bonus = Math.ceil(betweenT); coins += bonus; floatText('+' + bonus + ' Bonus', COLS / 2, 1, '#ffd54f'); }
-    wave++; spawnQ = makeWave(wave); spawnT = 0; between = false; beep(220, 0.25, 'sawtooth', 0.05); hud();
+    wave++; spawnQ = makeWave(wave); spawnT = 0; between = false; sfx('wave'); hud();
   }
   function spawnZombie(type) {
     const Z = ZT[type], scale = Math.pow(1.12, wave - 1) * v('diff');
     const path = map.paths[Math.floor(Math.random() * map.paths.length)];
-    const z = { type, hp: Z.hp * scale, max: Z.hp * scale, sp: Z.sp * (0.92 + Math.random() * 0.16), path, seg: 0, x: path[0][0] + 0.5, y: path[0][1] + 0.5, dist: 0, slow: 0, slowF: 0, burn: 0, burnDps: 0, wob: Math.random() * 6, stop: 0 };
+    const z = { type, hp: Z.hp * scale, max: Z.hp * scale, sp: Z.sp * (0.92 + Math.random() * 0.16), path, seg: 0, x: Math.max(0, Math.min(COLS - 1, path[0][0])) + 0.5, y: Math.max(0, Math.min(ROWS - 1, path[0][1])) + 0.5, dist: 0, slow: 0, slowF: 0, burn: 0, burnDps: 0, wob: Math.random() * 6, stop: 0 };
     if (Z.fly) { z.fly = true; z.tx = HOUSE[0] + 0.5; z.ty = HOUSE[1] + 0.5; }
+    z.spawnT = 0.5; // kurz aus dem Tor auftauchen
     zombies.push(z);
   }
 
@@ -290,13 +294,13 @@
     z.dead = true; const Z = ZT[z.type];
     coins += Z.coin; earnedXp += Z.xp; addXp(Z.xp);
     for (let i = 0; i < 8; i++) fx.push({ kind: 'bit', x: z.x, y: z.y, vx: (Math.random() - 0.5) * 3, vy: (Math.random() - 0.5) * 3, life: 0.5, c: Z.col });
-    if (z.type === 'boss') { beep(90, 0.6, 'sawtooth', 0.08); for (let i = 0; i < 4; i++) { spawnZombie('runner'); const r = zombies[zombies.length - 1]; Object.assign(r, { path: z.path, seg: z.seg, x: z.x + (Math.random() - 0.5) * 0.4, y: z.y + (Math.random() - 0.5) * 0.4, dist: z.dist }); } }
-    else beep(520 + Math.random() * 120, 0.05, 'square', 0.025);
+    if (z.type === 'boss') { sfx('bossdie'); for (let i = 0; i < 4; i++) { spawnZombie('runner'); const r = zombies[zombies.length - 1]; Object.assign(r, { path: z.path, seg: z.seg, x: z.x + (Math.random() - 0.5) * 0.4, y: z.y + (Math.random() - 0.5) * 0.4, dist: z.dist }); } }
+    else sfx('die');
     hud();
   }
   function addXp(n) {
     const before = level(); put('zombie.xp', get('zombie.xp', 0) + n); const after = level();
-    if (after > before) { const u = UNLOCKS.filter(([l]) => l === after).map(([, n2]) => n2); toastMsg = { text: 'Spiel-Level ' + after + (u.length ? ' · Neu: ' + u.join(', ') : ''), t: 3 }; beep(880, 0.3, 'triangle', 0.06); buildBar(); }
+    if (after > before) { const u = UNLOCKS.filter(([l]) => l === after).map(([, n2]) => n2); toastMsg = { text: 'Spiel-Level ' + after + (u.length ? ' · Neu: ' + u.join(', ') : ''), t: 3 }; sfx('level'); buildBar(); }
   }
   const inRange = (tw, z, r) => Math.hypot(z.x - (tw.x + 0.5), z.y - (tw.y + 0.5)) <= r;
   function pickTarget(tw, T) {
@@ -309,7 +313,7 @@
   function fire(tw) {
     const T = TOWERS[tw.type], z = pickTarget(tw, T); if (!z) return false;
     tw.ang = Math.atan2(z.y - tw.y - 0.5, z.x - tw.x - 0.5);
-    tw.recoil = 1; tw.flash = 1; tw.shotIdx = (tw.shotIdx || 0) + 1; tw.tgt = z; if (T.id === 'fire') tw.firing = 0.6;
+    sfx(T.id); tw.recoil = 1; tw.flash = 1; tw.shotIdx = (tw.shotIdx || 0) + 1; tw.tgt = z; if (T.id === 'fire') tw.firing = 0.6;
     const d = T.dmg[tw.lv], sx = tw.x + 0.5, sy2 = tw.y + 0.5;
     if (T.id === 'cannon') shots.push({ x: sx, y: sy2, tx: z.x, ty: z.y, sp: 7, dmg: d, splash: T.splash[tw.lv] });
     else if (T.id === 'fire') {
@@ -319,17 +323,23 @@
       hurt(z, d, T.id === 'sniper', T.id === 'sniper' ? 0.45 : 0.08);
       if (T.id === 'frost') { z.slow = 1.5; z.slowF = T.slow[tw.lv]; }
       fx.push({ kind: T.id === 'frost' ? 'frost' : 'tracer', x: sx, y: sy2, tx: z.x, ty: z.y, life: T.id === 'sniper' ? 0.25 : 0.08, c: T.id === 'frost' ? '#7fe6ff' : T.id === 'sniper' ? '#e1c6ff' : '#fff59d' });
-      if (T.id === 'sniper') beep(1200, 0.08, 'square', 0.03);
+
     }
     return true;
   }
 
   function step(dt) {
     t += dt;
-    for (let i = 0; i < 3; i++) abilCd[i] = Math.max(0, abilCd[i] - dt);
+    for (let i = 0; i < ABIL.length; i++) abilCd[i] = Math.max(0, abilCd[i] - dt);
     for (const f of fx) { f.life -= dt; if (f.kind === 'bit') { f.x += f.vx * dt; f.y += f.vy * dt; } }
     fx = fx.filter((f) => f.life > 0);
     walls = walls.filter((w) => (w.t -= dt) > 0);
+    // Luftschlag: nach dem Überflug schlagen drei Bomben nebeneinander ein
+    for (const st of strikes) { st.t += dt; if (!st.hit && st.t >= 1.05) { st.hit = true; for (const o of [-0.7, 0, 0.7]) boom(st.x + o, st.y, 1.0, st.dmg, false, true); shake = 0.35; } }
+    strikes = strikes.filter((st) => st.t < 1.8);
+    // Dynamit: kurze Zündschnur, dann ist der Fels oder Baum weg
+    for (const bl of blasts) { bl.t += dt; if (!bl.done && bl.t >= 0.9) { bl.done = true; deco.delete(bl.k); boom(bl.x + 0.5, bl.y + 0.5, 0.9, 60, true, true); fx.push({ kind: 'debris', x: bl.x + 0.5, y: bl.y + 0.5, deco: bl.kind, life: 0.1 }); shake = 0.3; } }
+    blasts = blasts.filter((bl) => bl.t < 1.2);
     if (toastMsg && (toastMsg.t -= dt) <= 0) toastMsg = null;
     if (state !== 'play') return;
     // Wellen-Ablauf
@@ -373,12 +383,12 @@
     }
     shots = shots.filter((s) => !s.done);
   }
-  function boom(x, y, r, dmg, groundOnly) {
+  function boom(x, y, r, dmg, groundOnly, big) {
     for (const z of zombies) if (!z.dead && (!groundOnly || !z.fly) && Math.hypot(z.x - x, z.y - y) <= r) hurt(z, dmg, false, 0.35);
-    fx.push({ kind: 'boom', x, y, r, life: 0.35 }); beep(120, 0.15, 'sawtooth', 0.04);
+    fx.push({ kind: 'boom', x, y, r, life: 0.35 }); sfx(big ? 'bigboom' : 'boom');
   }
   function reach(z) {
-    z.dead = true; lives -= z.type === 'boss' ? 5 : 1; shake = 0.25; beep(150, 0.2, 'square', 0.05); hud();
+    z.dead = true; lives -= z.type === 'boss' ? 5 : 1; shake = 0.25; sfx('house'); hud();
     if (lives <= 0) { lives = 0; gameOver(); }
   }
   let shake = 0;
@@ -386,7 +396,7 @@
 
   function endXp() { window.Arcadia && Arcadia.xp(Math.min(120, 5 + wavesCleared * 3), 'Zombie Defense'); }
   function gameOver() {
-    state = 'over'; beep(110, 0.8, 'sawtooth', 0.07); endXp();
+    state = 'over'; sfx('lose'); endXp();
     if (rec()) { const r = get('zombie.rec', 0); if (wavesCleared > r) put('zombie.rec', wavesCleared); }
     setTimeout(() => { if (state === 'over' && !menuOpen()) openMenu(); }, 1400);
   }
@@ -394,7 +404,7 @@
     state = 'won'; endXp();
     const st = lives >= 18 ? 3 : lives >= 10 ? 2 : 1, all = stars(), i = v('map');
     all[i] = Math.max(all[i] || 0, st); put('zombie.stars', all);
-    [523, 659, 784, 1047].forEach((f, k) => setTimeout(() => beep(f, 0.18), k * 120));
+    sfx('win');
     toastMsg = { text: 'Gewonnen! ' + '★'.repeat(st), t: 4 };
     setTimeout(() => { if (state === 'won' && !menuOpen()) openMenu(); }, 1800);
   }
@@ -402,15 +412,21 @@
   // ---------- Bauen, Verbessern, Fähigkeiten ----------
   function build(x, y) {
     const T = TOWERS[buildType]; if (!T || !towerOpen(T) || !canBuild(x, y)) return false;
-    if (coins < T.cost) { floatText('Zu wenig Coins', x + 0.5, y + 0.5, '#ff8a80'); beep(150, 0.08, 'square', 0.03); return true; }
+    if (coins < T.cost) { floatText('Zu wenig Coins', x + 0.5, y + 0.5, '#ff8a80'); sfx('no'); return true; }
     coins -= T.cost; towers.push({ type: buildType, x, y, lv: 0, cd: 0, ang: 0, target: 0, spent: T.cost });
-    beep(330, 0.08); hud(); return true;
+    sfx('build'); hud(); return true;
   }
   function useAbility(i, x, y) {
     const a = ABIL[i]; if (!a || abilCd[i] > 0 || !abilOpen(a)) return;
-    if (a.id === 'air') { boom(x + 0.5, y + 0.5, 1.7, 160 * Math.pow(1.08, wave), false); fx.push({ kind: 'boom', x: x + 0.5, y: y + 0.5, r: 1.7, life: 0.6 }); }
-    else if (a.id === 'mine') { if (!isPath(x, y)) return floatText('Nur auf den Weg', x + 0.5, y + 0.5, '#ff8a80'); mines.push({ x, y }); }
-    else { if (!isPath(x, y)) return floatText('Nur auf den Weg', x + 0.5, y + 0.5, '#ff8a80'); walls.push({ x, y, t: 6 }); }
+    if (a.id === 'air') { strikes.push({ x: x + 0.5, y: y + 0.5, t: 0, dmg: 160 * Math.pow(1.08, wave) }); sfx('plane'); }
+    else if (a.id === 'dyn') {
+      const k = y * COLS + x;
+      if (!deco.has(k)) return floatText('Nur auf Felsen oder Bäume', x + 0.5, y + 0.5, '#ff8a80');
+      if (coins < a.cost) return floatText('Zu wenig Coins', x + 0.5, y + 0.5, '#ff8a80');
+      coins -= a.cost; blasts.push({ x, y, k, kind: deco.get(k), t: 0 }); sfx('fuse'); hud();
+    }
+    else if (a.id === 'mine') { if (!isPath(x, y)) return floatText('Nur auf den Weg', x + 0.5, y + 0.5, '#ff8a80'); mines.push({ x, y }); sfx('build'); }
+    else { if (!isPath(x, y)) return floatText('Nur auf den Weg', x + 0.5, y + 0.5, '#ff8a80'); walls.push({ x, y, t: 6 }); sfx('build'); }
     abilCd[i] = a.cd; armed = -1; buildBar();
   }
   function showTPanel(tw) {
@@ -423,8 +439,8 @@
     const r = cv.getBoundingClientRect(), [qx, qy] = toScreen(tw.x + 0.5, tw.y + 0.5, 0.5), px = r.left + qx + cell * 0.5, py = r.top + qy - cell;
     p.style.left = Math.max(8, Math.min(innerWidth - 228, px + 8)) + 'px'; p.style.top = Math.max(8, Math.min(innerHeight - p.offsetHeight - 8, py)) + 'px';
     p.querySelectorAll('#tp-tg button').forEach((b) => (b.onclick = () => { tw.target = +b.dataset.i; showTPanel(tw); }));
-    $('tp-up').onclick = () => { if (tw.lv < 2 && coins >= up) { coins -= up; tw.spent += up; tw.lv++; beep(660, 0.12, 'triangle', 0.06); hud(); showTPanel(tw); } };
-    $('tp-sell').onclick = () => { coins += Math.floor(tw.spent * 0.7); towers = towers.filter((o) => o !== tw); hideTPanel(); hud(); beep(260, 0.08); };
+    $('tp-up').onclick = () => { if (tw.lv < 2 && coins >= up) { coins -= up; tw.spent += up; tw.lv++; sfx('upgrade'); hud(); showTPanel(tw); } };
+    $('tp-sell').onclick = () => { coins += Math.floor(tw.spent * 0.7); towers = towers.filter((o) => o !== tw); hideTPanel(); hud(); sfx('sell'); };
   }
   function hideTPanel() { sel = null; $('tpanel').classList.add('hidden'); }
 
@@ -442,7 +458,8 @@
     TOWERS.forEach((T, i) => {
       const b = document.createElement('button'); b.type = 'button'; b.className = 'tb' + (buildType === i ? ' on' : ''); b.dataset.t = i;
       const open = towerOpen(T);
-      b.innerHTML = `<i style="background:${T.color}"></i>${T.name}<small>${open ? T.cost : '🔒 Lv ' + T.lvl}</small>`;
+      if (!ICONS) ICONS = makeIcons();
+      b.innerHTML = `${ICONS.towers[i] ? `<img src="${ICONS.towers[i]}" alt="">` : `<i style="background:${T.color}"></i>`}${T.name}<small>${open ? T.cost : '🔒 Lv ' + T.lvl}</small>`;
       b.disabled = !open; b.onclick = () => { armed = -1; buildType = buildType === i ? -1 : i; hideTPanel(); buildBar(); };
       bar.appendChild(b);
     });
@@ -450,7 +467,7 @@
     ABIL.forEach((a, i) => {
       const b = document.createElement('button'); b.type = 'button'; b.className = 'tb' + (armed === i ? ' on' : ''); b.dataset.a = i;
       const open = abilOpen(a);
-      b.innerHTML = `<i style="background:${a.color};border-radius:50%"></i>${a.name}<small>${open ? a.key : '🔒 Lv ' + a.lvl}</small><span class="cd" style="height:${(abilCd[i] / a.cd) * 100}%"></span>`;
+      b.innerHTML = `<img src="${ICONS.abil[i]}" alt="">${a.name}<small>${open ? (a.cost ? a.cost + ' · ' + a.key : a.key) : '🔒 Lv ' + a.lvl}</small><span class="cd" style="height:${(abilCd[i] / a.cd) * 100}%"></span>`;
       b.disabled = !open; b.onclick = () => { if (abilCd[i] > 0) return; buildType = -1; armed = armed === i ? -1 : i; hideTPanel(); buildBar(); };
       bar.appendChild(b);
     });
@@ -560,12 +577,13 @@
   const rnd = (a, b) => a + Math.random() * (b - a);
 
   let mapGroup = null;
-  const R3 = { towers: new Map(), zombies: new Map(), shots: new Map(), fx: new Map(), mines: new Map(), walls: new Map(), dying: [] };
+  const R3 = { towers: new Map(), zombies: new Map(), shots: new Map(), fx: new Map(), mines: new Map(), walls: new Map(), blasts: new Map(), strikes: new Map(), dying: [] };
 
   // ---------- Karte: ein Boden mit runden Erdwegen, Raster nur beim Bauen ----------
   function buildMap3D() {
     if (mapGroup) scene.remove(mapGroup);
-    for (const k of ['towers', 'zombies', 'shots', 'fx', 'mines', 'walls']) { for (const o of R3[k].values()) { scene.remove(o); if (o.userData && o.userData.bar) scene.remove(o.userData.bar); } R3[k].clear(); }
+    for (const k of ['towers', 'zombies', 'shots', 'fx', 'mines', 'walls', 'blasts']) { for (const o of R3[k].values()) { scene.remove(o); if (o.userData && o.userData.bar) scene.remove(o.userData.bar); if (o.userData && o.userData.laser) scene.remove(o.userData.laser); } R3[k].clear(); }
+    for (const o of R3.strikes.values()) { scene.remove(o.pl); o.bombs.forEach((bb) => scene.remove(bb.b)); } R3.strikes.clear();
     R3.dying.forEach((d) => scene.remove(d.obj)); R3.dying = []; PA.clear(); PN.clear();
     const P = PAL[map.world]; mapGroup = new T3.Group(); scene.add(mapGroup);
     scene.background = new T3.Color(P.bg);
@@ -594,19 +612,28 @@
     // Eingänge: dunkle runde Tore
     for (const p of map.paths) { const [ex0, ey0] = p[0], ex = Math.max(0, Math.min(COLS - 1, ex0)), ey = Math.max(0, Math.min(ROWS - 1, ey0));
       const d = plain(G.disc, lam(0x3b2a3f), 0.38, 0.38, 1, false); d.rotation.x = -Math.PI / 2; d.position.set(WX(ex) + 0.5, 0.01, WZ(ey) + 0.5); mapGroup.add(d); }
-    // Deko: runde Steine, Büsche, Knochen
-    for (const [k, d] of deco) { const gx = k % COLS, gy = Math.floor(k / COLS), cx = WX(gx) + 0.5, cz = WZ(gy) + 0.5;
-      if (d === 'rock') { const r = part(G.sph, lam(0xb7b2a6), 0.24, 0.17, 0.2, 0.04); r.position.set(cx, 0.1, cz); r.rotation.y = k; mapGroup.add(r); const r3 = part(G.sph, lam(0xa9a397), 0.12, 0.09, 0.11, 0.03); r3.position.set(cx + 0.2, 0.06, cz + 0.12); mapGroup.add(r3); }
-      else { for (const [ox, oz, s] of [[-0.12, 0.05, 0.2], [0.13, 0, 0.22], [0, -0.12, 0.19]]) { const b = part(G.sph, lam(P.bush), s, s * 0.85, s, 0.035); b.position.set(cx + ox, 0.14, cz + oz); mapGroup.add(b); } } }
+    // Deko: Felsen (kantig mit Struktur), Bäume, Büsche, Knochen – Felsen, Bäume und Büsche lassen sich sprengen
+    R3.deco = new Map();
+    for (const [k, d] of deco) { const o = makeDeco(d, k, P); o.position.x += WX(k % COLS) + 0.5; o.position.z += WZ(Math.floor(k / COLS)) + 0.5; mapGroup.add(o); R3.deco.set(k, o); }
     for (let i = 0; i < 5; i++) { const bx = Math.floor(r2() * COLS), by = Math.floor(r2() * ROWS); if (isPath(bx, by) || deco.has(by * COLS + bx)) continue;
       const bone = new T3.Group(), bm = lam(0xf3ecdc); bone.add(plain(G.cyl, bm, 0.025, 0.24, 0.025)); for (const s of [-1, 1]) for (const o of [-1, 1]) { const e = plain(G.sph, bm, 0.035, 0.035, 0.035); e.position.set(o * 0.025, s * 0.12, 0); bone.add(e); }
       bone.rotation.set(Math.PI / 2, 0, r2() * 3); bone.position.set(WX(bx) + 0.2 + r2() * 0.6, 0.03, WZ(by) + 0.2 + r2() * 0.6); mapGroup.add(bone); }
-    // Haus
-    const [hx, hy] = HOUSE, house = new T3.Group(); house.position.set(WX(hx) + 0.5, 0, WZ(hy) + 0.5);
-    const body = part(G.rbox2, lam(0xf3e7cf), 0.78, 0.55, 0.78, 0.04); body.position.y = 0.28; house.add(body);
-    const roof = part(G.cone, lam(0xd9604a), 0.68, 0.45, 0.68, 0.04); roof.position.y = 0.78; roof.rotation.y = Math.PI / 4; house.add(roof);
-    const door = plain(G.rbox2, lam(0x8a5a36), 0.05, 0.3, 0.2, false); door.position.set(-0.4, 0.17, 0); house.add(door);
-    const win2 = plain(G.rbox2, lam(0x9fd3e6), 0.05, 0.14, 0.14, false); win2.position.set(-0.4, 0.34, 0.24); house.add(win2);
+    // Haus: Steinsockel, Fachwerk, Ziegeldach mit Überstand, Schornstein, Tür und Fenster, kleiner Zaun
+    const [hx, hy] = HOUSE, house = new T3.Group(); house.position.set(WX(hx) + 0.5, 0, WZ(hy) + 0.5); house.rotation.y = Math.PI;
+    const sock = part(G.rbox2, lam(0xa59d8f), 0.84, 0.1, 0.8, 0.03); sock.position.y = 0.05; house.add(sock);
+    const wall = part(G.rbox2, lam(0xf6ead2), 0.76, 0.42, 0.72, 0.035); wall.position.y = 0.31; house.add(wall);
+    for (const [x, z, w, d] of [[0.385, 0, 0.02, 0.74], [-0.385, 0, 0.02, 0.74], [0, 0.365, 0.78, 0.02], [0, -0.365, 0.78, 0.02]]) { const beam = plain(G.box, WOOD2, w, 0.05, d, false); beam.position.set(x, 0.5, z); house.add(beam); const beam2 = plain(G.box, WOOD2, w, 0.04, d, false); beam2.position.set(x, 0.14, z); house.add(beam2); }
+    for (const [x, z] of [[0.385, 0.365], [-0.385, 0.365], [0.385, -0.365], [-0.385, -0.365]]) { const post = plain(G.box, WOOD2, 0.05, 0.42, 0.05); post.position.set(x, 0.31, z); house.add(post); }
+    const roofShape = new T3.Shape(); roofShape.moveTo(-0.5, 0); roofShape.lineTo(0.5, 0); roofShape.lineTo(0, 0.42); roofShape.lineTo(-0.5, 0);
+    const roofGeo = new T3.ExtrudeGeometry(roofShape, { depth: 0.92, bevelEnabled: false }); roofGeo.translate(0, 0, -0.46);
+    const roof = part(roofGeo, lam(0xc8553f), 1, 1, 1, 0.03); roof.position.y = 0.52; house.add(roof);
+    for (let i = 0; i < 4; i++) { const row = plain(G.box, lam(0xa8432f), 0.02, 0.02, 0.93, false); row.position.set(-0.38 + i * 0.1, 0.56 + i * 0.08, 0); house.add(row); const row2 = row.clone(); row2.position.x = 0.38 - i * 0.1; house.add(row2); }
+    const chim = part(G.rbox2, lam(0x9b8b7c), 0.12, 0.3, 0.12, 0.025); chim.position.set(0.2, 0.82, 0.18); house.add(chim);
+    R3.chimney = chim;
+    const door = part(G.rbox2, lam(0x8a5a36), 0.04, 0.26, 0.18, 0.02); door.position.set(0.39, 0.22, 0); house.add(door);
+    const knob = plain(G.sph, GOLD, 0.015, 0.015, 0.015); knob.position.set(0.415, 0.22, 0.05); house.add(knob);
+    for (const z of [-0.22, 0.22]) { const fr = part(G.rbox2, lam(0xffffff), 0.03, 0.14, 0.14, 0.015); fr.position.set(0.39, 0.34, z); house.add(fr); const gl2 = plain(G.box, lam(0x9fd3e6, { emissive: 0x23495a }), 0.035, 0.1, 0.1, false); gl2.position.set(0.39, 0.34, z); house.add(gl2); }
+    for (let i = 0; i < 5; i++) { const fp = part(G.rbox2, lam(0xe9dcc0), 0.04, 0.16, 0.04, 0.015); fp.position.set(0.48, 0.08, -0.36 + i * 0.18); if (Math.abs(fp.position.z) < 0.1) continue; house.add(fp); }
     mapGroup.add(house);
     // Reichweiten-Ring und Bau-Vorschau
     R3.range = plain(G.ring, new T3.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.85, side: T3.DoubleSide }), 1, 1, 1, false);
@@ -617,45 +644,166 @@
     R3.hover.visible = false; mapGroup.add(R3.hover);
   }
 
+  // ---------- Deko-Modelle ----------
+  // Felsbrocken: Ikosaeder mit zufällig verschobenen Ecken, kantig schattiert, oben heller
+  function rockGeo(seed) {
+    const g = new T3.IcosahedronGeometry(1, 1), p = g.attributes.position, v = new T3.Vector3(), seen = new Map();
+    let sd = seed; const r = () => ((sd = (sd * 9301 + 49297) % 233280) / 233280);
+    for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); const key = v.x.toFixed(3) + v.y.toFixed(3) + v.z.toFixed(3); if (!seen.has(key)) seen.set(key, 0.78 + r() * 0.36); const f = seen.get(key); p.setXYZ(i, v.x * f, v.y * f * (v.y > 0 ? 0.85 : 0.6), v.z * f); }
+    g.computeVertexNormals(); return g;
+  }
+  const ROCKM = [lam(0x9c9a92, { flatShading: true }), lam(0x8a887f, { flatShading: true }), lam(0xb3afa5, { flatShading: true })];
+  function makeDeco(d, k, P) {
+    const g = new T3.Group(); g.userData.kind = d;
+    if (d === 'rock') {
+      const big = new T3.Mesh(rockGeo(k * 7 + 1), ROCKM[k % 3]); big.scale.set(0.27, 0.24, 0.25); big.position.y = 0.12; big.rotation.y = k; big.castShadow = big.receiveShadow = true; g.add(big);
+      const o1 = new T3.Mesh(big.geometry, OUT); o1.scale.set(0.29, 0.26, 0.27); o1.position.copy(big.position); o1.rotation.copy(big.rotation); g.add(o1);
+      const sm = new T3.Mesh(rockGeo(k * 13 + 5), ROCKM[(k + 1) % 3]); sm.scale.set(0.13, 0.12, 0.12); sm.position.set(0.2, 0.06, 0.14); sm.castShadow = true; g.add(sm);
+      const sm2 = new T3.Mesh(rockGeo(k * 3 + 9), ROCKM[(k + 2) % 3]); sm2.scale.set(0.09, 0.08, 0.09); sm2.position.set(-0.18, 0.04, 0.17); g.add(sm2);
+      if (map.world === 'meadow' || map.world === 'night') { const moss = plain(G.sph, lam(P.bush), 0.15, 0.04, 0.12, false); moss.position.set(-0.03, 0.27, -0.02); g.add(moss); }
+      if (map.world === 'snow') { const cap = plain(G.sph, lam(0xffffff), 0.2, 0.06, 0.18, false); cap.position.set(0, 0.27, 0); g.add(cap); }
+    } else if (d === 'tree') {
+      const trunk = part(G.cyl, WOOD2, 0.06, 0.34, 0.06, 0.025); trunk.position.y = 0.17; g.add(trunk);
+      if (map.world === 'desert') { // Kaktus
+        const cm = lam(0x6f9a4f); const c1 = part(G.cyl, cm, 0.1, 0.6, 0.1, 0.03); c1.position.y = 0.3; g.remove(trunk); g.add(c1);
+        for (const sgn of [-1, 1]) { const arm = part(G.cyl, cm, 0.06, 0.22, 0.06, 0.025); arm.position.set(sgn * 0.14, 0.38 + sgn * 0.05, 0); g.add(arm); const j = part(G.cyl, cm, 0.05, 0.1, 0.05, 0.02); j.rotation.z = Math.PI / 2; j.position.set(sgn * 0.09, 0.28 + sgn * 0.05, 0); g.add(j); }
+      } else if (map.world === 'snow' || map.world === 'night') { // Tanne
+        const tm = lam(map.world === 'snow' ? 0x4f7a5a : 0x2f5a3a);
+        [[0.32, 0.32, 0.36], [0.25, 0.28, 0.56], [0.17, 0.24, 0.74]].forEach(([r, h, y]) => { const c = part(G.cone8, tm, r, h, r, 0.03); c.position.y = y; g.add(c);
+          if (map.world === 'snow') { const sn = plain(G.cone8, lam(0xffffff), r * 0.55, h * 0.35, r * 0.55, false); sn.position.y = y + h * 0.33; g.add(sn); } });
+      } else { // Laubbaum mit runder Krone
+        const lm = lam(0x6f9e4c), lm2 = lam(0x7fae58);
+        [[0, 0.58, 0, 0.26, lm], [0.13, 0.5, 0.06, 0.18, lm2], [-0.12, 0.52, -0.05, 0.19, lm2], [0.02, 0.72, -0.03, 0.17, lm2]].forEach(([x, y, z, r, m]) => { const b = part(G.sph, m, r, r * 0.9, r, 0.03); b.position.set(x, y, z); g.add(b); });
+        const apple = plain(G.sph, lam(0xd9534f), 0.03, 0.03, 0.03); apple.position.set(0.18, 0.5, 0.12); g.add(apple);
+      }
+      g.rotation.y = k;
+    } else {
+      for (const [ox, oz, s] of [[-0.12, 0.05, 0.2], [0.13, 0, 0.22], [0, -0.12, 0.19]]) { const b = part(G.sph, lam(P.bush), s, s * 0.85, s, 0.035); b.position.set(ox, 0.14, oz); g.add(b); }
+    }
+    return g;
+  }
+  // Dynamitstange mit Zündschnur
+  function makeDynamite() {
+    const g = new T3.Group(), red = lam(0xc62828);
+    for (const z of [-0.05, 0, 0.05]) { const st = part(G.cyl, red, 0.035, 0.22, 0.035, 0.015); st.position.set(0, 0.11, z); g.add(st); }
+    const band = plain(G.box, lam(0x3e2723), 0.08, 0.03, 0.17, false); band.position.y = 0.12; g.add(band);
+    const fuse = plain(G.cyl, lam(0x222222), 0.008, 0.12, 0.008); fuse.position.set(0, 0.27, 0); fuse.rotation.z = 0.4; g.add(fuse);
+    g.userData.spark = new T3.Vector3(-0.03, 0.33, 0); return g;
+  }
+  // Flugzeug für den Luftschlag
+  function makePlane() {
+    const g = new T3.Group(), body = lam(0x7a8a6a), dark = lam(0x55624a);
+    const fus = part(G.cyl, body, 0.12, 0.9, 0.12, 0.03); fus.rotation.z = Math.PI / 2; g.add(fus);
+    const nose = part(G.cone8, dark, 0.12, 0.2, 0.12, 0.03); nose.rotation.z = -Math.PI / 2; nose.position.x = 0.55; g.add(nose);
+    const wing = part(G.rbox2, body, 0.28, 0.03, 1.3, 0.03); wing.position.set(0.05, 0, 0); g.add(wing);
+    const tail = part(G.rbox2, body, 0.16, 0.03, 0.45, 0.025); tail.position.set(-0.42, 0.02, 0); g.add(tail);
+    const fin = part(G.rbox2, dark, 0.16, 0.2, 0.03, 0.02); fin.position.set(-0.42, 0.12, 0); g.add(fin);
+    for (const z of [-0.45, 0.45]) { const star = plain(G.disc, new T3.MeshBasicMaterial({ color: 0xffffff }), 0.07, 0.07, 1, false); star.rotation.x = -Math.PI / 2; star.position.set(0.05, 0.02, z); g.add(star); }
+    const prop = plain(G.box, lam(0x333333), 0.02, 0.36, 0.04, false); prop.position.x = 0.66; g.add(prop); g.userData.prop = prop;
+    return g;
+  }
+  // Landmine: flache Scheibe mit Rillen und Druckplatte
+  function makeMine() {
+    const o = new T3.Group();
+    o.add(part(G.cyl, lam(0x5a6338), 0.17, 0.05, 0.17, 0.025));
+    const rim = plain(G.torus, lam(0x4a5230), 0.17, 0.17, 0.25); rim.rotation.x = Math.PI / 2; rim.position.y = 0.025; o.add(rim);
+    const plate = part(G.cyl, lam(0x7d8650), 0.07, 0.03, 0.07, 0.015); plate.position.y = 0.04; o.add(plate);
+    for (let i = 0; i < 6; i++) { const a = (i / 6) * Math.PI * 2, bolt = plain(G.sph, METAL2, 0.012, 0.012, 0.012); bolt.position.set(Math.cos(a) * 0.12, 0.03, Math.sin(a) * 0.12); o.add(bolt); }
+    const l = plain(G.sph, new T3.MeshBasicMaterial({ color: 0xff1744 }), 0.022, 0.022, 0.022, false); l.position.set(0.1, 0.05, 0); o.add(l); o.userData.l = l;
+    return o;
+  }
+  // Fledermaus: runder Körper, Ohren, gezackte Flügel
+  const WINGGEO = (() => { const sh = new T3.Shape(); sh.moveTo(0, 0); sh.lineTo(0.38, 0.1); sh.lineTo(0.34, -0.02); sh.lineTo(0.27, 0.03); sh.lineTo(0.22, -0.06); sh.lineTo(0.15, -0.01); sh.lineTo(0.09, -0.08); sh.lineTo(0, -0.05); sh.lineTo(0, 0); const g = new T3.ShapeGeometry(sh); g.rotateX(-Math.PI / 2); return g; })();
+  function makeBat() {
+    const g = new T3.Group(), bm = lam(0x5e4b7e), wm = lam(0x7a64a3, { side: T3.DoubleSide });
+    const body = part(G.sph, bm, 0.13, 0.12, 0.13); g.add(body);
+    for (const sz of [-1, 1]) { const ear = part(G.cone8, bm, 0.04, 0.09, 0.04, 0.02); ear.position.set(0.02, 0.13, sz * 0.06); g.add(ear); }
+    const wl = new T3.Group(), wr = new T3.Group();
+    const w1 = new T3.Mesh(WINGGEO, wm); w1.rotation.y = Math.PI / 2; w1.castShadow = true; wl.add(w1); wl.position.z = -0.08;
+    const w2 = new T3.Mesh(WINGGEO, wm); w2.rotation.y = -Math.PI / 2; w2.scale.x = -1; w2.castShadow = true; wr.add(w2); wr.position.z = 0.08;
+    const w2b = new T3.Mesh(WINGGEO, wm); w2b.rotation.y = -Math.PI / 2; w2b.castShadow = true; wr.add(w2b); wr.remove(w2);
+    g.add(wl, wr);
+    g.userData = { wl, wr, fly: true, mats: [body.userData.m.material], base: [0x5e4b7e] }; g.position.y = 1.1;
+    return g;
+  }
   // ---------- Geschütztürme: eigene Form je Art, wachsen mit jeder Stufe ----------
-  const STONE = lam(0xd9d0c1), STONE2 = lam(0xbdb3a3), METAL = lam(0x4a5058), METAL2 = lam(0x6b737d), GOLD = lam(0xf2c14e), FLASH = new T3.MeshBasicMaterial({ color: 0xfff1a8, transparent: true, opacity: 0.95 });
-  function makeTower(tw) {
+  const STONE = lam(0xd9d0c1), STONE2 = lam(0xbdb3a3), METAL = lam(0x3d434a), METAL2 = lam(0x5d656e), GUN = lam(0x2e3338), GOLD = lam(0xf2c14e), OLIVE = lam(0x5f6b3a), WOOD = lam(0x8a6a48), WOOD2 = lam(0x6e5236);
+  const FLASH = new T3.MeshBasicMaterial({ color: 0xfff1a8, transparent: true, opacity: 0.95 });
+  // 3D-Schneeflocke aus feinen Stäben
+  function snowflake(size, m) {
+    const g = new T3.Group();
+    for (let i = 0; i < 6; i++) {
+      const arm = new T3.Group(); arm.rotation.z = (i * Math.PI) / 3; g.add(arm);
+      const bar = plain(G.box, m, 0.025 * size * 4, size, 0.02 * size * 4, false); bar.position.y = size / 2; arm.add(bar);
+      for (const sgn of [-1, 1]) { const tw2 = plain(G.box, m, 0.02 * size * 4, size * 0.32, 0.02 * size * 4, false); tw2.position.set(sgn * size * 0.1, size * 0.68, 0); tw2.rotation.z = -sgn * 0.8; arm.add(tw2); }
+    }
+    return g;
+  }
+  function makeTower(tw, noScene) {
     const T = TOWERS[tw.type], lv = tw.lv, g = new T3.Group();
     const bs = 0.66 + lv * 0.07; // Sockel wächst
-    const base = part(G.rbox, STONE, bs, 0.26, bs); base.position.y = 0.13; g.add(base);
-    if (lv >= 1) { const trim = plain(G.torus, GOLD, bs * 0.46, bs * 0.46, 0.5); trim.rotation.x = Math.PI / 2; trim.position.y = 0.27; g.add(trim); }
-    if (lv >= 2) { for (let i = 0; i < 4; i++) { const a = (i / 4) * Math.PI * 2 + Math.PI / 4, s2 = part(G.rbox2, GOLD, 0.1, 0.12, 0.1, 0.03); s2.position.set(Math.cos(a) * bs * 0.42, 0.3, Math.sin(a) * bs * 0.42); g.add(s2); } }
-    const top = part(G.cyl, STONE2, bs * 0.36, 0.1, bs * 0.36, 0.03); top.position.y = 0.31; g.add(top);
+    if (T.id !== 'sniper') {
+      const base = part(G.rbox, STONE, bs, 0.26, bs); base.position.y = 0.13; g.add(base);
+      if (lv >= 1) { const trim = plain(G.torus, GOLD, bs * 0.46, bs * 0.46, 0.5); trim.rotation.x = Math.PI / 2; trim.position.y = 0.27; g.add(trim); }
+      if (lv >= 2) { for (let i = 0; i < 4; i++) { const a = (i / 4) * Math.PI * 2 + Math.PI / 4, s2 = part(G.rbox2, GOLD, 0.1, 0.12, 0.1, 0.03); s2.position.set(Math.cos(a) * bs * 0.42, 0.3, Math.sin(a) * bs * 0.42); g.add(s2); } }
+      const top = part(G.cyl, STONE2, bs * 0.36, 0.1, bs * 0.36, 0.03); top.position.y = 0.31; g.add(top);
+    }
     const turret = new T3.Group(); turret.position.y = 0.42; g.add(turret);
     const barrels = [], tips = [], u = { turret, barrels, tips, lv, spin: null, laser: null };
-    const addBarrel = (geoLen, r, z, y, m = METAL, parent = turret) => {
+    const addBarrel = (len, r, z, y, m = GUN, parent = turret, x0 = 0.08) => {
       const b = new T3.Group(); b.position.set(0, y, z); parent.add(b);
-      const tube = part(G.cyl, m, r, geoLen, r, 0.025); tube.rotation.z = Math.PI / 2; tube.position.x = geoLen / 2 + 0.08; b.add(tube);
-      const tip = new T3.Object3D(); tip.position.x = geoLen + 0.12; b.add(tip);
+      const tube = part(G.cyl, m, r, len, r, 0.02); tube.rotation.z = Math.PI / 2; tube.position.x = len / 2 + x0; b.add(tube);
+      const tip = new T3.Object3D(); tip.position.x = len + x0 + 0.04; b.add(tip);
       const fl = plain(G.sph, FLASH, 0.09, 0.09, 0.09, false); fl.visible = false; tip.add(fl); b.userData.fl = fl;
       barrels.push(b); tips.push(tip); return b;
     };
     const s = 1 + lv * 0.12;
     if (T.id === 'mg') {
-      turret.add(part(G.rbox, lam(0x5f7fb0), 0.36 * s, 0.24 * s, 0.32 * s));
-      const belt = part(G.rbox2, GOLD, 0.16, 0.08, 0.08, 0.02); belt.position.set(-0.05, 0.02, 0.2 * s); turret.add(belt);
-      if (lv < 2) { const n = lv + 1; for (let i = 0; i < n; i++) { const b = addBarrel(0.34, 0.035, n === 1 ? 0 : (i - 0.5) * 0.12, 0.03); for (let k = 0; k < 3; k++) { const rib = plain(G.torus, METAL2, 0.045, 0.045, 0.045); rib.rotation.y = Math.PI / 2; rib.position.x = 0.14 + k * 0.07; b.add(rib); } } }
-      else { const spin = new T3.Group(); spin.position.set(0.04, 0.03, 0); turret.add(spin); u.spin = spin;
-        for (let i = 0; i < 4; i++) { const a = (i / 4) * Math.PI * 2; addBarrel(0.42, 0.03, Math.cos(a) * 0.06, Math.sin(a) * 0.06, METAL, spin); }
-        const hub = part(G.cyl, METAL2, 0.1, 0.12, 0.1, 0.02); hub.rotation.z = Math.PI / 2; hub.position.x = 0.2; spin.add(hub); }
+      // Maschinengewehr auf Drehlafette: Gehäuse, Lochmantel-Lauf, Munitionskasten mit Gurt, Schutzschild
+      const mount = part(G.cyl, METAL2, 0.08, 0.12, 0.08, 0.02); mount.position.y = -0.04; turret.add(mount);
+      const mkGun = (z) => {
+        const body = part(G.rbox2, GUN, 0.3, 0.12, 0.1, 0.02); body.position.set(0.02, 0.06, z); turret.add(body);
+        const grip = part(G.rbox2, WOOD2, 0.1, 0.07, 0.06, 0.015); grip.position.set(-0.17, 0.04, z); turret.add(grip);
+        const b = addBarrel(0.34, 0.03, z, 0.07, GUN, turret, 0.16);
+        const shroud = part(G.cyl, METAL2, 0.045, 0.2, 0.045, 0.015); shroud.rotation.z = Math.PI / 2; shroud.position.x = 0.3; b.add(shroud);
+        for (let k = 0; k < 4; k++) { const hole = plain(G.torus, GUN, 0.047, 0.047, 0.03); hole.rotation.y = Math.PI / 2; hole.position.x = 0.22 + k * 0.05; b.add(hole); }
+        const sight = plain(G.box, GUN, 0.02, 0.05, 0.01); sight.position.set(0.48, 0.05, 0); b.add(sight);
+        const box2 = part(G.rbox2, OLIVE, 0.12, 0.1, 0.09, 0.02); box2.position.set(-0.02, 0.0, z + (z >= 0 ? 0.11 : -0.11)); turret.add(box2);
+        for (let k = 0; k < 4; k++) { const bullet = plain(G.cyl, GOLD, 0.012, 0.05, 0.012); bullet.position.set(0.03 + k * 0.03, 0.05, z + (z >= 0 ? 0.06 : -0.06)); turret.add(bullet); }
+      };
+      if (lv === 0) mkGun(0); else if (lv === 1) { mkGun(-0.09); mkGun(0.09); }
+      else {
+        // Stufe 3: Gatling mit 6 drehenden Läufen
+        const body = part(G.rbox2, GUN, 0.32, 0.16, 0.2, 0.02); body.position.set(0, 0.06, 0); turret.add(body);
+        const spin = new T3.Group(); spin.position.set(0.12, 0.07, 0); turret.add(spin); u.spin = spin;
+        for (let i = 0; i < 6; i++) { const a = (i / 6) * Math.PI * 2; addBarrel(0.46, 0.022, Math.cos(a) * 0.055, Math.sin(a) * 0.055, GUN, spin, 0.02); }
+        for (const x of [0.12, 0.42]) { const ring = part(G.cyl, METAL2, 0.08, 0.03, 0.08, 0.015); ring.rotation.z = Math.PI / 2; ring.position.x = x; spin.add(ring); }
+        for (const z of [-0.16, 0.16]) { const box2 = part(G.rbox2, OLIVE, 0.16, 0.12, 0.1, 0.02); box2.position.set(-0.08, 0.02, z); turret.add(box2); }
+      }
+      const shield = part(G.rbox2, METAL2, 0.03, 0.18 * s, 0.34 * s, 0.02); shield.position.set(0.14, 0.04, 0); turret.add(shield);
     } else if (T.id === 'cannon') {
-      turret.add(part(G.hemi, lam(0x7b828c), 0.27 * s, 0.24 * s, 0.27 * s));
-      const n = lv + 1; for (let i = 0; i < n; i++) addBarrel(0.36 + lv * 0.04, 0.085, n === 1 ? 0 : (i - (n - 1) / 2) * 0.17, 0.1, METAL);
-      barrels.forEach((b) => { const ring = part(G.cyl, METAL2, 0.11, 0.07, 0.11, 0.02); ring.rotation.z = Math.PI / 2; ring.position.x = 0.42 + lv * 0.04; b.add(ring); });
-      if (lv >= 2) for (const sz of [-1, 1]) { const pl = part(G.rbox2, lam(0x5b6168), 0.3, 0.16, 0.05, 0.02); pl.position.set(-0.04, 0.08, sz * 0.27); turret.add(pl); }
+      // Geschützturm: Kuppel mit Blende, langes Rohr mit Mündungsbremse, Nieten
+      const dome = part(G.hemi, lam(0x6e757e), 0.28 * s, 0.22 * s, 0.28 * s); turret.add(dome);
+      for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2, r = plain(G.sph, METAL2, 0.02, 0.02, 0.02); r.position.set(Math.cos(a) * 0.26 * s, 0.03, Math.sin(a) * 0.26 * s); turret.add(r); }
+      const n = lv + 1;
+      for (let i = 0; i < n; i++) {
+        const z = n === 1 ? 0 : (i - (n - 1) / 2) * 0.15;
+        const mant = part(G.rbox2, METAL, 0.12, 0.16, 0.13, 0.02); mant.position.set(0.2 * s, 0.08, z); turret.add(mant);
+        const b = addBarrel(0.42 + lv * 0.05, 0.055, z, 0.08, METAL, turret, 0.18);
+        const brake = part(G.rbox2, METAL2, 0.1, 0.1, 0.12, 0.02); brake.position.x = 0.66 + lv * 0.05; b.add(brake);
+        for (const sz of [-1, 1]) { const slot = plain(G.box, GUN, 0.05, 0.08, 0.01, false); slot.position.set(0.66 + lv * 0.05, 0, sz * 0.065); b.add(slot); }
+      }
+      if (lv >= 2) for (const sz of [-1, 1]) { const pl = part(G.rbox2, lam(0x585e66), 0.34, 0.14, 0.04, 0.02); pl.position.set(-0.02, 0.06, sz * 0.29); turret.add(pl); }
     } else if (T.id === 'frost') {
-      turret.add(part(G.sph, lam(0xcfeeff), 0.2 * s, 0.2 * s, 0.2 * s));
-      const cm = lam(0x9bdcff, { transparent: true, opacity: 0.9, emissive: 0x1d5a7a });
-      const nc = 3 + lv * 2; for (let i = 0; i < nc; i++) { const a = (i / nc) * Math.PI * 2, c2 = part(G.oct, cm, 0.07, 0.15, 0.07, 0.02); c2.position.set(Math.cos(a) * 0.2 * s, 0.05, Math.sin(a) * 0.2 * s); c2.rotation.set(Math.cos(a) * 0.5, 0, Math.sin(a) * 0.5); turret.add(c2); }
-      const nn = lv >= 1 ? 2 : 1; for (let i = 0; i < nn; i++) { const b = addBarrel(0.24, 0.05, nn === 1 ? 0 : (i - 0.5) * 0.14, 0.04, lam(0x7fb6d6));
-        const noz = part(G.cone8, lam(0xe6f7ff), 0.08, 0.1, 0.08, 0.02); noz.rotation.z = -Math.PI / 2; noz.position.x = 0.36; b.add(noz); }
-      if (lv >= 2) { const big = part(G.oct, cm, 0.1, 0.26, 0.1, 0.03); big.position.y = 0.3; turret.add(big); }
-      const bd = badge('ice', 0.09); bd.position.set(0.21 * s, -0.08, 0); bd.rotation.y = Math.PI / 2; turret.add(bd);
+      // Eis-Kanone: weiße Kuppel, Frost-Düsen, große Schneeflocke als Symbol
+      turret.add(part(G.sph, lam(0xe6f6ff), 0.2 * s, 0.18 * s, 0.2 * s));
+      const ringM = lam(0x7fc3e8); const ring = plain(G.torus, ringM, 0.2 * s, 0.2 * s, 0.6); ring.rotation.x = Math.PI / 2; turret.add(ring);
+      const nn = lv >= 1 ? 2 : 1;
+      for (let i = 0; i < nn; i++) { const b = addBarrel(0.24 + lv * 0.03, 0.045, nn === 1 ? 0 : (i - 0.5) * 0.14, 0.03, lam(0x7fb6d6));
+        const noz = part(G.cone8, lam(0xe6f7ff), 0.075, 0.1, 0.075, 0.02); noz.rotation.z = -Math.PI / 2; noz.position.x = 0.38 + lv * 0.03; b.add(noz); }
+      const flake = snowflake(0.11 * s, new T3.MeshBasicMaterial({ color: 0xffffff })); flake.position.set(0, 0.28 * s, 0); turret.add(flake); u.flake = flake;
+      const bd = badge('ice', 0.09); bd.position.set(-0.21 * s, 0, 0); bd.rotation.y = -Math.PI / 2; turret.add(bd);
+      if (lv >= 2) u.mist = true;
     } else if (T.id === 'fire') {
       turret.add(part(G.rbox, lam(0x8f4a35), 0.3 * s, 0.2 * s, 0.3 * s));
       const nt = lv >= 2 ? 3 : 2; for (let i = 0; i < nt; i++) { const tank = part(G.cyl, lam(0xe2553d), 0.07, 0.3, 0.07, 0.025); tank.position.set(-0.2 * s, 0.08, (i - (nt - 1) / 2) * 0.15); turret.add(tank);
@@ -664,19 +812,26 @@
         const flare = part(G.cone8, METAL2, 0.07 + lv * 0.015, 0.12, 0.07 + lv * 0.015, 0.02); flare.rotation.z = Math.PI / 2; flare.position.x = 0.38; b.add(flare); }
       const bd = badge('fire', 0.08); bd.position.set(-0.2 * s, 0.1, ((nt - 1) / 2) * 0.15 + 0.08); turret.add(bd);
     } else {
-      // Sniper: Plattform auf Stelzen
-      turret.position.y = 0.72;
-      for (let i = 0; i < 3; i++) { const a = (i / 3) * Math.PI * 2, leg = part(G.cyl, lam(0x7d6a55), 0.03, 0.42, 0.03, 0.02); leg.position.set(Math.cos(a) * 0.15, 0.53, Math.sin(a) * 0.15); g.add(leg); }
-      const plat = part(G.rbox2, lam(0x8a6fb5), 0.36, 0.08, 0.36, 0.03); plat.position.y = 0.7; g.add(plat);
-      turret.add(part(G.rbox, lam(0x6f55a0), 0.28, 0.16, 0.2));
-      const b = addBarrel(0.62 + lv * 0.14, 0.028, 0, 0.03, METAL);
-      const scope = part(G.cyl, METAL2, 0.035, 0.18, 0.035, 0.02); scope.rotation.z = Math.PI / 2; scope.position.set(0.18, 0.08, 0); b.add(scope);
-      if (lv >= 1) for (const sz of [-1, 1]) { const bp = plain(G.cyl, METAL2, 0.012, 0.2, 0.012); bp.position.set(0.5, -0.07, sz * 0.05); bp.rotation.x = sz * 0.4; b.add(bp); }
-      if (lv >= 2) { u.laser = new T3.Line(new T3.BufferGeometry().setFromPoints([new T3.Vector3(), new T3.Vector3()]), new T3.LineBasicMaterial({ color: 0xff3b3b, transparent: true, opacity: 0.7 })); u.laser.frustumCulled = false; scene.add(u.laser); }
+      // Sniper: Holz-Wachturm mit Streben, Geländer, Sandsäcken und Gewehr mit Zweibein
+      const h = 0.62;
+      for (const [lx, lz] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { const leg = part(G.rbox2, WOOD, 0.06, h, 0.06, 0.02); leg.position.set(lx * 0.2, h / 2, lz * 0.2); g.add(leg); }
+      for (const [a, b2] of [[0, 1], [1, 0]]) { const brace = part(G.rbox2, WOOD2, a ? 0.03 : 0.46, 0.03, a ? 0.46 : 0.03, 0.01); brace.position.set(0, 0.28, 0); brace.rotation[a ? 'x' : 'z'] = 0.75; g.add(brace); void b2; }
+      const plat = part(G.rbox2, WOOD, 0.56, 0.06, 0.56, 0.025); plat.position.y = h + 0.03; g.add(plat);
+      for (const [rx, rz, w, d] of [[0, -0.26, 0.56, 0.03], [-0.26, 0, 0.03, 0.56], [0, 0.26, 0.56, 0.03]]) { const rail = part(G.rbox2, WOOD2, w, 0.03, d, 0.01); rail.position.set(rx, h + 0.16, rz); g.add(rail); }
+      for (let i = 0; i < 3; i++) { const bag = part(G.rbox, lam(0xc8b38a), 0.12, 0.07, 0.16, 0.02); bag.position.set(0.2, h + 0.1, (i - 1) * 0.15); g.add(bag); }
+      turret.position.y = h + 0.18;
+      const stock = part(G.rbox2, WOOD2, 0.2, 0.06, 0.06, 0.015); stock.position.set(-0.12, 0.0, 0); turret.add(stock);
+      const recv = part(G.rbox2, GUN, 0.2, 0.06, 0.06, 0.015); recv.position.set(0.06, 0.02, 0); turret.add(recv);
+      const b = addBarrel(0.5 + lv * 0.14, 0.022, 0, 0.03, GUN, turret, 0.14);
+      const brake = part(G.cyl, METAL2, 0.035, 0.07, 0.035, 0.015); brake.rotation.z = Math.PI / 2; brake.position.x = 0.64 + lv * 0.14; b.add(brake);
+      const scope = part(G.cyl, METAL, 0.032, 0.22, 0.032, 0.015); scope.rotation.z = Math.PI / 2; scope.position.set(0.02, 0.1, 0); turret.add(scope);
+      const lens = plain(G.disc, new T3.MeshBasicMaterial({ color: 0x7fd6ff }), 0.028, 0.028, 1, false); lens.rotation.y = Math.PI / 2; lens.position.set(0.135, 0.1, 0); turret.add(lens);
+      if (lv >= 1) for (const sz of [-1, 1]) { const bp = plain(G.cyl, METAL2, 0.01, 0.16, 0.01); bp.position.set(0.42, -0.05, sz * 0.04); bp.rotation.x = sz * 0.45; b.add(bp); }
+      if (lv >= 2) { u.laser = new T3.Line(new T3.BufferGeometry().setFromPoints([new T3.Vector3(), new T3.Vector3()]), new T3.LineBasicMaterial({ color: 0xff3b3b, transparent: true, opacity: 0.7 })); u.laser.frustumCulled = false; if (!noScene) scene.add(u.laser); }
+      if (lv >= 1) { const flag = plain(G.box, lam(0x9a5cf0), 0.16, 0.1, 0.005, false); flag.position.set(-0.28, h + 0.5, -0.26); g.add(flag); const pole = plain(G.cyl, WOOD2, 0.01, 0.4, 0.01); pole.position.set(-0.2, h + 0.35, -0.26); g.add(pole); }
     }
-    if (T.id === 'frost' && lv >= 2) u.mist = true;
     g.userData = u; g.scale.setScalar(1 + lv * 0.12);
-    g.position.set(WX(tw.x) + 0.5, 0, WZ(tw.y) + 0.5); scene.add(g); return g;
+    g.position.set(WX(tw.x) + 0.5, 0, WZ(tw.y) + 0.5); if (!noScene) scene.add(g); return g;
   }
   function removeTower(g) { scene.remove(g); if (g.userData.laser) scene.remove(g.userData.laser); }
 
@@ -687,12 +842,7 @@
   };
   function makeZombie(z) {
     const g = new T3.Group();
-    if (z.type === 'bat') {
-      const body = part(G.sph, lam(0x8a74b8), 0.13, 0.12, 0.15); g.add(body);
-      const wm = lam(0x6a5694, { side: T3.DoubleSide }), wl = new T3.Group(), wr = new T3.Group();
-      const w1 = part(G.rbox2, wm, 0.3, 0.03, 0.16, 0.025); w1.position.x = -0.17; wl.add(w1); const w2 = part(G.rbox2, wm, 0.3, 0.03, 0.16, 0.025); w2.position.x = 0.17; wr.add(w2);
-      g.add(wl, wr); g.userData = { wl, wr, fly: true, mats: [body.userData.m.material], base: [0x8a74b8] }; g.position.y = 1.1; scene.add(g); return g;
-    }
+    if (z.type === 'bat') { const bt = makeBat(); scene.add(bt); return bt; }
     const st = ZSTYLE[z.type], m1 = lam(st.c), m2 = lam(st.c2), rig = new T3.Group(); rig.scale.setScalar(st.s); g.add(rig);
     const hip = new T3.Group(); rig.add(hip);
     const legL = new T3.Group(), legR = new T3.Group(); legL.position.set(0, 0.2, -0.07); legR.position.set(0, 0.2, 0.07);
@@ -745,6 +895,7 @@
       const T = TOWERS[tw.type], kick = Math.sin(Math.min(1, tw.recoil) * Math.PI / 2) * (T.id === 'cannon' ? 0.16 : 0.09);
       u.barrels.forEach((b, i) => { const active = T.id !== 'mg' || u.spin || i === (tw.shotIdx || 0) % u.barrels.length; b.position.x = active ? -kick : 0; b.userData.fl.visible = active && tw.flash > 0 && T.id !== 'fire' && T.id !== 'frost'; b.userData.fl.scale.setScalar(0.06 + tw.flash * 0.1); });
       if (u.spin) u.spin.rotation.x += gdt * (tw.recoil > 0 ? 28 : 2);
+      if (u.flake) u.flake.rotation.y += dt * 1.2;
       // Flammenwerfer: dauerhafter Flammenstrahl mit Sprühnebel, solange er schießt
       if (T.id === 'fire') {
         u.tips.forEach((tip) => {
@@ -766,7 +917,8 @@
     for (const [tw, g] of R3.towers) if (!towers.includes(tw)) { removeTower(g); R3.towers.delete(tw); for (let i = 0; i < 12; i++) PN.emit({ x: g.position.x + rnd(-0.3, 0.3), y: 0.2, z: g.position.z + rnd(-0.3, 0.3), vx: rnd(-0.5, 0.5), vy: rnd(0.3, 1), vz: rnd(-0.5, 0.5), life: 0.8, s0: 0.2, s1: 0.5, c0: DUST, a: 0.6 }); }
     // Zombies
     for (const z of zombies) {
-      let g = R3.zombies.get(z); if (!g) { g = makeZombie(z); R3.zombies.set(z, g); g.position.x = WX(z.x); g.position.z = WZ(z.y); }
+      let g = R3.zombies.get(z); if (!g) { g = makeZombie(z); R3.zombies.set(z, g); g.position.x = WX(z.x); g.position.z = WZ(z.y); g.userData.age = 0; for (let i = 0; i < 6; i++) PN.emit({ x: g.position.x, y: 0.1, z: g.position.z, vx: rnd(-0.5, 0.5), vy: rnd(0.2, 0.6), vz: rnd(-0.5, 0.5), life: 0.7, s0: 0.15, s1: 0.4, c0: C('#5a3d5e'), a: 0.5 }); }
+      g.userData.age = (g.userData.age || 0) + dt; const em = Math.min(1, g.userData.age / 0.45); if (em < 1) { g.scale.setScalar(0.2 + em * 0.8); if (!g.userData.fly) g.position.y = -0.25 * (1 - em); } else if (g.scale.x !== 1) { g.scale.setScalar(1); if (!g.userData.fly) g.position.y = 0; }
       const u = g.userData, nx = WX(z.x), nz = WZ(z.y);
       const back0 = (z.kbShown || 0) * 0.9, px = g.position.x + Math.cos(g.rotation.y) * back0, pz = g.position.z - Math.sin(g.rotation.y) * back0;
       const mx = nx - px, mz = nz - pz, moved = Math.hypot(mx, mz);
@@ -818,9 +970,32 @@
       R3.fx.get(f).material.opacity = Math.max(0, f.life / f.max);
     }
     for (const [f, o] of R3.fx) if (!fx.includes(f)) { scene.remove(o); R3.fx.delete(f); }
+    // Gesprengte Felsen und Bäume verschwinden mit Trümmern
+    for (const [k, o] of R3.deco) if (!deco.has(k)) {
+      mapGroup.remove(o); R3.deco.delete(k);
+      const cx = WX(k % COLS) + 0.5, cz = WZ(Math.floor(k / COLS)) + 0.5;
+      for (let i = 0; i < 26; i++) { const a = Math.random() * Math.PI * 2, sp = rnd(0.8, 2.6); PN.emit({ x: cx, y: 0.25, z: cz, vx: Math.cos(a) * sp, vy: rnd(1.5, 4), vz: Math.sin(a) * sp, life: rnd(0.6, 1.1), s0: rnd(0.07, 0.14), s1: 0.05, c0: C(o.userData.kind === 'tree' ? '#8a6a48' : '#9c9a92'), a: 1, grav: 9 }); }
+      for (let i = 0; i < 12; i++) PN.emit({ x: cx + rnd(-0.3, 0.3), y: 0.2, z: cz + rnd(-0.3, 0.3), vx: rnd(-0.4, 0.4), vy: rnd(0.3, 0.9), vz: rnd(-0.4, 0.4), life: rnd(0.9, 1.4), s0: 0.3, s1: 0.9, c0: DUST, a: 0.5, drag: 0.94 });
+    }
+    // Dynamit: Stange liegt am Ziel, Zündschnur sprüht Funken
+    for (const bl of blasts) { let o = R3.blasts.get(bl); if (!o) { o = makeDynamite(); o.position.set(WX(bl.x) + 0.72, 0, WZ(bl.y) + 0.72); scene.add(o); R3.blasts.set(bl, o); }
+      o.visible = !bl.done; if (!bl.done) { o.localToWorld(tmpV.copy(o.userData.spark)); for (let i = 0; i < 2; i++) PA.emit({ x: tmpV.x, y: tmpV.y, z: tmpV.z, vx: rnd(-0.8, 0.8), vy: rnd(0.4, 1.4), vz: rnd(-0.8, 0.8), life: 0.25, s0: 0.05, s1: 0.01, c0: FIRE0, c1: FIRE1, a: 1, grav: 3 }); } }
+    for (const [bl, o] of R3.blasts) if (!blasts.includes(bl)) { scene.remove(o); R3.blasts.delete(bl); }
+    // Luftschlag: Flugzeug fliegt über das Ziel und wirft drei Bomben
+    for (const st of strikes) {
+      let o = R3.strikes.get(st);
+      if (!o) { const pl = makePlane(); scene.add(pl); o = { pl, bombs: [] }; R3.strikes.set(st, o); }
+      const k = st.t / 1.8; o.pl.position.set(-12 + k * 24, 3.2, WZ(st.y)); o.pl.userData.prop.rotation.x += dt * 40;
+      if (Math.random() < 0.5) PN.emit({ x: o.pl.position.x - 0.5, y: 3.2, z: o.pl.position.z, vx: -0.5, vy: 0, vz: 0, life: 0.8, s0: 0.12, s1: 0.35, c0: SMOKE1, a: 0.35 });
+      if (st.t > 0.7 && !o.bombs.length) for (const off of [-0.7, 0, 0.7]) { const b = part(G.cyl, METAL, 0.05, 0.18, 0.05, 0.02); b.rotation.z = Math.PI / 2; scene.add(b); o.bombs.push({ b, off }); }
+      for (const bb of o.bombs) { const f = Math.min(1, (st.t - 0.7) / 0.35); bb.b.position.set(WX(st.x + bb.off), 3.1 * (1 - f * f), WZ(st.y)); bb.b.rotation.z = Math.PI / 2 - f * 1.3; bb.b.visible = f < 1; }
+    }
+    for (const [st, o] of R3.strikes) if (!strikes.includes(st)) { scene.remove(o.pl); o.bombs.forEach((bb) => scene.remove(bb.b)); R3.strikes.delete(st); }
+    // Rauch aus dem Schornstein
+    if (R3.chimney && Math.random() < 0.08) { R3.chimney.getWorldPosition(tmpV); PN.emit({ x: tmpV.x, y: tmpV.y + 0.2, z: tmpV.z, vx: 0.15, vy: 0.35, vz: 0, life: 2.2, s0: 0.1, s1: 0.4, c0: C('#c9c3bb'), a: 0.4, drag: 0.98 }); }
     PA.update(gdt); PN.update(gdt);
     // Minen und Barrikaden
-    for (const m of mines) { let o = R3.mines.get(m); if (!o) { o = new T3.Group(); o.add(part(G.hemi, lam(0x5d4037), 0.15, 0.08, 0.15, 0.025)); const l = plain(G.sph, new T3.MeshBasicMaterial({ color: 0xff1744 }), 0.035, 0.035, 0.035, false); l.position.y = 0.08; o.add(l); o.userData.l = l; o.position.set(WX(m.x) + 0.5, 0, WZ(m.y) + 0.5); scene.add(o); R3.mines.set(m, o); } o.userData.l.visible = (t * 3) % 1 < 0.5; }
+    for (const m of mines) { let o = R3.mines.get(m); if (!o) { o = makeMine(); o.position.set(WX(m.x) + 0.5, 0, WZ(m.y) + 0.5); scene.add(o); R3.mines.set(m, o); } o.userData.l.visible = (t * 3) % 1 < 0.5; }
     for (const [m, o] of R3.mines) if (!mines.includes(m)) { scene.remove(o); R3.mines.delete(m); }
     for (const w of walls) { if (!R3.walls.has(w)) { const o = new T3.Group(); for (let i = 0; i < 3; i++) { const b = part(G.rbox2, lam(0xa77b55), 0.8, 0.12, 0.16, 0.03); b.position.set(0, 0.07 + i * 0.13, (i - 1) * 0.02); b.rotation.y = (i - 1) * 0.08; o.add(b); } o.position.set(WX(w.x) + 0.5, 0, WZ(w.y) + 0.5); scene.add(o); R3.walls.set(w, o); } }
     for (const [w, o] of R3.walls) if (!walls.includes(w)) { scene.remove(o); R3.walls.delete(w); }
@@ -837,6 +1012,48 @@
       R3.range.scale.setScalar(r2); R3.rangeFill.scale.setScalar(r2); R3.range.position.set(WX(sel.x) + 0.5, 0.03, WZ(sel.y) + 0.5); R3.rangeFill.position.copy(R3.range.position);
     }
   }
+  // ---------- Bilder für die Leiste: Türme als kleine 3D-Bilder, Fähigkeiten gezeichnet ----------
+  let ICONS = null;
+  function makeIcons() {
+    const out = { towers: [], abil: [] };
+    try {
+      const cvI = document.createElement('canvas'), rI = new T3.WebGLRenderer({ canvas: cvI, antialias: true, alpha: true, preserveDrawingBuffer: true });
+      rI.setSize(96, 96, false); const sc = new T3.Scene(); sc.add(new T3.HemisphereLight(0xffffff, 0x777766, 1.0)); const dl = new T3.DirectionalLight(0xffffff, 0.6); dl.position.set(-2, 4, 3); sc.add(dl);
+      const cam = new T3.PerspectiveCamera(30, 1, 0.1, 50);
+      TOWERS.forEach((T, i) => {
+        const g = makeTower({ type: i, lv: 0, x: 0, y: 0, ang: 0 }, true); g.position.set(0, 0, 0); g.userData.turret.rotation.y = -0.6; sc.add(g);
+        const h = T.id === 'sniper' ? 0.95 : 0.5; const d = T.id === 'sniper' ? 1.45 : 1; cam.position.set(0.95 * d, h + 0.75 * d, 1.2 * d); cam.lookAt(0.06, h * 0.55, 0);
+        rI.render(sc, cam); out.towers[i] = cvI.toDataURL(); sc.remove(g);
+      });
+      rI.dispose(); rI.forceContextLoss && rI.forceContextLoss();
+    } catch (e) {}
+    const draw2 = (fn) => { const c = document.createElement('canvas'); c.width = c.height = 96; const x = c.getContext('2d'); x.lineJoin = x.lineCap = 'round'; fn(x); return c.toDataURL(); };
+    out.abil = [
+      draw2((x) => { // Flugzeug mit Bombe
+        x.fillStyle = '#7a8a6a'; x.strokeStyle = '#2f3a24'; x.lineWidth = 4;
+        x.beginPath(); x.ellipse(48, 40, 34, 9, 0, 0, Math.PI * 2); x.fill(); x.stroke();
+        x.beginPath(); x.moveTo(38, 40); x.lineTo(30, 14); x.lineTo(46, 14); x.lineTo(56, 40); x.closePath(); x.fill(); x.stroke();
+        x.beginPath(); x.moveTo(38, 40); x.lineTo(30, 66); x.lineTo(46, 66); x.lineTo(56, 40); x.closePath(); x.fill(); x.stroke();
+        x.fillStyle = '#37474f'; x.beginPath(); x.ellipse(60, 76, 8, 13, 0.3, 0, Math.PI * 2); x.fill(); x.stroke();
+        x.fillStyle = '#ff7043'; x.beginPath(); x.arc(70, 88, 6, 0, Math.PI * 2); x.fill(); }),
+      draw2((x) => { // Mine
+        x.fillStyle = '#5a6338'; x.strokeStyle = '#2a2e1a'; x.lineWidth = 4; x.beginPath(); x.ellipse(48, 58, 36, 18, 0, 0, Math.PI * 2); x.fill(); x.stroke();
+        x.fillStyle = '#7d8650'; x.beginPath(); x.ellipse(48, 52, 14, 7, 0, 0, Math.PI * 2); x.fill(); x.stroke();
+        x.fillStyle = '#ff1744'; x.beginPath(); x.arc(70, 52, 5, 0, Math.PI * 2); x.fill(); }),
+      draw2((x) => { // Barrikade
+        x.fillStyle = '#a77b55'; x.strokeStyle = '#4e3420'; x.lineWidth = 4;
+        for (const y of [30, 48, 66]) { x.beginPath(); x.roundRect ? x.roundRect(14, y, 68, 14, 5) : x.rect(14, y, 68, 14); x.fill(); x.stroke(); }
+        x.beginPath(); x.moveTo(20, 84); x.lineTo(76, 26); x.stroke(); }),
+      draw2((x) => { // Dynamit
+        x.strokeStyle = '#3e1e12'; x.lineWidth = 4;
+        for (const dx of [-16, 0, 16]) { x.fillStyle = '#c62828'; x.beginPath(); x.roundRect ? x.roundRect(40 + dx, 30, 16, 52, 6) : x.rect(40 + dx, 30, 16, 52); x.fill(); x.stroke(); }
+        x.fillStyle = '#3e2723'; x.fillRect(22, 50, 52, 8);
+        x.strokeStyle = '#222'; x.lineWidth = 3; x.beginPath(); x.moveTo(48, 30); x.quadraticCurveTo(56, 14, 68, 14); x.stroke();
+        x.fillStyle = '#ffd54f'; x.beginPath(); x.arc(70, 13, 6, 0, Math.PI * 2); x.fill(); x.fillStyle = '#ff7043'; x.beginPath(); x.arc(70, 13, 3, 0, Math.PI * 2); x.fill(); }),
+    ];
+    return out;
+  }
+
   function toScreen(x, y, h = 0.8) { tmpV.set(WX(x), h, WZ(y)).project(camera); return [(tmpV.x * 0.5 + 0.5) * vw, (-tmpV.y * 0.5 + 0.5) * vh]; }
 
   // ---------- Größe und Kamera ----------
@@ -919,7 +1136,7 @@
     if (k === ' ') { e.preventDefault(); return startWave(); }
     if (k === 'f' || k === 'F') return $('speed').click();
     if (/^[1-5]$/.test(k)) { const i = +k - 1; if (towerOpen(TOWERS[i])) { armed = -1; buildType = buildType === i ? -1 : i; hideTPanel(); buildBar(); } return; }
-    const ai = { q: 0, w: 1, e: 2 }[k.toLowerCase()]; if (ai !== undefined && abilOpen(ABIL[ai]) && abilCd[ai] <= 0) { buildType = -1; armed = armed === ai ? -1 : ai; buildBar(); }
+    const ai = { q: 0, w: 1, e: 2, r: 3 }[k.toLowerCase()]; if (ai !== undefined && abilOpen(ABIL[ai]) && abilCd[ai] <= 0) { buildType = -1; armed = armed === ai ? -1 : ai; buildBar(); }
   });
   addEventListener('blur', () => { if (state === 'play') openMenu(); });
 
@@ -947,15 +1164,63 @@
   let ac, sound = true;
   try { sound = localStorage.getItem('zombie.sound') !== '0'; } catch (e) {}
   const updSound = () => { $('sound').style.opacity = sound ? 1 : 0.45; };
-  function beep(f, d = 0.06, type = 'triangle', vol = 0.05) {
+  // ---------- Sounds: alles mit Web Audio erzeugt (Rauschen + Oszillatoren) ----------
+  let noiseBuf = null, master = null;
+  const lastSfx = {};
+  function audio() {
+    if (!ac) {
+      ac = new (window.AudioContext || window.webkitAudioContext)();
+      master = ac.createDynamicsCompressor(); master.connect(ac.destination);
+      noiseBuf = ac.createBuffer(1, ac.sampleRate, ac.sampleRate); const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    }
+    if (ac.state === 'suspended') ac.resume();
+    return ac;
+  }
+  // Rauschen durch Filter mit Lautstärke-Hüllkurve
+  function noise(dur, vol, type, f0, f1, q = 1, delay = 0) {
+    const a = audio(), t0 = a.currentTime + delay, src = a.createBufferSource(), fl = a.createBiquadFilter(), g = a.createGain();
+    src.buffer = noiseBuf; src.loop = true; fl.type = type; fl.Q.value = q;
+    fl.frequency.setValueAtTime(f0, t0); fl.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t0 + dur);
+    g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(vol, t0 + 0.005); g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    src.connect(fl).connect(g).connect(master); src.start(t0, Math.random() * 0.5); src.stop(t0 + dur + 0.02);
+  }
+  function tone(type, f0, f1, dur, vol, delay = 0) {
+    const a = audio(), t0 = a.currentTime + delay, o = a.createOscillator(), g = a.createGain();
+    o.type = type; o.frequency.setValueAtTime(f0, t0); o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t0 + dur);
+    g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(vol, t0 + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    o.connect(g).connect(master); o.start(t0); o.stop(t0 + dur + 0.02);
+  }
+  // Mindestabstand je Sound, damit schnelle Türme nicht dröhnen
+  const GAP = { mg: 0.06, fire: 0.14, frost: 0.1, cannon: 0.08, die: 0.05, boom: 0.06 };
+  function sfx(name) {
     if (!sound) return;
     try {
-      ac = ac || new (window.AudioContext || window.webkitAudioContext)();
-      const o = ac.createOscillator(), g = ac.createGain();
-      o.type = type; o.frequency.value = f; g.gain.value = vol; g.gain.exponentialRampToValueAtTime(0.0001, ac.currentTime + d);
-      o.connect(g).connect(ac.destination); o.start(); o.stop(ac.currentTime + d);
+      const now = performance.now() / 1000; if (GAP[name] && now - (lastSfx[name] || 0) < GAP[name]) return; lastSfx[name] = now;
+      switch (name) {
+        case 'mg': noise(0.06, 0.25, 'bandpass', 2400, 900, 1.2); tone('square', 180, 60, 0.04, 0.05); break;
+        case 'cannon': noise(0.45, 0.5, 'lowpass', 900, 120, 0.8); tone('sine', 110, 38, 0.35, 0.35); break;
+        case 'sniper': noise(0.18, 0.35, 'highpass', 3000, 900, 0.7); tone('sawtooth', 1400, 180, 0.12, 0.08); noise(0.5, 0.06, 'bandpass', 900, 300, 2, 0.05); break;
+        case 'frost': tone('triangle', 1600, 2600, 0.18, 0.05); noise(0.25, 0.08, 'highpass', 5000, 7000, 0.5); break;
+        case 'fire': noise(0.3, 0.16, 'bandpass', 700, 380, 0.6); noise(0.3, 0.06, 'highpass', 3000, 2000, 0.5); break;
+        case 'boom': noise(0.5, 0.45, 'lowpass', 1000, 90, 0.7); tone('sine', 90, 35, 0.4, 0.3); break;
+        case 'bigboom': noise(0.9, 0.7, 'lowpass', 1400, 60, 0.6); tone('sine', 70, 28, 0.7, 0.45); noise(0.6, 0.15, 'bandpass', 3000, 400, 1, 0.08); break;
+        case 'die': tone('square', 340, 90, 0.12, 0.05); noise(0.08, 0.08, 'bandpass', 1200, 500, 2); break;
+        case 'bossdie': tone('sawtooth', 160, 40, 0.8, 0.15); noise(0.8, 0.3, 'lowpass', 800, 80, 0.7); break;
+        case 'house': tone('sine', 140, 60, 0.3, 0.3); noise(0.2, 0.25, 'lowpass', 600, 150, 1); break;
+        case 'build': noise(0.12, 0.3, 'lowpass', 1200, 200, 1); tone('sine', 220, 140, 0.12, 0.15); tone('triangle', 660, 880, 0.08, 0.05, 0.08); break;
+        case 'upgrade': [523, 659, 784, 1047].forEach((f, i) => tone('triangle', f, f, 0.14, 0.08, i * 0.07)); break;
+        case 'sell': tone('triangle', 880, 440, 0.15, 0.06); noise(0.1, 0.08, 'highpass', 4000, 6000, 1); break;
+        case 'no': tone('square', 160, 120, 0.12, 0.05); break;
+        case 'wave': tone('sawtooth', 110, 110, 0.7, 0.08); tone('sawtooth', 165, 165, 0.7, 0.06); tone('sawtooth', 220, 210, 0.7, 0.04, 0.05); break;
+        case 'level': [659, 784, 988, 1319].forEach((f, i) => tone('sine', f, f, 0.2, 0.08, i * 0.09)); break;
+        case 'win': [523, 659, 784, 1047, 1319].forEach((f, i) => tone('triangle', f, f, 0.25, 0.1, i * 0.12)); break;
+        case 'lose': tone('sawtooth', 220, 55, 1.2, 0.12); noise(1, 0.15, 'lowpass', 600, 80, 0.7); break;
+        case 'plane': noise(1.4, 0.18, 'bandpass', 300, 1400, 3); tone('sawtooth', 70, 95, 1.3, 0.05); noise(0.5, 0.12, 'highpass', 2000, 800, 1, 0.75); break;
+        case 'fuse': noise(0.85, 0.12, 'highpass', 3500, 6000, 1.5); break;
+      }
     } catch (e) {}
   }
+  const beep = () => {};
 
   // ---------- Schleife ----------
   let last = performance.now();
