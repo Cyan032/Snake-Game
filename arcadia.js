@@ -13,7 +13,7 @@
   function localBest() {
     const out = {};
     const sn = +get('snake.rec.rekord', 0); if (sn > 0) out.snake = sn; // nur der Snake-Spielmodus „Rekord“
-    for (const g of ['flug', 'dino', 'block', 'fruit', 'stack', 'up', 'vier', 'ttt']) { const v = +get(g + '.rec', 0); if (v > 0) out[g] = v; }
+    for (const g of ['flug', 'dino', 'block', 'fruit', 'stack', 'up', 'vier', 'ttt', 'zombie']) { const v = +get(g + '.rec', 0); if (v > 0) out[g] = v; }
     const sol = +get('sol.rec', 0); if (sol > 0) out.sol = Math.round(sol * 10) / 10;
     return out;
   }
@@ -137,7 +137,7 @@
   // ---------- Cloud-Spielstand ----------
   // Fortschritt, Rekorde und Statistiken aller Spiele werden mit dem Konto gespeichert und zusammengeführt.
   // Einstellungen (Farbe, Welt, Steuerung …) bleiben bewusst pro Gerät.
-  const SAVE_RX = /^(snake\.rec\.[a-z]+$|snake\.park$|(flug|dino|block|fruit|stack|up|vier|ttt|sol)\.rec$|(sol|vier|ttt)\.stats$)/;
+  const SAVE_RX = /^(snake\.rec\.[a-z]+$|snake\.park$|(flug|dino|block|fruit|stack|up|vier|ttt|sol|zombie)\.rec$|(sol|vier|ttt)\.stats$|zombie\.(xp|stars)$)/;
   const origSet = Storage.prototype.setItem;
   function collect() {
     const out = {};
@@ -161,6 +161,7 @@
       for (const x in b) { const p = o[x] || {}, q = b[x]; o[x] = { w: Math.max(p.w || 0, q.w || 0), l: Math.max(p.l || 0, q.l || 0), d: Math.max(p.d || 0, q.d || 0) }; }
       return o;
     }
+    if (k === 'zombie.stars') { const o = { ...a }; for (const x in b) o[x] = Math.max(o[x] || 0, b[x] || 0); return o; }
     if (k === 'sol.rec') return Math.min(+a || Infinity, +b || Infinity) === Infinity ? 0 : Math.min(+a || Infinity, +b || Infinity);
     return Math.max(+a || 0, +b || 0);
   }
@@ -189,7 +190,7 @@
 
   // Wenn ein Spiel etwas speichert: kurz danach Rekorde hochladen und den Spielstand sichern
   let timer = 0, cloudTimer = 0;
-  const RX = /^(snake\.rec\.|snake\.park$|(flug|dino|block|fruit|stack|up|vier|ttt|sol)\.rec$)/;
+  const RX = /^(snake\.rec\.|snake\.park$|(flug|dino|block|fruit|stack|up|vier|ttt|sol|zombie)\.rec$)/;
   const plan = () => { clearTimeout(timer); timer = setTimeout(() => A.sync().catch(() => {}), 1500); };
   const planCloud = () => { clearTimeout(cloudTimer); cloudTimer = setTimeout(() => A.cloud().catch(() => {}), 4000); };
   try {

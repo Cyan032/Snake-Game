@@ -14,6 +14,7 @@ Eine Sammlung kleiner Browserspiele. Die Startseite (`index.html`) zeigt alle Sp
 | Fruit Drop | `fruit/` |
 | Stack | `stack/` |
 | Only Up | `up/` |
+| Zombie Defense | `zombie/` |
 
 Die Seite `rekorde/` zeigt die Rekorde aller Spiele. Jedes Spiel hat einen **Rekord-Modus** mit festen Standard-Einstellungen; nur dort werden Rekorde gespeichert (`<spiel>.rec`). Im Modus „Frei spielen“ lässt sich alles einstellen, dafür gibt es keine Rekorde. Bei Vier in Reihe und Tic Tac Toe zählt die längste Siegesserie, bei Solitaire die Bestzeit.
 

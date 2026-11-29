@@ -16,6 +16,7 @@ const BOARDS = {
   up: { max: 500000 },
   vier: { max: 1000 },
   ttt: { max: 1000 },
+  zombie: { max: 1000 },
   sol: { low: true, min: 30, max: 36000 },
 };
 // Bestenlisten der Version 2: nur noch Rekorde aus dem Rekord-Modus (die alten Listen bleiben unbenutzt liegen)
@@ -24,7 +25,7 @@ const LB = 'lb2:';
 const BAD = ['arsch', 'fick', 'fuck', 'hure', 'nazi', 'hitler', 'nigg', 'neger', 'schwuchtel', 'fotze', 'wichs', 'bitch', 'cunt', 'dick', 'penis', 'vagina', 'sex', 'porn', 'kanake', 'spast', 'missgeburt', 'shit', 'scheiss', 'scheiß', 'hurensohn', 'whore', 'slut', 'faggot', 'retard', 'kkk', 'heil'];
 
 // Cloud-Spielstand: erlaubte Schlüssel und Zusammenführen (es gewinnt immer das Bessere)
-const SAVE_RX = /^(snake\.rec\.[a-z]+$|snake\.park$|(flug|dino|block|fruit|stack|up|vier|ttt|sol)\.rec$|(sol|vier|ttt)\.stats$)/;
+const SAVE_RX = /^(snake\.rec\.[a-z]+$|snake\.park$|(flug|dino|block|fruit|stack|up|vier|ttt|sol|zombie)\.rec$|(sol|vier|ttt)\.stats$|zombie\.(xp|stars)$)/;
 const num = (x) => (Number.isFinite(+x) ? Math.max(0, +x) : 0);
 function mergeVal(k, a, b) {
   if (a === undefined || a === null) return clean(k, b); if (b === undefined || b === null) return clean(k, a);
@@ -43,6 +44,7 @@ function mergeVal(k, a, b) {
     for (const x in b) { const p = o[x] || { w: 0, l: 0, d: 0 }, q = b[x]; o[x] = { w: Math.max(p.w, q.w), l: Math.max(p.l, q.l), d: Math.max(p.d, q.d) }; }
     return o;
   }
+  if (k === 'zombie.stars') { const o = { ...a }; for (const x in b) o[x] = Math.max(o[x] || 0, b[x] || 0); return o; }
   if (k === 'sol.rec') return a && b ? Math.min(a, b) : a || b;
   return Math.max(a, b);
 }
@@ -52,6 +54,7 @@ function clean(k, v) {
     const o = {}; if (v && typeof v === 'object') for (const id of Object.keys(v).slice(0, 100)) if (/^[a-z0-9]{1,8}$/.test(id) && v[id]) o[id] = { t: num(v[id].t), s: Math.min(5, num(v[id].s)) };
     return o;
   }
+  if (k === 'zombie.stars') { const o = {}; if (v && typeof v === 'object') for (const x of Object.keys(v).slice(0, 10)) if (/^\d$/.test(x)) o[x] = Math.min(3, num(v[x])); return o; }
   if (k === 'sol.stats') return { wins: num(v && v.wins), best1: num(v && v.best1), best3: num(v && v.best3) };
   if (k === 'vier.stats' || k === 'ttt.stats') {
     const o = {}; if (v && typeof v === 'object') for (const x of Object.keys(v).slice(0, 30)) if (/^k\d(s\d)?$/.test(x) && v[x]) o[x] = { w: num(v[x].w), l: num(v[x].l), d: num(v[x].d) };

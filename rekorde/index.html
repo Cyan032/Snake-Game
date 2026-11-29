@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#0d0520">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>Rekorde – Arcadia</title>
-<script src="/arcadia.js?v=17"></script>
+<script src="/arcadia.js?v=18"></script>
 <link rel="icon" type="image/png" sizes="64x64" href="/icons/favicon-64.png">
 <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png">
 <link rel="manifest" href="/manifest.webmanifest">
@@ -113,6 +113,15 @@
   simple('Stack', '/stack/', 'stack.rec', ' Blöcke', 'Tempo Normal, wird schneller, Perfekt-Bereich Normal.');
   simple('Only Up', '/up/', 'up.rec', ' m', 'Plattform-Abstand Normal, fiese Plattformen Normal.');
 
+  // ---------- Zombie Defense ----------
+  {
+    const xp = get('zombie.xp', 0); let L = 1; while (60 * (L + 1) * L <= xp) L++;
+    const st = get('zombie.stars', {}), names = ['Wiese', 'Kreuzung', 'Wüste', 'Schnee', 'Nacht'];
+    card('Zombie Defense', '/zombie/', `<div class="big">${tile('Rekord', get('zombie.rec', 0) ? get('zombie.rec', 0) + ' Wellen' : '–', 'im Rekord-Modus')}${tile('Spiel-Level', L, xp + ' XP')}</div>
+      <table>${names.map((n, i) => `<tr><td>${n}</td><td><span class="stars">${'★'.repeat(st[i] || 0)}<i>${'★'.repeat(3 - (st[i] || 0))}</i></span></td></tr>`).join('')}</table>
+      <p class="note">Rekord-Modus: Karte Kreuzung, Endlos, Normal, 250 Start-Coins, alle Türme frei. Gewertet wird die erreichte Welle. Sterne gibt es für geschaffte Kampagnen.</p>`);
+  }
+
   // ---------- Vier in Reihe und Tic Tac Toe: Siegesserie ----------
   const statTable = (s, labels, fmtKey) => {
     const rows = Object.keys(s).sort().map((k) => `<tr><td>${fmtKey(k)}</td><td><span class="n">${s[k].w} S · ${s[k].l} N · ${s[k].d} U</span></td></tr>`);
@@ -176,7 +185,7 @@
 
   // ---------- Weltweite Bestenliste ----------
   const WB = [['snake', 'Snake', ' Pkt.'], ['flug', 'Flappy Bird', ' Pkt.'], ['dino', 'Dino Runner', ' m'],
-    ['block', 'Blockfall', ' Pkt.'], ['fruit', 'Fruit Drop', ' Pkt.'], ['stack', 'Stack', ' Blöcke'], ['up', 'Only Up', ' m'], ['vier', 'Vier in Reihe', ' in Folge'],
+    ['block', 'Blockfall', ' Pkt.'], ['fruit', 'Fruit Drop', ' Pkt.'], ['stack', 'Stack', ' Blöcke'], ['up', 'Only Up', ' m'], ['zombie', 'Zombie Defense', ' Wellen'], ['vier', 'Vier in Reihe', ' in Folge'],
     ['ttt', 'Tic Tac Toe', ' in Folge'], ['sol', 'Solitaire', 't']];
   let wdata = null, wsel = 'snake';
   try { wsel = sessionStorage.getItem('rek.welt') || wsel; } catch (e) {}
