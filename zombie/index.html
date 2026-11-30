@@ -234,7 +234,7 @@
   const WALL = 100, WALLC = { cost: [40, 90, 160, 280], hp: [160, 420, 950, 1900], name: ['Holz', 'Verstärkt', 'Stein', 'Eisen'] }, WMAX = 3;
   // Reparieren: kostet je nach fehlender Haltbarkeit, höchstens 60 % des Neupreises
   // Hauptquartier: Ausbaustufen pro Runde (Stufe 1 = Grundhaus)
-  const HQC = { cost: [200, 450, 900, 1600], lives: [0, 5, 0, 5, 10], name: ['Wohnhaus', 'Sandsack-Stellung', 'MG-Nest', 'Bunker', 'Festung'] };
+  const HQC = { cost: [200, 450, 900, 1600], lives: [0, 5, 0, 5, 10], name: ['Kommandoposten', 'Sandsack-Stellung', 'MG-Nest', 'Bunker', 'Festung'] };
   const hqCost = (lv) => Math.round(HQC.cost[lv] * (1 - 0.1 * RS('v_hqc')));
   const HQREP = 3; // Notfall-Reparatur: alle 3 Wellen
   const REPCD = 20; // Sekunden Abklingzeit nach dem Reparieren, je Barrikade
@@ -807,7 +807,7 @@
   function showHQPanel() {
     const p = $('tpanel'), o = { isHQ: true, x: HOUSE[0], y: HOUSE[1] }; sel = o;
     const up = hqLv < 4 ? hqCost(hqLv) : 0, repOk = hqLv >= 3 && wave - hqRepWave >= HQREP && lives < maxLives;
-    const eff = ['Grundhaus', '+5 Leben', 'Dach-MG (Reichweite 2,6)', '+5 Leben, Stacheldraht bremst Zombies, Notfall-Reparatur', 'zweites Dach-MG, +10 Leben'];
+    const eff = ['Kommandoposten', '+5 Leben', 'Dach-MG (Reichweite 2,6)', '+5 Leben, Stacheldraht bremst Zombies, Notfall-Reparatur', 'zweites Dach-MG, +10 Leben'];
     p.innerHTML = `<h3>Hauptquartier · Stufe ${hqLv + 1}/5</h3><div class="st">${HQC.name[hqLv]} · Leben <b id="tp-hp">${lives} / ${maxLives}</b>${hqLv < 4 ? `<br>Nächste Stufe: <b>${HQC.name[hqLv + 1]}</b> – ${eff[hqLv + 1]}` : '<br>Voll ausgebaut.'}</div>
       <div class="acts"><button class="up" id="tp-up" ${hqLv >= 4 || coins < up ? 'disabled' : ''}>${hqLv >= 4 ? 'Max' : 'Ausbauen ' + up}</button>
       ${hqLv >= 3 ? `<button id="tp-rep" ${repOk ? '' : 'disabled'}>${hqRepTxt()}</button>` : ''}</div>`;
@@ -1787,6 +1787,8 @@
     }
     // Hauptquartier: Dach-MG folgt dem Ziel, Pop beim Ausbau
     if (R3.house) { const hu = R3.house.userData; if (hu.pop > 0) { hu.pop -= dt; R3.house.scale.setScalar(1 + Math.max(0, hu.pop) * 0.4); } else if (R3.house.scale.x !== 1) R3.house.scale.setScalar(1); }
+    if (R3.hqLights) R3.hqLights.forEach((l, k) => (l.visible = (t * 1.5 + k * 0.5) % 1 < 0.5));
+    if (R3.hqRadar) R3.hqRadar.rotation.y += dt * 2.5;
     if (R3.hqGun) { let d = (-hqAng - Math.PI) - R3.hqGun.rotation.y; d = Math.atan2(Math.sin(d), Math.cos(d)); R3.hqGun.rotation.y += d * Math.min(1, dt * 14); R3.hqGun.userData.fl.forEach((f2) => (f2.visible = hqShot > 0)); }
     // Rauch aus dem Schornstein
     if (R3.chimney && Math.random() < 0.08) { R3.chimney.getWorldPosition(tmpV); PN.emit({ x: tmpV.x, y: tmpV.y + 0.2, z: tmpV.z, vx: 0.15, vy: 0.35, vz: 0, life: 2.2, s0: 0.1, s1: 0.4, c0: C('#c9c3bb'), a: 0.4, drag: 0.98 }); }
@@ -1841,60 +1843,80 @@
     g.userData = { lid, glow, age: 0 }; return g;
   }
 
-  // ---------- Hauptquartier: Haus wächst mit jeder Ausbaustufe ----------
+  // ---------- Hauptquartier: Militär-Kommandoposten, wächst mit jeder Ausbaustufe ----------
+  const HQTEX = (() => { const c = document.createElement('canvas'); c.width = 128; c.height = 64; const x = c.getContext('2d');
+    x.fillStyle = '#3b4a2a'; x.fillRect(0, 0, 128, 64); x.strokeStyle = '#f2c14e'; x.lineWidth = 6; x.strokeRect(4, 4, 120, 56);
+    x.fillStyle = '#fff'; x.font = 'bold 40px Fredoka, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('HQ', 64, 35);
+    const t2 = new T3.CanvasTexture(c); return t2; })();
+  const HQM = { conc: lam(0xa9ad94), conc2: lam(0x7c806c), roof: lam(0x5f6552), steel: lam(0x4a5058), olive: lam(0x5f6b3a), sand: lam(0xc8b38a), sand2: lam(0xb9a47c),
+    hesco: lam(0xa89a72), wire: lam(0x5e5e5e), glow: new T3.MeshLambertMaterial({ color: 0xffe9a8, emissive: 0x9a7a20 }), red: new T3.MeshBasicMaterial({ color: 0xff3d3d }),
+    sign: new T3.MeshBasicMaterial({ map: HQTEX }), flag: lam(0x4e7d32), star: lam(0xf2c14e), crate: lam(0x7a6a3a), barrel: lam(0x3f6b3a), dish: lam(0xdfe4e8, { side: T3.DoubleSide }) };
+  markShared(HQTEX, ...Object.values(HQM));
   function buildHouse(pop) {
     if (R3.house) drop(R3.house);
-    const lv = hqLv;
-    const [hx, hy] = HOUSE, house = new T3.Group(); house.position.set(WX(hx) + 0.5, 0, WZ(hy) + 0.5); house.rotation.y = Math.PI;
-    const sock = part(G.rbox2, lam(0xa59d8f), 0.84, 0.1, 0.8, 0.03); sock.position.y = 0.05; house.add(sock);
-    const wall = part(G.rbox2, lam(lv >= 3 ? 0xb8b9a8 : 0xf6ead2), 0.76, 0.42, 0.72, 0.035); wall.position.y = 0.31; house.add(wall);
-    for (const [x, z, w, d] of [[0.385, 0, 0.02, 0.74], [-0.385, 0, 0.02, 0.74], [0, 0.365, 0.78, 0.02], [0, -0.365, 0.78, 0.02]]) { const beam = plain(G.box, WOOD2, w, 0.05, d, false); beam.position.set(x, 0.5, z); house.add(beam); const beam2 = plain(G.box, WOOD2, w, 0.04, d, false); beam2.position.set(x, 0.14, z); house.add(beam2); }
-    for (const [x, z] of [[0.385, 0.365], [-0.385, 0.365], [0.385, -0.365], [-0.385, -0.365]]) { const post = plain(G.box, WOOD2, 0.05, 0.42, 0.05); post.position.set(x, 0.31, z); house.add(post); }
-    const roofShape = new T3.Shape(); roofShape.moveTo(-0.5, 0); roofShape.lineTo(0.5, 0); roofShape.lineTo(0, 0.42); roofShape.lineTo(-0.5, 0);
-    const roofGeo = new T3.ExtrudeGeometry(roofShape, { depth: 0.92, bevelEnabled: false }); roofGeo.translate(0, 0, -0.46);
-    const roof = part(roofGeo, lam(0xc8553f), 1, 1, 1, 0.03); roof.position.y = 0.52; house.add(roof);
-    for (let i = 0; i < 4; i++) { const row = plain(G.box, lam(0xa8432f), 0.02, 0.02, 0.93, false); row.position.set(-0.38 + i * 0.1, 0.56 + i * 0.08, 0); house.add(row); const row2 = row.clone(); row2.position.x = 0.38 - i * 0.1; house.add(row2); }
-    const chim = part(G.rbox2, lam(0x9b8b7c), 0.12, 0.3, 0.12, 0.025); chim.position.set(0.2, 0.82, 0.18); house.add(chim);
-    R3.chimney = chim;
-    const door = part(G.rbox2, lam(0x8a5a36), 0.04, 0.26, 0.18, 0.02); door.position.set(0.39, 0.22, 0); house.add(door);
-    const knob = plain(G.sph, GOLD, 0.015, 0.015, 0.015); knob.position.set(0.415, 0.22, 0.05); house.add(knob);
-    for (const z of [-0.22, 0.22]) { const fr = part(G.rbox2, lam(0xffffff), 0.03, 0.14, 0.14, 0.015); fr.position.set(0.39, 0.34, z); house.add(fr); const gl2 = plain(G.box, lam(0x9fd3e6, { emissive: 0x23495a }), 0.035, 0.1, 0.1, false); gl2.position.set(0.39, 0.34, z); house.add(gl2); }
-    for (let i = 0; i < 5; i++) { const fp = part(G.rbox2, lam(0xe9dcc0), 0.04, 0.16, 0.04, 0.015); fp.position.set(0.48, 0.08, -0.36 + i * 0.18); if (Math.abs(fp.position.z) < 0.1) continue; house.add(fp); }
-    const sb = lam(0xc8b38a), sb2 = lam(0xb9a47c);
-    if (lv >= 1) for (let k = 0; k < 14; k++) { const a = (k / 14) * Math.PI * 2, r = 0.52; if (Math.abs(Math.cos(a)) > 0.9 && Math.cos(a) > 0) continue; const bag = part(G.rbox, k % 2 ? sb : sb2, 0.16, 0.08, 0.1, 0.02); bag.position.set(Math.cos(a) * r, 0.04, Math.sin(a) * r); bag.rotation.y = -a + Math.PI / 2; house.add(bag); }
-    R3.hqGun = null;
-    if (lv >= 2) {
-      // MG-Nest auf dem Dach: Plattform, Sandsäcke, drehbares MG
-      const plat = part(G.rbox2, lam(0x8d8f7a), 0.4, 0.06, 0.4, 0.02); plat.position.y = 0.97; house.add(plat);
-      for (let k = 0; k < 6; k++) { const a = (k / 6) * Math.PI * 2, bag = part(G.rbox, sb, 0.11, 0.06, 0.07, 0.015); bag.position.set(Math.cos(a) * 0.17, 1.03, Math.sin(a) * 0.17); bag.rotation.y = -a + Math.PI / 2; house.add(bag); }
-      const gun = new T3.Group(); gun.position.y = 1.07; house.add(gun); R3.hqGun = gun; gun.userData.fl = [];
+    const lv = hqLv, [hx, hy] = HOUSE, house = new T3.Group(); house.position.set(WX(hx) + 0.5, 0, WZ(hy) + 0.5); house.rotation.y = Math.PI;
+    R3.hqLights = []; R3.hqRadar = null; R3.hqGun = null;
+    const add = (o, x, y, z) => { o.position.set(x, y, z); house.add(o); return o; };
+    // Betonplatte und Kommandogebäude mit Flachdach (Front = +x, zum Weg hin)
+    add(part(G.rbox2, HQM.conc2, 0.96, 0.05, 0.92, 0.02), 0, 0.025, 0);
+    add(part(G.rbox2, HQM.conc, 0.5, 0.34, 0.5, 0.03), -0.06, 0.22, -0.02);
+    add(plain(G.box, HQM.conc2, 0.51, 0.05, 0.51, false), -0.06, 0.08, -0.02);
+    add(part(G.rbox2, HQM.roof, 0.58, 0.05, 0.58, 0.02), -0.06, 0.415, -0.02);
+    for (let k = 0; k < 8; k++) { const st2 = plain(G.box, k % 2 ? HQM.star : GUN, 0.072, 0.012, 0.012, false); st2.rotation.y = 0.6; add(st2, -0.32 + k * 0.074, 0.44, 0.27); } // Warnstreifen an der Dachkante
+    // Stahltür mit HQ-Schild, Sehschlitze mit Licht
+    add(part(G.rbox2, HQM.steel, 0.02, 0.18, 0.12, 0.01), 0.2, 0.14, -0.02);
+    const sign = add(plain(G.box, HQM.sign, 0.012, 0.07, 0.14, false), 0.205, 0.31, -0.02); sign.material = [HQM.conc, HQM.conc, HQM.conc, HQM.conc, HQM.conc, HQM.conc]; sign.material[0] = HQM.sign;
+    for (const z of [-0.18, 0.14]) add(plain(G.box, HQM.glow, 0.012, 0.035, 0.09, false), 0.2, 0.27, z);
+    for (const x of [-0.2, 0.06]) add(plain(G.box, HQM.glow, 0.09, 0.035, 0.012, false), x, 0.27, 0.235);
+    // Dach: Klimagerät, Lüftungsrohr (raucht), Satellitenschüssel, zwei Antennen mit Blinklicht
+    add(part(G.rbox2, HQM.steel, 0.12, 0.07, 0.1, 0.012), -0.2, 0.475, 0.14);
+    const pipe = add(part(G.cyl, HQM.steel, 0.02, 0.12, 0.02, 0.008), -0.22, 0.5, -0.2); R3.chimney = pipe;
+    const dish = add(part(G.hemi, HQM.dish, 0.08, 0.04, 0.08, 0.01), 0.04, 0.5, -0.2); dish.rotation.z = Math.PI / 2 + 0.5; dish.rotation.y = 0.6;
+    add(plain(G.cyl, HQM.steel, 0.01, 0.06, 0.01), 0.04, 0.46, -0.2);
+    for (const [x, z, h] of [[-0.28, 0.22, 0.62], [-0.3, -0.24, 0.48]]) { add(plain(G.cyl, HQM.steel, 0.008, h, 0.008), x, 0.44 + h / 2, z); for (let k = 1; k < 4; k++) add(plain(G.box, HQM.steel, 0.06 - k * 0.012, 0.006, 0.006, false), x, 0.44 + (h * k) / 4, z);
+      const l = add(plain(G.sph, HQM.red, 0.018, 0.018, 0.018, false), x, 0.44 + h + 0.01, z); R3.hqLights.push(l); }
+    // Flagge
+    add(plain(G.cyl, HQM.steel, 0.008, 0.5, 0.008), 0.38, 0.3, 0.38);
+    add(plain(G.box, HQM.flag, 0.005, 0.09, 0.15, false), 0.38, 0.48, 0.3);
+    const st = add(plain(G.box, HQM.star, 0.006, 0.03, 0.03, false), 0.38, 0.48, 0.3); st.rotation.x = Math.PI / 4;
+    // Kisten und Fass, Sandsäcke links und rechts vom Eingang
+    add(part(G.rbox2, HQM.crate, 0.1, 0.08, 0.1, 0.012), 0.3, 0.09, -0.32); add(part(G.rbox2, HQM.crate, 0.08, 0.07, 0.08, 0.012), 0.3, 0.165, -0.32);
+    add(part(G.cyl, HQM.barrel, 0.045, 0.11, 0.045, 0.01), 0.18, 0.1, -0.36);
+    for (const sz of [-1, 1]) for (let k = 0; k < 3; k++) { const bag = add(part(G.rbox, k % 2 ? HQM.sand : HQM.sand2, 0.13, 0.06, 0.08, 0.015), 0.32, 0.08 + Math.floor(k / 2) * 0.06, sz * (0.17 + (k % 2) * 0.1)); bag.rotation.y = Math.PI / 2; }
+    // Stacheldraht-Zaun ringsum (vorne Tor-Lücke): Pfosten, zwei Drähte, Rollen-Draht oben
+    const fence = (x1, z1, x2, z2) => { const dx = x2 - x1, dz = z2 - z1, len = Math.hypot(dx, dz), ang = Math.atan2(dz, dx);
+      for (const h of [0.08, 0.15]) { const w = plain(G.cyl, HQM.wire, 0.004, len, 0.004, false); w.rotation.set(0, -ang, Math.PI / 2); add(w, (x1 + x2) / 2, h, (z1 + z2) / 2); }
+      const n = Math.max(2, Math.round(len / 0.09)); for (let k = 0; k < n; k++) { const c2 = plain(G.torus, HQM.wire, 0.03, 0.03, 0.12, false); c2.rotation.y = -ang + Math.PI / 2; add(c2, x1 + (dx * (k + 0.5)) / n, 0.2, z1 + (dz * (k + 0.5)) / n); } };
+    const F = 0.46, posts = [[F, F], [-F, F], [-F, -F], [F, -F], [F, -0.13], [F, 0.13]];
+    for (const [x, z] of posts) add(plain(G.cyl, HQM.steel, 0.012, 0.24, 0.012), x, 0.12, z);
+    fence(F, F, -F, F); fence(-F, F, -F, -F); fence(-F, -F, F, -F); fence(F, -F, F, -0.13); fence(F, 0.13, F, F);
+    if (lv >= 1) { // Sandsack-Stellung: Wälle an den Ecken
+      for (const [cx, cz] of [[-0.34, 0.34], [-0.34, -0.34]]) for (let k = 0; k < 4; k++) { const bag = add(part(G.rbox, k % 2 ? HQM.sand : HQM.sand2, 0.12, 0.06, 0.08, 0.015), cx + (k % 2) * 0.1 * Math.sign(-cx), 0.08 + Math.floor(k / 2) * 0.06, cz); bag.rotation.y = 0; } }
+    if (lv >= 2) { // MG-Nest auf dem Dach
+      for (let k = 0; k < 7; k++) { const a = (k / 7) * Math.PI * 2, bag = part(G.rbox, k % 2 ? HQM.sand : HQM.sand2, 0.1, 0.06, 0.07, 0.015); bag.rotation.y = -a + Math.PI / 2; add(bag, -0.06 + Math.cos(a) * 0.15, 0.47, -0.02 + Math.sin(a) * 0.15); }
+      const gun = new T3.Group(); add(gun, -0.06, 0.53, -0.02); R3.hqGun = gun; gun.userData.fl = [];
       const nG = lv >= 4 ? 2 : 1;
-      for (let i2 = 0; i2 < nG; i2++) { const z = nG === 1 ? 0 : (i2 - 0.5) * 0.12;
-        const bd = part(G.rbox2, GUN, 0.18, 0.07, 0.07, 0.015); bd.position.set(0.02, 0.02, z); gun.add(bd);
-        const br = part(G.cyl, GUN, 0.018, 0.22, 0.018, 0.01); br.rotation.z = Math.PI / 2; br.position.set(0.2, 0.03, z); gun.add(br);
-        const fl = plain(G.sph, FLASH, 0.06, 0.06, 0.06, false); fl.position.set(0.33, 0.03, z); fl.visible = false; gun.add(fl); gun.userData.fl.push(fl); }
-      const shield = part(G.rbox2, METAL2, 0.02, 0.1, 0.24, 0.01); shield.position.set(0.1, 0.05, 0); gun.add(shield);
-      // Stacheldraht ringsum
-      const wireM = lam(0x6d6d6d);
-      for (let k = 0; k < 8; k++) { const a = (k / 8) * Math.PI * 2, post = plain(G.cyl, WOOD2, 0.012, 0.16, 0.012); post.position.set(Math.cos(a) * 0.62, 0.08, Math.sin(a) * 0.62); house.add(post);
-        const a2 = ((k + 1) / 8) * Math.PI * 2, mx = (Math.cos(a) + Math.cos(a2)) * 0.31, mz = (Math.sin(a) + Math.sin(a2)) * 0.31, len = 2 * 0.62 * Math.sin(Math.PI / 8);
-        for (const h of [0.06, 0.13]) { const w = plain(G.cyl, wireM, 0.004, len, 0.004, false); w.rotation.set(0, -((a + a2) / 2 + Math.PI / 2), Math.PI / 2); w.position.set(mx, h, mz); house.add(w); }
-        const coil = plain(G.torus, wireM, 0.035, 0.035, 0.12); coil.position.set(mx, 0.1, mz); coil.rotation.y = -((a + a2) / 2 + Math.PI / 2); house.add(coil); }
+      for (let i2 = 0; i2 < nG; i2++) { const z = nG === 1 ? 0 : (i2 - 0.5) * 0.11;
+        const bd = part(G.rbox2, GUN, 0.16, 0.06, 0.06, 0.012); bd.position.set(0.02, 0.02, z); gun.add(bd);
+        const br = part(G.cyl, GUN, 0.016, 0.2, 0.016, 0.008); br.rotation.z = Math.PI / 2; br.position.set(0.18, 0.03, z); gun.add(br);
+        const fl = plain(G.sph, FLASH, 0.05, 0.05, 0.05, false); fl.position.set(0.3, 0.03, z); fl.visible = false; gun.add(fl); gun.userData.fl.push(fl); }
+      const sh = part(G.rbox2, METAL2, 0.02, 0.09, 0.2, 0.01); sh.position.set(0.09, 0.05, 0); gun.add(sh);
     }
-    if (lv >= 3) {
-      // Bunker: Betonplatten vor den Wänden, Funkmast mit Lampe
-      for (const z of [-0.39, 0.39]) { const slab = part(G.rbox2, lam(0x9a9b88), 0.8, 0.2, 0.05, 0.015); slab.position.set(0, 0.16, z); house.add(slab); }
-      const mast = plain(G.cyl, METAL2, 0.012, 0.7, 0.012); mast.position.set(-0.3, 1.0, -0.28); house.add(mast);
-      for (const h of [0.8, 1.05, 1.3]) { const rung = plain(G.box, METAL2, 0.08, 0.008, 0.008); rung.position.set(-0.3, h, -0.28); house.add(rung); }
-      const lamp = plain(G.sph, new T3.MeshBasicMaterial({ color: 0xff5252 }), 0.02, 0.02, 0.02, false); lamp.position.set(-0.3, 1.36, -0.28); house.add(lamp);
+    if (lv >= 3) { // Bunker: Hesco-Wälle, Radar dreht sich, Suchscheinwerfer
+      for (const [x, z] of [[-0.4, 0.05], [-0.4, -0.12], [0.05, 0.4], [-0.15, 0.4], [0.05, -0.4], [-0.15, -0.4]]) { add(part(G.rbox2, HQM.hesco, 0.14, 0.14, 0.14, 0.015), x, 0.1, z); add(plain(G.box, HQM.wire, 0.145, 0.006, 0.145, false), x, 0.17, z); }
+      const radar = new T3.Group(); add(radar, 0.12, 0.47, 0.18); R3.hqRadar = radar;
+      const rp = plain(G.cyl, HQM.steel, 0.012, 0.08, 0.012); rp.position.y = 0.04; radar.add(rp);
+      const bar = part(G.rbox2, HQM.dish, 0.03, 0.05, 0.18, 0.008); bar.position.y = 0.09; radar.add(bar);
+      const sl = part(G.cyl, GUN, 0.045, 0.07, 0.045, 0.01); sl.rotation.z = Math.PI / 2 - 0.4; add(sl, 0.16, 0.48, -0.16);
+      const lens = plain(G.disc, new T3.MeshBasicMaterial({ color: 0xfff9c4 }), 0.038, 0.038, 1, false); lens.rotation.y = Math.PI / 2; lens.rotation.x = 0.4; add(lens, 0.195, 0.495, -0.16);
     }
-    if (lv >= 4) {
-      // Festung: Flagge und Suchscheinwerfer
-      const pole = plain(G.cyl, METAL2, 0.01, 0.55, 0.01); pole.position.set(0.3, 1.05, 0.3); house.add(pole);
-      const flag = plain(G.box, lam(0x4e7d32), 0.005, 0.12, 0.18, false); flag.position.set(0.3, 1.25, 0.39); house.add(flag);
-      const star = plain(G.box, lam(0xf2c14e), 0.006, 0.04, 0.04, false); star.position.set(0.3, 1.25, 0.39); star.rotation.x = Math.PI / 4; house.add(star);
-      const sl = part(G.cyl, GUN, 0.06, 0.1, 0.06, 0.012); sl.rotation.z = Math.PI / 2 - 0.4; sl.position.set(0.32, 0.92, -0.28); house.add(sl);
-      const lens = plain(G.disc, new T3.MeshBasicMaterial({ color: 0xfff9c4 }), 0.05, 0.05, 1, false); lens.rotation.y = Math.PI / 2; lens.rotation.x = 0.4; lens.position.set(0.37, 0.95, -0.28); house.add(lens);
+    if (lv >= 4) { // Festung: Wachturm an der Ecke, große Flagge, zweite Antenne
+      for (const [x, z] of [[-0.42, -0.42], [-0.3, -0.42], [-0.42, -0.3], [-0.3, -0.3]]) add(plain(G.box, WOOD2, 0.02, 0.6, 0.02), x, 0.3, z);
+      add(part(G.rbox2, WOOD, 0.18, 0.03, 0.18, 0.01), -0.36, 0.6, -0.36);
+      for (const [x, z, w, d] of [[-0.36, -0.45, 0.18, 0.02], [-0.45, -0.36, 0.02, 0.18]]) add(plain(G.box, HQM.sand, w, 0.07, d, false), x, 0.65, z);
+      add(part(G.cone, HQM.olive, 0.15, 0.08, 0.15, 0.01), -0.36, 0.74, -0.36).rotation.y = Math.PI / 4;
+      add(plain(G.box, HQM.flag, 0.005, 0.13, 0.22, false), 0.38, 0.52, 0.27);
+      const l2 = add(plain(G.sph, HQM.red, 0.02, 0.02, 0.02, false), -0.36, 0.8, -0.36); R3.hqLights.push(l2);
     }
     house.userData.pop = pop ? 0.4 : 0; R3.house = house; mapGroup.add(house);
     if (pop) for (let k = 0; k < 24; k++) PN.emit({ x: house.position.x + rnd(-0.5, 0.5), y: 0.2, z: house.position.z + rnd(-0.5, 0.5), vx: rnd(-0.6, 0.6), vy: rnd(0.3, 1.2), vz: rnd(-0.6, 0.6), life: 0.9, s0: 0.2, s1: 0.5, c0: DUST, a: 0.6 });
