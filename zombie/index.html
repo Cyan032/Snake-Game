@@ -137,6 +137,7 @@
     <div class="row"><label>Schwierigkeit</label><div class="seg" data-s="diff"></div></div>
     <div class="row"><label>Start-Coins</label><div class="seg" data-s="start"></div></div>
     <div class="row"><label>Grafik</label><div class="seg" data-s="gfx"></div></div>
+    <div class="row"><label>Musik</label><div class="seg" data-s="mus"></div></div>
     <button class="btn primary" id="resume" type="button" style="display:none;width:100%;margin-top:12px"></button>
     <div class="actions">
       <button class="btn" id="restart" type="button">Neu starten</button>
@@ -239,6 +240,7 @@
     diff: { label: ['Leicht', 'Normal', 'Schwer'], val: [0.75, 1, 1.35], def: 1 },
     start: { label: ['150', '250', '400'], val: [150, 250, 400], def: 1 },
     gfx: { label: ['Auto', 'Hoch', 'Mittel', 'Niedrig'], val: [0, 1, 2, 3], def: 0 },
+    mus: { label: ['An', 'Aus'], val: [1, 0], def: 0 },
   };
   const REC = { map: 5, art: 1, diff: 1, start: 1 };
   const set = {};
@@ -266,7 +268,7 @@
         b.textContent = (locked ? '🔒 ' : '') + l + (k === 'map' && stars()[i] ? ' ' + '★'.repeat(stars()[i]) : '');
         b.className = i === idx(k) ? 'on' : '';
         if ((rec() && k in REC) || locked) b.disabled = true;
-        b.onclick = () => { set[k] = i; save(); buildMenu(); if (k !== 'gfx') { clearSave(); newGame(); } else applyQuality(true); };
+        b.onclick = () => { set[k] = i; save(); buildMenu(); if (k === 'gfx') applyQuality(true); else if (k !== 'mus') { clearSave(); newGame(); } };
         seg.appendChild(b);
       });
     });
@@ -1766,11 +1768,11 @@
   $('next').onclick = () => startWave();
   $('speed').onclick = () => { speed = speed >= maxSpeed() ? 1 : speed + 1; hud(); };
   $('open-menu').onclick = () => openMenu();
-  $('sound').onclick = () => { sound = !sound; try { localStorage.setItem('zombie.sound', sound ? '1' : '0'); } catch (e) {} updSound(); };
+  $('sound').onclick = () => { sound = !sound; if (sound) startMusic(); try { localStorage.setItem('zombie.sound', sound ? '1' : '0'); } catch (e) {} updSound(); };
   addEventListener('keydown', (e) => {
     const k = e.key;
     if (k === 'Escape' || k === 'p' || k === 'P') { e.preventDefault(); if (buildType >= 0 || armed >= 0 || sel) { buildType = -1; armed = -1; hideTPanel(); buildBar(); return; } menuOpen() ? closeMenu() : openMenu(); return; }
-    if (menuOpen()) { if (k === 'Enter' || k === ' ') { e.preventDefault(); closeMenu(); } return; }
+    if (menuOpen()) { if (k === 'Enter' || k === ' ') { e.preventDefault(); startMusic(); closeMenu(); } return; }
     if (k === 'm' || k === 'M') return $('sound').click();
     if (k === ' ') { e.preventDefault(); return startWave(); }
     if (k === 'f' || k === 'F') return $('speed').click();
@@ -1801,9 +1803,9 @@
     if (state === 'over' || state === 'won') newGame();
     else if (state === 'pause') state = pausedFrom || 'play';
   }
-  $('start').onclick = closeMenu;
-  $('restart').onclick = () => { clearSave(); newGame(); $('menu').classList.add('hidden'); };
-  $('resume').onclick = () => { $('menu').classList.add('hidden'); loadGame(); };
+  $('start').onclick = () => { startMusic(); closeMenu(); };
+  $('restart').onclick = () => { startMusic(); clearSave(); newGame(); $('menu').classList.add('hidden'); };
+  $('resume').onclick = () => { startMusic(); $('menu').classList.add('hidden'); loadGame(); };
 
   // ---------- Ton ----------
   let ac, sound = true;
@@ -1822,18 +1824,18 @@
     return ac;
   }
   // Rauschen durch Filter mit Lautstärke-Hüllkurve
-  function noise(dur, vol, type, f0, f1, q = 1, delay = 0) {
+  function noise(dur, vol, type, f0, f1, q = 1, delay = 0, dest) {
     const a = audio(), t0 = a.currentTime + delay, src = a.createBufferSource(), fl = a.createBiquadFilter(), g = a.createGain();
     src.buffer = noiseBuf; src.loop = true; fl.type = type; fl.Q.value = q;
     fl.frequency.setValueAtTime(f0, t0); fl.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t0 + dur);
     g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(vol, t0 + 0.005); g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
-    src.connect(fl).connect(g).connect(master); src.start(t0, Math.random() * 0.5); src.stop(t0 + dur + 0.02);
+    src.connect(fl).connect(g).connect(dest || master); src.start(t0, Math.random() * 0.5); src.stop(t0 + dur + 0.02);
   }
-  function tone(type, f0, f1, dur, vol, delay = 0) {
+  function tone(type, f0, f1, dur, vol, delay = 0, dest) {
     const a = audio(), t0 = a.currentTime + delay, o = a.createOscillator(), g = a.createGain();
     o.type = type; o.frequency.setValueAtTime(f0, t0); o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t0 + dur);
     g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(vol, t0 + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
-    o.connect(g).connect(master); o.start(t0); o.stop(t0 + dur + 0.02);
+    o.connect(g).connect(dest || master); o.start(t0); o.stop(t0 + dur + 0.02);
   }
   // Mindestabstand je Sound, damit schnelle Türme nicht dröhnen
   const GAP = { laser: 0.25, hive: 0.3, poison: 0.15, splat: 0.1, stomp: 0.1, harpoon: 0.1, flak: 0.1, archer: 0.08, tesla: 0.1, mg: 0.06, fire: 0.14, frost: 0.1, cannon: 0.08, die: 0.05, boom: 0.06 };
@@ -1899,6 +1901,52 @@
     } else if (!on && musicT) { clearInterval(musicT); musicT = 0; }
   }
 
+  // ---------- Chillige Hintergrundmusik (eigene Komposition, live erzeugt) ----------
+  // 78 BPM, Am7 – Fmaj7 – Cmaj7 – G6 je 2 Takte: weiche Fläche, Bass, gezupfte Töne, leiser Beat mit Knistern
+  const STEP = 60 / 78 / 2, CHORDS = [[57, 60, 64, 67], [53, 57, 60, 64], [48, 52, 55, 59], [55, 59, 62, 64]];
+  const mtof = (m) => 440 * Math.pow(2, (m - 69) / 12);
+  let musicBus = null, chillGain = null, chillT = 0, chillNext = 0, chillStep = 0, chillLvl = -1, musicStarted = false;
+  function musicSetup() {
+    const a = audio(); if (musicBus) return;
+    const lp = a.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 2200; lp.Q.value = 0.5;
+    const dl = a.createDelay(1), fb = a.createGain(), wet = a.createGain(); dl.delayTime.value = 0.375; fb.gain.value = 0.3; wet.gain.value = 0.25;
+    chillGain = a.createGain(); chillGain.gain.value = 0.0001;
+    lp.connect(chillGain); lp.connect(dl); dl.connect(fb).connect(dl); dl.connect(wet).connect(chillGain); chillGain.connect(master);
+    musicBus = lp;
+  }
+  // Ton mit weicher Hüllkurve (Ein- und Ausblenden), für Fläche und gezupfte Töne
+  function voice(type, f, t0, dur, vol, att, rel, detune = 0) {
+    const o = ac.createOscillator(), g = ac.createGain(); o.type = type; o.frequency.value = f; o.detune.value = detune;
+    g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(vol, t0 + att); g.gain.setValueAtTime(vol, t0 + Math.max(att, dur - rel)); g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    o.connect(g).connect(musicBus); o.start(t0); o.stop(t0 + dur + 0.05);
+  }
+  function chillStepPlay(st, t0) {
+    const ch = CHORDS[Math.floor(st / 16) % 4], s16 = st % 16, s8 = st % 8, d = t0 - ac.currentTime;
+    if (s16 === 0) for (const n of ch) { voice('sine', mtof(n), t0, STEP * 16 + 0.6, 0.035, 1.2, 1.8, -5); voice('triangle', mtof(n), t0, STEP * 16 + 0.6, 0.018, 1.4, 1.8, 6); }
+    if (s8 === 0 || s8 === 5) voice('sine', mtof(ch[0] - 24), t0, STEP * 2.6, 0.11, 0.02, 0.5);
+    // gezupfte Töne: festes Grundmuster, ab und zu eine Variation
+    const pat = [0, -1, 2, 1, -1, 3, 2, -1, 0, 2, -1, 1, 3, -1, 2, -1];
+    let pi = pat[s16]; if (Math.random() < 0.18) pi = Math.random() < 0.5 ? -1 : Math.floor(Math.random() * 4);
+    if (pi >= 0) voice('triangle', mtof(ch[pi] + 12), t0, 0.9, 0.03, 0.01, 0.8);
+    if (st % 64 === 60) voice('sine', mtof(ch[3] + 24), t0, 1.6, 0.015, 0.05, 1.4);
+    // Beat: Kick auf 1 und 3, Hi-Hat auf den Achteln, leises Knistern
+    if (s8 === 0 || s8 === 4) tone('sine', 110, 42, 0.28, 0.16, d, musicBus);
+    if (s8 === 4) noise(0.09, 0.03, 'bandpass', 1600, 900, 1.2, d, musicBus);
+    noise(0.035, s8 % 2 ? 0.022 : 0.012, 'highpass', 7500, 9000, 1, d, musicBus);
+    if (Math.random() < 0.25) noise(0.012, 0.012, 'bandpass', 3000, 2500, 3, d + Math.random() * STEP, musicBus);
+  }
+  function chillTick() { if (!ac) return; while (chillNext < ac.currentTime + 0.3) { try { chillStepPlay(chillStep, chillNext); } catch (e) {} chillNext += STEP; chillStep++; } }
+  // Lautstärke: 1 = Spiel, 0,4 = Pause/Menü, 0 = aus oder Boss (dann läuft die Boss-Musik)
+  function chill(lvl) {
+    if (lvl === chillLvl || !musicStarted) return; chillLvl = lvl;
+    musicSetup(); const now = ac.currentTime;
+    if (lvl > 0 && !chillT) { chillNext = now + 0.1; chillT = setInterval(chillTick, 100); chillTick(); }
+    chillGain.gain.cancelScheduledValues(now); chillGain.gain.setValueAtTime(Math.max(0.0001, chillGain.gain.value), now); chillGain.gain.exponentialRampToValueAtTime(Math.max(0.0001, lvl * 0.35), now + 1.5);
+    if (lvl === 0) setTimeout(() => { if (chillLvl === 0 && chillT) { clearInterval(chillT); chillT = 0; } }, 1700);
+  }
+  const startMusic = () => { if (!sound) return; musicStarted = true; try { musicSetup(); } catch (e) {} };
+  if (/zdebug/.test(location.search)) window.__zmus = () => ({ on: !!chillT, lvl: chillLvl, step: chillStep, ctx: ac ? ac.state : 'none' });
+
   // ---------- Schleife ----------
   let last = performance.now();
   function frame(now) {
@@ -1907,7 +1955,9 @@
     // Bildrate messen (für Grafik Auto) und Boss-Musik steuern
     if (dt > 0) { fpsAvg = fpsAvg * 0.95 + (1 / dt) * 0.05; if (fpsAvg < 35 && state === 'play') lowFpsT += dt; else lowFpsT = Math.max(0, lowFpsT - dt); }
     qT = (qT || 0) + dt; if (qT > 0.5) { qT = 0; applyQuality(); }
-    music(state === 'play' && zombies.some((z) => z.type === 'boss'));
+    const bossNow = state === 'play' && zombies.some((z) => z.type === 'boss');
+    music(bossNow);
+    chill(!sound || v('mus') === 0 || bossNow ? 0 : menuOpen() || state === 'pause' ? 0.4 : 1);
     if (state !== 'pause') { const n = speed; for (let i = 0; i < n; i++) step(dt); }
     barTimer += dt; if (barTimer > 0.25) { barTimer = 0; hud(); refreshPanel(); document.querySelectorAll('#bar .tb[data-a]').forEach((b) => { const i = +b.dataset.a; b.querySelector('.cd').style.height = (abilCd[i] / ABIL[i].cd) * 100 + '%'; }); }
     draw(); requestAnimationFrame(frame);
