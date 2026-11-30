@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#4a752c">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>Zombie Defense – Arcadia</title>
-<script src="/arcadia.js?v=19"></script>
+<script src="/arcadia.js?v=20"></script>
 <link rel="icon" type="image/png" sizes="64x64" href="/icons/favicon-64.png">
 <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png">
 <link rel="manifest" href="/manifest.webmanifest">
@@ -90,6 +90,19 @@
   .tb.poor small { color: #ff8a80; }
   .tb:disabled { opacity: .45; cursor: default; }
   .tb .cd { position: absolute; left: 0; bottom: 0; right: 0; background: rgba(0,0,0,.45); }
+  #research { position: fixed; inset: 0; z-index: 6; background: radial-gradient(120% 90% at 50% 0%, #4e7d32 0%, #2f5420 60%, #1d3614 100%); color: #fff; display: flex; flex-direction: column; font-family: 'Fredoka', sans-serif; }
+  #research.hidden { display: none; }
+  .rhead { display: flex; align-items: center; gap: 12px; padding: 12px 16px; font-size: 22px; background: rgba(0,0,0,.18); }
+  .rhead .fp { font-size: 15px; background: #ffd54f; color: #4a3500; padding: 4px 12px; border-radius: 99px; font-weight: 700; }
+  .rhead .grow { flex: 1; }
+  .rhead button { border: 0; border-radius: 10px; padding: 8px 14px; font: 700 14px 'Fredoka', sans-serif; background: rgba(255,255,255,.15); color: #fff; cursor: pointer; }
+  .rnote { margin: 6px 16px 0; font-size: 13px; opacity: .85; }
+  #r-svg { flex: 1; width: 100%; touch-action: none; cursor: grab; }
+  #r-svg .nd { cursor: pointer; } #r-svg text { font-family: 'Fredoka', sans-serif; pointer-events: none; }
+  .rcard { margin: 0 auto 14px; width: min(460px, calc(100% - 24px)); background: #fff; color: #203018; border-radius: 16px; padding: 12px 14px; box-shadow: 0 10px 30px rgba(0,0,0,.35); display: flex; gap: 12px; align-items: center; }
+  .rcard .tx { flex: 1; font-size: 14px; line-height: 1.4; } .rcard .tx b { font-size: 17px; } .rcard .tx small { color: #6b7d5c; }
+  .rcard button { border: 0; border-radius: 12px; padding: 11px 14px; font: 700 15px 'Fredoka', sans-serif; background: #3f6ff0; color: #fff; cursor: pointer; white-space: nowrap; }
+  .rcard button:disabled { opacity: .45; cursor: default; }
   .tabs { display: flex; flex-direction: column; gap: 3px; flex: none; }
   .tabs button { border: 0; border-radius: 8px; padding: 4px 8px; font: 700 12px 'Fredoka', sans-serif; background: rgba(255,255,255,.12); color: #fff; cursor: pointer; text-align: left; white-space: nowrap; flex: 1; }
   .tabs button.on { background: #ffd54f; color: #4a3500; }
@@ -133,6 +146,12 @@
   <div id="bar"></div>
 </div>
 <div id="tpanel" class="hidden"></div>
+<div id="research" class="hidden">
+  <div class="rhead"><b>🔬 Forschung</b><span class="fp" id="r-fp"></span><span class="grow"></span><button type="button" id="r-reset">Zurücksetzen</button><button type="button" id="r-close">✕</button></div>
+  <p class="rnote" id="r-note"></p>
+  <svg id="r-svg"></svg>
+  <div class="rcard" id="r-card"></div>
+</div>
 
 <div id="menu">
   <div class="card">
@@ -149,6 +168,7 @@
     <div class="row"><label>Grafik</label><div class="seg" data-s="gfx"></div></div>
     <div class="row"><label>Musik</label><div class="seg" data-s="mus"></div></div>
     <div class="row" id="devrow" style="display:none"><label>🛠 Dev-Modus</label><div class="seg" id="devseg"></div><div class="seg" id="devwave" style="margin-top:6px;flex-wrap:wrap"></div><p class="modeinfo">Alle Karten, alle Türme bis Stufe 5, unendlich Coins und Leben, Tempo bis 5×. Zählt nicht für Rekorde, XP oder Spielstand.</p></div>
+    <button class="btn" id="research-btn" type="button" style="width:100%;margin-top:12px">🔬 Forschung</button>
     <button class="btn primary" id="resume" type="button" style="display:none;width:100%;margin-top:12px"></button>
     <div class="actions">
       <button class="btn" id="restart" type="button">Neu starten</button>
@@ -213,9 +233,13 @@
   // Barrikaden: auf den Weg bauen, Zombies müssen sie erst zerschlagen
   const WALL = 100, WALLC = { cost: [40, 90, 160, 280], hp: [160, 420, 950, 1900], name: ['Holz', 'Verstärkt', 'Stein', 'Eisen'] }, WMAX = 3;
   // Reparieren: kostet je nach fehlender Haltbarkeit, höchstens 60 % des Neupreises
+  // Hauptquartier: Ausbaustufen pro Runde (Stufe 1 = Grundhaus)
+  const HQC = { cost: [200, 450, 900, 1600], lives: [0, 5, 0, 5, 10], name: ['Wohnhaus', 'Sandsack-Stellung', 'MG-Nest', 'Bunker', 'Festung'] };
+  const hqCost = (lv) => Math.round(HQC.cost[lv] * (1 - 0.1 * RS('v_hqc')));
+  const HQREP = 3; // Notfall-Reparatur: alle 3 Wellen
   const REPCD = 20; // Sekunden Abklingzeit nach dem Reparieren, je Barrikade
   const wallRepair = (w) => Math.ceil(((w.max - w.hp) / w.max) * WALLC.cost[w.lv] * 0.6);
-  const wallUp = (lv) => WALLC.cost[lv + 1] - WALLC.cost[lv] + 10;
+  const wallUp = (lv) => wallCost(lv + 1) - wallCost(lv) + 10;
   // Entwickler-Modus: nur für das Entwickler-Konto (Server prüft), gilt nur in diesem Tab
   let devOk = false, dev = false, devWave = 0; const DEVW = [1, 10, 20, 30, 40, 50, 60];
   try { dev = sessionStorage.getItem('zombie.dev') === '1'; devWave = +sessionStorage.getItem('zombie.devw') || 0; } catch (e) {}
@@ -282,6 +306,7 @@
   }
   function buildMenu() {
     buildDev();
+    $('research-btn').textContent = '🔬 Forschung (' + fpFree() + ' FP frei)' + (rec() ? ' · im Rekord-Modus aus' : '');
     $('modeinfo').textContent = rec() ? 'Feste Einstellungen, nur hier zählen Rekorde: Karte Brezel (groß, 6 Portale) · Endlos · Normal · 250 Coins · alle Türme und Fähigkeiten frei. Gewertet wird die erreichte Welle.' : 'Eigene Einstellungen, hier werden keine Rekorde gespeichert.';
     document.querySelectorAll('.seg[data-s]').forEach((seg) => {
       const k = seg.dataset.s; seg.innerHTML = '';
@@ -312,7 +337,7 @@
   }
 
   // ---------- Spielzustand ----------
-  let map, world, pathCells, buildable, deco, towers, zombies, shots, fx, coins, lives, wave, spawnQ, spawnT, between, betweenT, state = 'ready', speed = 1, t = 0;
+  let map, world, pathCells, buildable, deco, towers, zombies, shots, fx, coins, lives, wave, spawnQ, spawnT, between, betweenT, state = 'ready', speed = 1, t = 0, maxLives = 20, hqLv = 0, hqCd = 0, hqRepWave = -99, hqAng = 0, hqShot = 0;
   let autoWave = false, barTab = 0, abLv = [0, 0, 0], wallLv = 0, sel = null, buildType = -1, armed = -1, abilCd = [0, 0, 0], mines, walls, strikes = [], blasts = [], clouds = [], chests = [], wavesCleared = 0, earnedXp = 0, toastMsg = null;
   function rasterize(path) {
     const cells = [];
@@ -332,9 +357,9 @@
     const rnd = () => ((seed = (seed * 9301 + 49297) % 233280) / 233280);
     for (let i = 0, nd = Math.round((16 * COLS * ROWS) / 160); i < nd; i++) { const x = 1 + Math.floor(rnd() * (COLS - 2)), y = Math.floor(rnd() * ROWS), k = y * COLS + x, r = rnd(); if (!pathCells.has(k) && !(x === HOUSE[0] && y === HOUSE[1])) deco.set(k, r < 0.4 ? 'rock' : r < 0.8 ? 'tree' : 'bush'); }
     towers = []; zombies = []; shots = []; fx = []; mines = []; walls = []; strikes = []; blasts = []; clouds = []; chests = [];
-    speed = Math.min(speed, 3); coins = v('start'); lives = 20; wave = 0; wavesCleared = 0; spawnQ = []; between = true; betweenT = 0; earnedXp = 0;
+    speed = Math.min(speed, 3); coins = v('start') + 30 * RS('e_start'); maxLives = 20 + 2 * RS('v_hq'); lives = maxLives; hqLv = 0; hqCd = 0; hqRepWave = -99; wave = 0; wavesCleared = 0; spawnQ = []; between = true; betweenT = 0; earnedXp = 0;
     abilCd = [0, 0, 0]; sel = null; armed = -1; buildType = -1; state = 'ready';
-    if (dev) { coins = DEVINF; lives = 20; wave = DEVW[devWave] - 1; wavesCleared = Math.max(0, wave); }
+    if (dev) { coins = DEVINF; lives = maxLives; wave = DEVW[devWave] - 1; wavesCleared = Math.max(0, wave); }
     zoom = 1; camX = camZ = 0; hideTPanel(); hud(); buildBar(); resize(); buildMap3D();
   }
   const isPath = (x, y) => pathCells.has(y * COLS + x);
@@ -394,7 +419,7 @@
   }
   function kill(z) {
     z.dead = true; const Z = ZT[z.type];
-    const gain = Math.round(Z.coin * coinMult()); coins += gain; earnedXp += Z.xp; addXp(Z.xp);
+    const gain = Math.round(Z.coin * coinMult() * (1 + 0.05 * RS('e_kill'))); coins += gain; earnedXp += Z.xp; addXp(Z.xp);
     if (wave >= 30 || z.type === 'boss') floatText('+' + gain, z.x, z.y - 0.3, '#ffd54f');
     for (let i = 0; i < 8; i++) fx.push({ kind: 'bit', x: z.x, y: z.y, vx: (Math.random() - 0.5) * 3, vy: (Math.random() - 0.5) * 3, life: 0.5, c: Z.col });
     if (z.type === 'boss') { sfx('bossdie'); for (let i = 0; i < 4; i++) spawnAt('runner', z); }
@@ -406,6 +431,33 @@
     const before = level(); put('zombie.xp', get('zombie.xp', 0) + n); const after = level();
     if (after > before) { const u = UNLOCKS.filter(([l]) => l === after).map(([, n2]) => n2); toastMsg = { text: 'Spiel-Level ' + after + (u.length ? ' · Neu: ' + u.join(', ') : ''), t: 3 }; sfx('level'); buildBar(); }
   }
+  // ---------- Forschung: dauerhafter Skilltree (aus im Rekord-Modus) ----------
+  // Knoten: [id, Name, Ebene (= FP pro Rang), Vorgänger]; je Knoten höchstens 3 Ränge
+  const RB = [
+    { name: 'Feuerkraft', color: '#e53935', ang: -90, span: 160, nodes: [
+      ['d_mg', 'MG', 1, null], ['d_cannon', 'Kanone', 1, null], ['d_archer', 'Bunker', 1, null],
+      ['d_sniper', 'Sniper', 2, 'd_mg'], ['d_flak', 'Flak', 2, 'd_mg'], ['d_frost', 'Frost', 2, 'd_cannon'], ['d_fire', 'Feuer', 2, 'd_cannon'], ['d_mortar', 'Mörser', 2, 'd_archer'], ['d_tesla', 'EMP', 2, 'd_archer'],
+      ['d_laser', 'Laser', 3, 'd_sniper'], ['d_harpoon', 'Harpune', 3, 'd_flak'], ['d_poison', 'Gaswerfer', 3, 'd_fire'], ['d_stomp', 'Stampfer', 3, 'd_mortar'], ['d_hive', 'Drohnen', 3, 'd_tesla'],
+      ['f_rate', 'Schnellladen', 4, 'd_harpoon']] },
+    { name: 'Technik', color: '#1e88e5', ang: 18, span: 64, nodes: [['t_range', 'Zielerfassung', 1, null], ['t_cost', 'Logistik', 2, 't_range'], ['t_cd', 'Funkverbindung', 2, 't_range'], ['t_abil', 'Sprengstoff', 3, 't_cd']] },
+    { name: 'Wirtschaft', color: '#f9a825', ang: 90, span: 64, nodes: [['e_start', 'Startkapital', 1, null], ['e_kill', 'Kopfgeld', 2, 'e_start'], ['e_gold', 'Bergbau', 2, 'e_start'], ['e_wave', 'Kriegskasse', 3, 'e_kill']] },
+    { name: 'Verteidigung', color: '#43a047', ang: 162, span: 64, nodes: [['v_wall', 'Bautrupp', 1, null], ['v_rep', 'Pioniere', 2, 'v_wall'], ['v_hq', 'Lazarett', 2, 'v_wall'], ['v_hqc', 'HQ-Baupläne', 3, 'v_hq']] },
+  ];
+  const RNODES = {}; RB.forEach((b2, bi) => b2.nodes.forEach(([id, name, tier, par]) => (RNODES[id] = { id, name, tier, par, bi })));
+  const RMAX = 3;
+  const RDESC = { f_rate: (r) => `+${3 * r} % Feuerrate für alle Türme`, t_range: (r) => `+${3 * r} % Reichweite für alle Türme`, t_cost: (r) => `−${5 * r} % Upgrade-Kosten`, t_cd: (r) => `−${10 * r} % Abklingzeit von Luftschlag, Mine, Dynamit`,
+    t_abil: (r) => `+${10 * r} % Schaden von Luftschlag und Mine`, e_start: (r) => `+${30 * r} Start-Coins`, e_kill: (r) => `+${5 * r} % Coins pro Kill`, e_gold: (r) => `+${10 * r} % Goldminen-Ertrag`, e_wave: (r) => `+${10 * r} % Wellenbonus`,
+    v_wall: (r) => `Barrikaden −${8 * r} % Kosten, +${10 * r} % Haltbarkeit`, v_rep: (r) => `−${20 * r} % Abklingzeit beim Reparieren`, v_hq: (r) => `+${2 * r} Start-Leben fürs Hauptquartier`, v_hqc: (r) => `−${10 * r} % Kosten für den HQ-Ausbau` };
+  const rDesc = (id, r) => (RDESC[id] ? RDESC[id](r) : `+${5 * r} % Schaden ${RNODES[id].name}`);
+  const research = () => get('zombie.research', {}) || {};
+  const RS = (id) => (rec() ? 0 : Math.max(0, Math.min(RMAX, research()[id] | 0)));
+  const fpEarned = () => 2 * (level() - 1);
+  const fpSpent = () => { const r = research(); let n = 0; for (const id in RNODES) n += (r[id] | 0) * RNODES[id].tier; return n; };
+  const fpFree = () => fpEarned() - fpSpent();
+  const dmgMul = (T) => 1 + 0.05 * RS('d_' + T.id);
+  const upCost = (T, lv) => Math.round(T.up[lv] * (1 - 0.05 * RS('t_cost')));
+  const wallCost = (lv) => Math.round(WALLC.cost[lv] * (1 - 0.08 * RS('v_wall')));
+  const wallHp = (lv) => Math.round(WALLC.hp[lv] * (1 + 0.1 * RS('v_wall')));
   // Spezialisierung ab Stufe 5: Weg A oder B
   const SPEC = {
     mg: [['Panzerbrecher', 'ignoriert Rüstung, +50 % gegen Panzer/Boss'], ['Dauerfeuer', '+60 % Feuerrate']],
@@ -425,8 +477,8 @@
     hive: [['Sprengdrohnen', '+60 % Schaden, Treffer brennen'], ['Schwarm', '+2 Drohnen pro Start']],
   };
   const isSpec = (tw, id, w) => TOWERS[tw.type].id === id && tw.spec === w;
-  const rangeOf = (tw) => TOWERS[tw.type].range[tw.lv] * (isSpec(tw, 'fire', 'B') || isSpec(tw, 'stomp', 'B') ? 1.4 : 1);
-  const rateOf = (tw) => TOWERS[tw.type].rate[tw.lv] * (isSpec(tw, 'mg', 'B') ? 1.6 : isSpec(tw, 'flak', 'B') ? 1.5 : 1) * (tw.boost || 1);
+  const rangeOf = (tw) => TOWERS[tw.type].range[tw.lv] * (isSpec(tw, 'fire', 'B') || isSpec(tw, 'stomp', 'B') ? 1.4 : 1) * (1 + 0.03 * RS('t_range'));
+  const rateOf = (tw) => TOWERS[tw.type].rate[tw.lv] * (isSpec(tw, 'mg', 'B') ? 1.6 : isSpec(tw, 'flak', 'B') ? 1.5 : 1) * (tw.boost || 1) * (1 + 0.03 * RS('f_rate'));
   const inRange = (tw, z, r) => Math.hypot(z.x - (tw.x + 0.5), z.y - (tw.y + 0.5)) <= r;
   function pickTarget(tw, T) {
     const r = rangeOf(tw);
@@ -448,7 +500,7 @@
     const T = T0, z = pickTarget(tw, T); if (!z) return false;
     tw.ang = Math.atan2(z.y - tw.y - 0.5, z.x - tw.x - 0.5);
     sfx(T.id); tw.recoil = 1; tw.flash = 1; tw.shotIdx = (tw.shotIdx || 0) + 1; tw.tgt = z; if (T.id === 'fire') tw.firing = 0.6;
-    const d = T.dmg[tw.lv], sx = tw.x + 0.5, sy2 = tw.y + 0.5, A = tw.spec === 'A', B = tw.spec === 'B';
+    const d = T.dmg[tw.lv] * dmgMul(T), sx = tw.x + 0.5, sy2 = tw.y + 0.5, A = tw.spec === 'A', B = tw.spec === 'B';
     if (T.id === 'poison') {
       // Gasgranate: Wolke am Ziel, Schaden pro Sekunde, verhindert Heilung
       shots.push({ kind: 'glob', x: sx, y: sy2, tx: z.x, ty: z.y, sp: 4.5, dmg: d * (A ? 2 : 1), splash: T.splash[tw.lv] * (B ? 1.5 : 1), dur: B ? 4.5 : 3, acid: A });
@@ -550,13 +602,24 @@
     for (const r of towers) { const T = TOWERS[r.type]; if (T.id !== 'repair' || r.disabled > 0) continue; const rg = rangeOf(r), cx = r.x + 0.5, cy = r.y + 0.5;
       for (const o of towers) if (o !== r && Math.hypot(o.x + 0.5 - cx, o.y + 0.5 - cy) <= rg) { o.prot = true; if (!TOWERS[o.type].support) o.boost = Math.max(o.boost, r.spec === 'B' ? 1.35 : T.boost[r.lv]); }
       for (const w of walls) if (Math.hypot(w.x + 0.5 - cx, w.y + 0.5 - cy) <= rg) { if (w.hp < w.max) { w.hp = Math.min(w.max, w.hp + w.max * (T.dmg[r.lv] / 100) * dt); w.fixing = true; } if (r.spec === 'A') w.armor = 0.5; } }
+    // Hauptquartier: Dach-MG ab Stufe 3, Stacheldraht ab Stufe 4
+    if (hqLv >= 2) {
+      const hx = HOUSE[0] + 0.5, hy = HOUSE[1] + 0.5;
+      hqCd -= dt; hqShot = Math.max(0, hqShot - dt);
+      if (hqCd <= 0) {
+        const z = zombies.filter((o) => !o.dead && Math.hypot(o.x - hx, o.y - hy) <= 2.6).sort((a2, b2) => Math.hypot(a2.x - hx, a2.y - hy) - Math.hypot(b2.x - hx, b2.y - hy))[0];
+        if (z) { hqAng = Math.atan2(z.y - hy, z.x - hx); hurt(z, 9 * Math.pow(1.1, wave), false, 0.06, true); fx.push({ kind: 'tracer', x: hx, y: hy, tx: z.x, ty: z.y, life: 0.07, c: '#fff59d' }); sfx('mg'); hqShot = 0.06; hqCd = 1 / (hqLv >= 4 ? 9 : 5); }
+        else hqCd = 0.1;
+      }
+      if (hqLv >= 3) for (const o of zombies) if (!o.dead && !o.fly && Math.hypot(o.x - hx, o.y - hy) <= 1.6) { o.slow = Math.max(o.slow, 0.2); o.slowF = Math.max(o.slowF || 0, 0.3); }
+    }
     // Wellen-Ablauf
     if (!between) {
       spawnT -= dt;
       if (spawnQ.length && spawnT <= 0) { spawnZombie(spawnQ.shift()); spawnT = Math.max(0.3, 0.85 - wave * 0.015); }
       if (!spawnQ.length && !zombies.length) {
-        between = true; wavesCleared = wave; betweenT = 15; const wb = waveBonus(wave); coins += wb; floatText('+' + wb + ' Coins', COLS / 2, ROWS / 2 + 0.9, '#ffd54f');
-        for (const o of towers) if (TOWERS[o.type].eco) { const g2 = TOWERS[o.type].dmg[o.lv]; coins += g2; o.payT = 1; floatText('+' + g2, o.x + 0.5, o.y + 0.2, '#ffe082'); }
+        between = true; wavesCleared = wave; betweenT = 15; const wb = Math.round(waveBonus(wave) * (1 + 0.1 * RS('e_wave'))); coins += wb; floatText('+' + wb + ' Coins', COLS / 2, ROWS / 2 + 0.9, '#ffd54f');
+        for (const o of towers) if (TOWERS[o.type].eco) { const g2 = Math.round(TOWERS[o.type].dmg[o.lv] * (1 + 0.1 * RS('e_gold'))); coins += g2; o.payT = 1; floatText('+' + g2, o.x + 0.5, o.y + 0.2, '#ffe082'); }
         if (towers.some((o) => TOWERS[o.type].eco)) sfx('coins'); floatText('Welle ' + wave + ' geschafft', COLS / 2, ROWS / 2, '#fff');
         if (v('art') === 'camp' && wave >= 30) return win();
         saveGame(); hud();
@@ -597,7 +660,7 @@
         const tx = nx[0] + 0.5, ty = nx[1] + 0.5, dx = tx - z.x, dy = ty - z.y, d = Math.hypot(dx, dy);
         if (d <= sp) { z.x = tx; z.y = ty; sp -= d; z.dist += d; z.seg++; } else { z.x += (dx / d) * sp; z.y += (dy / d) * sp; z.dist += sp; sp = 0; }
       }
-      for (const m of mines) if (!m.used && Math.hypot(z.x - m.x - 0.5, z.y - m.y - 0.5) < 0.45) { m.used = true; const ml = ABIL[1].lv; boom(m.x + 0.5, m.y + 0.5, 1.1 * ml.r[m.lv || 0], 120 * Math.pow(1.08, wave) * ml.dmg[m.lv || 0], false, (m.lv || 0) > 0); }
+      for (const m of mines) if (!m.used && Math.hypot(z.x - m.x - 0.5, z.y - m.y - 0.5) < 0.45) { m.used = true; const ml = ABIL[1].lv; boom(m.x + 0.5, m.y + 0.5, 1.1 * ml.r[m.lv || 0], 120 * Math.pow(1.08, wave) * ml.dmg[m.lv || 0] * (1 + 0.1 * RS('t_abil')), false, (m.lv || 0) > 0); }
     }
     mines = mines.filter((m) => !m.used);
     zombies = zombies.filter((z) => !z.dead);
@@ -641,7 +704,7 @@
   }
   function win() {
     clearSave(); state = 'won'; endXp();
-    const st = lives >= 18 ? 3 : lives >= 10 ? 2 : 1, all = stars(), i = v('map');
+    const st = lives >= maxLives * 0.9 ? 3 : lives >= maxLives * 0.5 ? 2 : 1, all = stars(), i = v('map');
     if (!dev) { all[i] = Math.max(all[i] || 0, st); put('zombie.stars', all); }
     sfx('win');
     toastMsg = { text: 'Gewonnen! ' + '★'.repeat(st), t: 4 };
@@ -653,16 +716,17 @@
     if (dev) return;
     put('zombie.save', { v: 1, set: { mode: set.mode, map: set.map, art: set.art, diff: set.diff, start: set.start }, wave, wavesCleared, coins, lives,
       towers: towers.map((o) => [o.type, o.x, o.y, o.lv, o.target, o.spent, o.spec || '']), walls: walls.map((w) => [w.x, w.y, w.lv, Math.round(w.hp), w.spent]),
-      mines: mines.map((m) => [m.x, m.y, m.lv || 0]), chests: chests.filter((c) => !c.open).map((c) => [c.x, c.y]), deco: [...deco.keys()], t: Date.now() });
+      hq: [hqLv, maxLives, hqRepWave], mines: mines.map((m) => [m.x, m.y, m.lv || 0]), chests: chests.filter((c) => !c.open).map((c) => [c.x, c.y]), deco: [...deco.keys()], t: Date.now() });
   }
   function clearSave() { if (dev) return; try { localStorage.removeItem('zombie.save'); } catch (e) {} }
   function loadGame() {
     const sv = get('zombie.save', null); if (!sv) return;
     Object.assign(set, sv.set); save(); newGame();
     wave = sv.wave; wavesCleared = sv.wavesCleared; coins = sv.coins; lives = sv.lives;
+    if (sv.hq) { [hqLv, maxLives, hqRepWave] = sv.hq; buildHouse(); }
     for (const k of [...deco.keys()]) if (!sv.deco.includes(k)) deco.delete(k);
     towers = sv.towers.map(([type, x, y, lv, target, spent, spec]) => ({ type, x, y, lv, cd: 0, ang: 0, target, spent, spec: spec || undefined }));
-    walls = sv.walls.map(([x, y, lv, hp, spent]) => ({ isWall: true, x, y, lv, hp, max: WALLC.hp[lv], spent }));
+    walls = sv.walls.map(([x, y, lv, hp, spent]) => ({ isWall: true, x, y, lv, hp, max: wallHp(lv), spent }));
     mines = sv.mines.map(([x, y, lv]) => ({ x, y, lv: lv || 0 })); chests = (sv.chests || []).map(([x, y]) => ({ x, y }));
     between = true; betweenT = 15; state = 'play'; buildBar(); hud();
     toastMsg = { text: 'Weiter bei Welle ' + (wave + 1), t: 3 };
@@ -673,9 +737,9 @@
   const canPlace = (x, y) => (buildType === WALL ? canWall(x, y) : canBuild(x, y));
   function build(x, y) {
     if (buildType === WALL) {
-      if (!canWall(x, y)) return false; const c = WALLC.cost[wallLv];
+      if (!canWall(x, y)) return false; const c = wallCost(wallLv);
       if (coins < c) { floatText('Zu wenig Coins', x + 0.5, y + 0.5, '#ff8a80'); sfx('no'); return true; }
-      coins -= c; walls.push({ isWall: true, x, y, lv: wallLv, hp: WALLC.hp[wallLv], max: WALLC.hp[wallLv], spent: c }); sfx('build'); hud(); return true;
+      coins -= c; walls.push({ isWall: true, x, y, lv: wallLv, hp: wallHp(wallLv), max: wallHp(wallLv), spent: c }); sfx('build'); hud(); return true;
     }
     const T = TOWERS[buildType]; if (!T || !towerOpen(T) || !canBuild(x, y)) return false;
     if (T.eco && towers.filter((o) => TOWERS[o.type].eco).length >= goldMax()) { floatText('Höchstens ' + goldMax() + ' Goldminen (alle 10 Wellen +1)', x + 0.5, y + 0.5, '#ff8a80'); sfx('no'); return true; }
@@ -693,7 +757,7 @@
     const a = ABIL[i]; if (!a || abilCd[i] > 0 || !abilOpen(a)) return;
     const L = a.lv ? abLv[i] : 0, lc = a.lv ? a.lv.cost[L] : 0;
     if (lc && coins < lc) return floatText('Zu wenig Coins', x + 0.5, y + 0.5, '#ff8a80');
-    if (a.id === 'air') { coins -= lc; strikes.push({ x: x + 0.5, y: y + 0.5, t: 0, dmg: 160 * Math.pow(1.08, wave) * a.lv.dmg[L], r: a.lv.r[L], lv: L }); sfx('plane'); hud(); }
+    if (a.id === 'air') { coins -= lc; strikes.push({ x: x + 0.5, y: y + 0.5, t: 0, dmg: 160 * Math.pow(1.08, wave) * a.lv.dmg[L] * (1 + 0.1 * RS('t_abil')), r: a.lv.r[L], lv: L }); sfx('plane'); hud(); }
     else if (a.id === 'dyn') {
       const k = y * COLS + x;
       if (!deco.has(k)) return floatText('Nur auf Felsen oder Bäume', x + 0.5, y + 0.5, '#ff8a80');
@@ -701,7 +765,7 @@
       coins -= a.cost; blasts.push({ x, y, k, kind: deco.get(k), t: 0 }); sfx('fuse'); hud();
     }
     else if (a.id === 'mine') { if (!isPath(x, y)) return floatText('Nur auf den Weg', x + 0.5, y + 0.5, '#ff8a80'); coins -= lc; mines.push({ x, y, lv: L }); sfx('build'); hud(); }
-    abilCd[i] = dev ? Math.min(a.cd, 2) : a.cd; armed = -1; buildBar();
+    abilCd[i] = dev ? Math.min(a.cd, 2) : a.cd * (1 - 0.1 * RS('t_cd')); armed = -1; buildBar();
   }
   function placePanel(o) {
     const p = $('tpanel'), r = cv.getBoundingClientRect(), [qx, qy] = toScreen(o.x + 0.5, o.y + 0.5, 0.5), px = r.left + qx + cell * 0.5, py = r.top + qy - cell;
@@ -711,16 +775,16 @@
     sel = tw; const p = $('tpanel');
     if (tw.isWall) {
       const up = tw.lv < WMAX ? wallUp(tw.lv) : 0, rep = wallRepair(tw);
-      p.innerHTML = `<h3>Barrikade · Stufe ${tw.lv + 1}/4</h3><div class="st">${WALLC.name[tw.lv]} · Haltbarkeit <b id="tp-hp">${Math.ceil(tw.hp)} / ${tw.max}</b>${tw.lv < WMAX ? `<br>Nächste Stufe: ${WALLC.name[tw.lv + 1]}, ${WALLC.hp[tw.lv + 1]} Haltbarkeit` : ''}<br>Zombies bleiben stehen und schlagen darauf ein.</div>
+      p.innerHTML = `<h3>Barrikade · Stufe ${tw.lv + 1}/4</h3><div class="st">${WALLC.name[tw.lv]} · Haltbarkeit <b id="tp-hp">${Math.ceil(tw.hp)} / ${tw.max}</b>${tw.lv < WMAX ? `<br>Nächste Stufe: ${WALLC.name[tw.lv + 1]}, ${wallHp(tw.lv + 1)} Haltbarkeit` : ''}<br>Zombies bleiben stehen und schlagen darauf ein.</div>
         <div class="acts"><button class="up" id="tp-up" ${tw.lv >= WMAX || coins < up ? 'disabled' : ''}>${tw.lv >= WMAX ? 'Max' : 'Upgrade ' + up}</button><button id="tp-rep" ${rep <= 0 || coins < rep || tw.repCd > 0 ? 'disabled' : ''}>${repTxt(tw)}</button></div>
         <div class="acts"><button id="tp-sell">Abbauen +${Math.floor(tw.spent * 0.5)}</button></div>`;
       p.classList.remove('hidden'); placePanel(tw);
-      $('tp-up').onclick = () => { if (tw.lv < WMAX && coins >= up) { coins -= up; tw.spent += up; tw.lv++; const f = tw.hp / tw.max; tw.max = WALLC.hp[tw.lv]; tw.hp = Math.max(tw.hp, tw.max * f) + (tw.max - tw.max * f) * 0.5; sfx('upgrade'); hud(); showTPanel(tw); } };
-      $('tp-rep').onclick = () => { const c = wallRepair(tw); if (c > 0 && coins >= c && !(tw.repCd > 0)) { coins -= c; tw.hp = tw.max; tw.repCd = REPCD; sfx('build'); hud(); showTPanel(tw); } };
+      $('tp-up').onclick = () => { if (tw.lv < WMAX && coins >= up) { coins -= up; tw.spent += up; tw.lv++; const f = tw.hp / tw.max; tw.max = wallHp(tw.lv); tw.hp = Math.max(tw.hp, tw.max * f) + (tw.max - tw.max * f) * 0.5; sfx('upgrade'); hud(); showTPanel(tw); } };
+      $('tp-rep').onclick = () => { const c = wallRepair(tw); if (c > 0 && coins >= c && !(tw.repCd > 0)) { coins -= c; tw.hp = tw.max; tw.repCd = REPCD * (1 - 0.2 * RS('v_rep')); sfx('build'); hud(); showTPanel(tw); } };
       $('tp-sell').onclick = () => { coins += Math.floor(tw.spent * 0.5); walls = walls.filter((o) => o !== tw); hideTPanel(); hud(); sfx('sell'); };
       return;
     }
-    const T = TOWERS[tw.type], up = T.up[tw.lv], cap = maxLv(), canUp = tw.lv < cap && tw.lv < 4, hasSpec = !!SPEC[T.id], specNow = tw.lv === 3 && canUp && hasSpec;
+    const T = TOWERS[tw.type], up = upCost(T, tw.lv), cap = maxLv(), canUp = tw.lv < cap && tw.lv < 4, hasSpec = !!SPEC[T.id], specNow = tw.lv === 3 && canUp && hasSpec;
     const nextTxt = tw.lv >= 4 ? 'Max' : tw.lv >= cap ? 'Stufe ' + (tw.lv + 2) + ' ab Welle ' + LVWAVE[tw.lv + 1] : 'Upgrade ' + up;
     p.innerHTML = `<h3>${T.name} · Stufe ${tw.lv + 1}/5</h3>
       <div class="st">${statTxt(T, tw.lv)}${tw.lv < 4 ? '<br>Nächste Stufe: ' + nextStat(T, tw.lv + 1) : ''}</div>
@@ -735,6 +799,19 @@
     p.querySelectorAll('button.spec').forEach((b2) => (b2.onclick = () => { if (canUp && coins >= up) { coins -= up; tw.spent += up; tw.lv++; tw.spec = b2.dataset.w; sfx('upgrade'); hud(); showTPanel(tw); } }));
     $('tp-sell').onclick = () => { coins += Math.floor(tw.spent * 0.7); towers = towers.filter((o) => o !== tw); hideTPanel(); hud(); sfx('sell'); };
   }
+  // Hauptquartier-Fenster: ausbauen und Notfall-Reparatur
+  function showHQPanel() {
+    const p = $('tpanel'), o = { isHQ: true, x: HOUSE[0], y: HOUSE[1] }; sel = o;
+    const up = hqLv < 4 ? hqCost(hqLv) : 0, repOk = hqLv >= 3 && wave - hqRepWave >= HQREP && lives < maxLives;
+    const eff = ['Grundhaus', '+5 Leben', 'Dach-MG (Reichweite 2,6)', '+5 Leben, Stacheldraht bremst Zombies, Notfall-Reparatur', 'zweites Dach-MG, +10 Leben'];
+    p.innerHTML = `<h3>Hauptquartier · Stufe ${hqLv + 1}/5</h3><div class="st">${HQC.name[hqLv]} · Leben <b id="tp-hp">${lives} / ${maxLives}</b>${hqLv < 4 ? `<br>Nächste Stufe: <b>${HQC.name[hqLv + 1]}</b> – ${eff[hqLv + 1]}` : '<br>Voll ausgebaut.'}</div>
+      <div class="acts"><button class="up" id="tp-up" ${hqLv >= 4 || coins < up ? 'disabled' : ''}>${hqLv >= 4 ? 'Max' : 'Ausbauen ' + up}</button>
+      ${hqLv >= 3 ? `<button id="tp-rep" ${repOk ? '' : 'disabled'}>${hqRepTxt()}</button>` : ''}</div>`;
+    p.classList.remove('hidden'); placePanel(o);
+    $('tp-up').onclick = () => { if (hqLv < 4 && coins >= up) { coins -= up; hqLv++; maxLives += HQC.lives[hqLv]; lives += HQC.lives[hqLv]; buildHouse(true); sfx('upgrade'); hud(); showHQPanel(); } };
+    if ($('tp-rep')) $('tp-rep').onclick = () => { if (hqLv >= 3 && wave - hqRepWave >= HQREP && lives < maxLives) { lives = Math.min(maxLives, lives + 8); hqRepWave = wave; sfx('build'); floatText('+8 Leben', HOUSE[0] + 0.5, HOUSE[1], '#a5d6a7'); hud(); showHQPanel(); } };
+  }
+  const hqRepTxt = () => (wave - hqRepWave >= HQREP ? 'Notfall-Reparatur +8' : 'Reparatur in ' + (HQREP - (wave - hqRepWave)) + ' Wellen');
   // Werte-Text im Turm-Fenster
   function statTxt(T, lv) {
     if (T.id === 'gold') return `Ertrag <b>+${T.dmg[lv]} Coins</b> nach jeder Welle (ohne Multiplikator) · jetzt bis zu ${goldMax()} Goldminen (alle 10 Wellen +1)`;
@@ -744,7 +821,8 @@
     if (T.id === 'harpoon') return `Schaden ${T.dmg[lv]} · zieht ${T.pull[lv]} Felder zurück · Reichweite ${T.range[lv]}`;
     if (T.id === 'hive') return `${T.bees[lv]} Drohne(n) je ${T.dmg[lv]} Schaden · ${T.rate[lv]}/s · Reichweite ${T.range[lv]} · trifft Fledermäuse`;
     if (T.id === 'stomp') return `Schaden ${T.dmg[lv]} an alle im Umkreis ${T.range[lv]} · ${T.rate[lv]}/s · holt Gräber hoch`;
-    return `Schaden ${T.dmg[lv]} · Reichweite ${T.range[lv]} · ${T.rate[lv]}/s${T.air ? ' · trifft Fledermäuse' : ''}${T.chain ? ' · springt auf ' + T.chain[lv] : ''}`;
+    const rb = RS('d_' + T.id);
+    return `Schaden ${T.dmg[lv]}${rb ? ' (+' + 5 * rb + ' %)' : ''} · Reichweite ${T.range[lv]} · ${T.rate[lv]}/s${T.air ? ' · trifft Fledermäuse' : ''}${T.chain ? ' · springt auf ' + T.chain[lv] : ''}`;
   }
   function nextStat(T, lv) {
     if (T.id === 'gold') return '+' + T.dmg[lv] + ' Coins pro Welle';
@@ -755,16 +833,21 @@
   function refreshPanel() {
     if (!sel || $('tpanel').classList.contains('hidden')) return;
     const bu = $('tp-up'), br = $('tp-rep');
+    if (sel.isHQ) {
+      if (bu && hqLv < 4) bu.disabled = coins < hqCost(hqLv);
+      if (br) { br.disabled = !(hqLv >= 3 && wave - hqRepWave >= HQREP && lives < maxLives); br.textContent = hqRepTxt(); }
+      const hp = $('tp-hp'); if (hp) hp.textContent = lives + ' / ' + maxLives; return;
+    }
     if (sel.isWall) {
       if (bu && sel.lv < WMAX) bu.disabled = coins < wallUp(sel.lv);
       if (br) { const c = wallRepair(sel); br.disabled = c <= 0 || coins < c || sel.repCd > 0; br.textContent = repTxt(sel); }
       const hp = $('tp-hp'); if (hp) hp.textContent = Math.ceil(Math.max(0, sel.hp)) + ' / ' + sel.max;
     } else if (bu) {
       const T = TOWERS[sel.type], canUp = sel.lv < maxLv() && sel.lv < 4;
-      bu.disabled = !canUp || coins < T.up[sel.lv];
-      if (canUp) bu.textContent = 'Upgrade ' + T.up[sel.lv];
+      bu.disabled = !canUp || coins < upCost(T, sel.lv);
+      if (canUp) bu.textContent = 'Upgrade ' + upCost(T, sel.lv);
     }
-    if (sel && !sel.isWall) { const T = TOWERS[sel.type]; $('tpanel').querySelectorAll('button.spec').forEach((b2) => (b2.disabled = coins < T.up[sel.lv]));
+    if (sel && !sel.isWall) { const T = TOWERS[sel.type]; $('tpanel').querySelectorAll('button.spec').forEach((b2) => (b2.disabled = coins < upCost(T, sel.lv)));
     }
   }
   function repTxt(w) { const c = wallRepair(w); return w.repCd > 0 ? 'Reparieren in ' + Math.ceil(w.repCd) + ' s' : c > 0 ? 'Reparieren ' + c : 'Heil'; }
@@ -772,7 +855,7 @@
 
   // ---------- Anzeige ----------
   function hud() {
-    if (dev) { coins = DEVINF; lives = 20; }
+    if (dev) { coins = DEVINF; lives = maxLives; }
     $('coins').textContent = dev ? '∞' : Math.floor(coins); $('lives').textContent = dev ? '∞' : lives; $('wave').textContent = wave + (v('art') === 'camp' ? '/30' : '');
     const nb = $('next');
     nb.textContent = state === 'ready' || wave === 0 ? 'Welle starten' : between ? 'Nächste Welle (' + Math.ceil(betweenT) + ')' : 'Welle ' + wave + ' läuft';
@@ -802,12 +885,12 @@
     });
     if (barTab === 2) { // Barrikade mit Stufe 1/2/3
       const b = document.createElement('button'); b.type = 'button'; b.className = 'tb' + (buildType === WALL ? ' on' : '');
-      b.innerHTML = `<img src="${ICONS.wall}" alt="">Barrikade<small>${WALLC.cost[wallLv]} · B</small>`;
+      b.innerHTML = `<img src="${ICONS.wall}" alt="">Barrikade<small>${wallCost(wallLv)} · B</small>`;
       b.onclick = () => { armed = -1; buildType = buildType === WALL ? -1 : WALL; hideTPanel(); buildBar(); };
       bar.appendChild(b);
       if (buildType === WALL) {
         const lv = document.createElement('div'); lv.className = 'wl';
-        lv.innerHTML = [0, 1, 2, 3].map((i) => `<button type="button" class="${i === wallLv ? 'on' : ''}" data-l="${i}">Stufe ${i + 1}<small>${WALLC.cost[i]}</small></button>`).join('');
+        lv.innerHTML = [0, 1, 2, 3].map((i) => `<button type="button" class="${i === wallLv ? 'on' : ''}" data-l="${i}">Stufe ${i + 1}<small>${wallCost(i)}</small></button>`).join('');
         lv.querySelectorAll('button').forEach((x) => (x.onclick = () => { wallLv = +x.dataset.l; buildBar(); }));
         bar.appendChild(lv);
       }
@@ -967,7 +1050,7 @@
     if (mapGroup) drop(mapGroup);
     for (const k of ['towers', 'zombies', 'shots', 'fx', 'mines', 'walls', 'blasts', 'chests']) { for (const o of R3[k].values()) { drop(o); if (o.userData && o.userData.bar) drop(o.userData.bar); if (o.userData && o.userData.laser) drop(o.userData.laser); } R3[k].clear(); }
     for (const o of R3.strikes.values()) { drop(o.pl); o.bombs.forEach((bb) => drop(bb.b)); } R3.strikes.clear();
-    R3.dying.forEach((d) => drop(d.obj)); R3.dying = []; PA.clear(); PN.clear();
+    R3.dying.forEach((d) => drop(d.obj)); R3.dying = []; PA.clear(); PN.clear(); R3.house = null; R3.hqGun = null;
     const P = PAL[map.world]; mapGroup = new T3.Group(); scene.add(mapGroup);
     Object.assign(sun.shadow.camera, { left: -(COLS / 2 + 3), right: COLS / 2 + 3, top: ROWS / 2 + 4, bottom: -(ROWS / 2 + 4) }); sun.shadow.camera.updateProjectionMatrix(); sun.shadow.mapSize.set(COLS > 16 ? 3072 : 2048, COLS > 16 ? 3072 : 2048); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; }
     scene.background = new T3.Color(P.bg);
@@ -1003,23 +1086,7 @@
     for (let i = 0; i < 5; i++) { const bx = Math.floor(r2() * COLS), by = Math.floor(r2() * ROWS); if (isPath(bx, by) || deco.has(by * COLS + bx)) continue;
       const bone = new T3.Group(), bm = lam(0xf3ecdc); bone.add(plain(G.cyl, bm, 0.025, 0.24, 0.025)); for (const s of [-1, 1]) for (const o of [-1, 1]) { const e = plain(G.sph, bm, 0.035, 0.035, 0.035); e.position.set(o * 0.025, s * 0.12, 0); bone.add(e); }
       bone.rotation.set(Math.PI / 2, 0, r2() * 3); bone.position.set(WX(bx) + 0.2 + r2() * 0.6, 0.03, WZ(by) + 0.2 + r2() * 0.6); mapGroup.add(bone); }
-    // Haus: Steinsockel, Fachwerk, Ziegeldach mit Überstand, Schornstein, Tür und Fenster, kleiner Zaun
-    const [hx, hy] = HOUSE, house = new T3.Group(); house.position.set(WX(hx) + 0.5, 0, WZ(hy) + 0.5); house.rotation.y = Math.PI;
-    const sock = part(G.rbox2, lam(0xa59d8f), 0.84, 0.1, 0.8, 0.03); sock.position.y = 0.05; house.add(sock);
-    const wall = part(G.rbox2, lam(0xf6ead2), 0.76, 0.42, 0.72, 0.035); wall.position.y = 0.31; house.add(wall);
-    for (const [x, z, w, d] of [[0.385, 0, 0.02, 0.74], [-0.385, 0, 0.02, 0.74], [0, 0.365, 0.78, 0.02], [0, -0.365, 0.78, 0.02]]) { const beam = plain(G.box, WOOD2, w, 0.05, d, false); beam.position.set(x, 0.5, z); house.add(beam); const beam2 = plain(G.box, WOOD2, w, 0.04, d, false); beam2.position.set(x, 0.14, z); house.add(beam2); }
-    for (const [x, z] of [[0.385, 0.365], [-0.385, 0.365], [0.385, -0.365], [-0.385, -0.365]]) { const post = plain(G.box, WOOD2, 0.05, 0.42, 0.05); post.position.set(x, 0.31, z); house.add(post); }
-    const roofShape = new T3.Shape(); roofShape.moveTo(-0.5, 0); roofShape.lineTo(0.5, 0); roofShape.lineTo(0, 0.42); roofShape.lineTo(-0.5, 0);
-    const roofGeo = new T3.ExtrudeGeometry(roofShape, { depth: 0.92, bevelEnabled: false }); roofGeo.translate(0, 0, -0.46);
-    const roof = part(roofGeo, lam(0xc8553f), 1, 1, 1, 0.03); roof.position.y = 0.52; house.add(roof);
-    for (let i = 0; i < 4; i++) { const row = plain(G.box, lam(0xa8432f), 0.02, 0.02, 0.93, false); row.position.set(-0.38 + i * 0.1, 0.56 + i * 0.08, 0); house.add(row); const row2 = row.clone(); row2.position.x = 0.38 - i * 0.1; house.add(row2); }
-    const chim = part(G.rbox2, lam(0x9b8b7c), 0.12, 0.3, 0.12, 0.025); chim.position.set(0.2, 0.82, 0.18); house.add(chim);
-    R3.chimney = chim;
-    const door = part(G.rbox2, lam(0x8a5a36), 0.04, 0.26, 0.18, 0.02); door.position.set(0.39, 0.22, 0); house.add(door);
-    const knob = plain(G.sph, GOLD, 0.015, 0.015, 0.015); knob.position.set(0.415, 0.22, 0.05); house.add(knob);
-    for (const z of [-0.22, 0.22]) { const fr = part(G.rbox2, lam(0xffffff), 0.03, 0.14, 0.14, 0.015); fr.position.set(0.39, 0.34, z); house.add(fr); const gl2 = plain(G.box, lam(0x9fd3e6, { emissive: 0x23495a }), 0.035, 0.1, 0.1, false); gl2.position.set(0.39, 0.34, z); house.add(gl2); }
-    for (let i = 0; i < 5; i++) { const fp = part(G.rbox2, lam(0xe9dcc0), 0.04, 0.16, 0.04, 0.015); fp.position.set(0.48, 0.08, -0.36 + i * 0.18); if (Math.abs(fp.position.z) < 0.1) continue; house.add(fp); }
-    mapGroup.add(house);
+    buildHouse();
     // Reichweiten-Ring und Bau-Vorschau
     R3.range = plain(G.ring, new T3.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.85, side: T3.DoubleSide }), 1, 1, 1, false);
     R3.range.rotation.x = -Math.PI / 2; R3.range.visible = false; mapGroup.add(R3.range);
@@ -1714,6 +1781,9 @@
       }
       if (open) { if (Math.random() < 0.25) { const a = Math.random() * 6.28; PA.emit({ x: pr.o.position.x + Math.cos(a) * 0.25, y: rnd(0.1, 0.8), z: pr.o.position.z + Math.sin(a) * 0.25, vx: 0, vy: rnd(0.1, 0.4), vz: 0, life: 0.9, s0: 0.05, s1: 0.01, c0: C('#e1bee7'), c1: C('#8e24aa'), a: 1 }); } }
     }
+    // Hauptquartier: Dach-MG folgt dem Ziel, Pop beim Ausbau
+    if (R3.house) { const hu = R3.house.userData; if (hu.pop > 0) { hu.pop -= dt; R3.house.scale.setScalar(1 + Math.max(0, hu.pop) * 0.4); } else if (R3.house.scale.x !== 1) R3.house.scale.setScalar(1); }
+    if (R3.hqGun) { let d = (-hqAng - Math.PI) - R3.hqGun.rotation.y; d = Math.atan2(Math.sin(d), Math.cos(d)); R3.hqGun.rotation.y += d * Math.min(1, dt * 14); R3.hqGun.userData.fl.forEach((f2) => (f2.visible = hqShot > 0)); }
     // Rauch aus dem Schornstein
     if (R3.chimney && Math.random() < 0.08) { R3.chimney.getWorldPosition(tmpV); PN.emit({ x: tmpV.x, y: tmpV.y + 0.2, z: tmpV.z, vx: 0.15, vy: 0.35, vz: 0, life: 2.2, s0: 0.1, s1: 0.4, c0: C('#c9c3bb'), a: 0.4, drag: 0.98 }); }
     // Giftwolken
@@ -1741,7 +1811,7 @@
       R3.hover.visible = true; R3.hover.position.set(WX(x) + 0.5, 0.02, WZ(y) + 0.5); R3.hover.material.color.set(ok ? 0xffffff : 0xe53935);
       const rr2 = buildType === WALL ? 0 : buildType >= 0 ? TOWERS[buildType].range[0] : armed === 0 ? 1.7 * ABIL[0].lv.r[abLv[0]] : armed === 1 ? 1.1 * ABIL[1].lv.r[abLv[1]] : 0.5;
       if (ok && rr2) { R3.range.visible = R3.rangeFill.visible = true; R3.range.scale.setScalar(rr2); R3.rangeFill.scale.setScalar(rr2); R3.range.position.set(WX(x) + 0.5, 0.03, WZ(y) + 0.5); R3.rangeFill.position.copy(R3.range.position); R3.range.material.color.set(armed >= 0 ? ABIL[armed].color : 0xffffff); }
-    } else if (sel && !sel.isWall && rangeOf(sel) > 0) {
+    } else if (sel && !sel.isWall && !sel.isHQ && rangeOf(sel) > 0) {
       const r2 = rangeOf(sel); R3.range.visible = R3.rangeFill.visible = true; R3.range.material.color.set(0xffffff);
       R3.range.scale.setScalar(r2); R3.rangeFill.scale.setScalar(r2); R3.range.position.set(WX(sel.x) + 0.5, 0.03, WZ(sel.y) + 0.5); R3.rangeFill.position.copy(R3.range.position);
     }
@@ -1765,6 +1835,65 @@
     const glow = plain(G.box, new T3.MeshBasicMaterial({ color: 0xffd54f }), 0.4, 0.02, 0.28, false); glow.position.y = 0.27; glow.visible = false; g.add(glow);
     for (let k = 0; k < 7; k++) { const a = k * 2.2, r = 0.3 + (k % 2) * 0.04, n = part(G.box, GOLD, 0.035, 0.035, 0.035, 0.012); n.position.set(Math.cos(a) * r, 0.02, Math.sin(a) * r * 0.85); n.rotation.y = k; g.add(n); }
     g.userData = { lid, glow, age: 0 }; return g;
+  }
+
+  // ---------- Hauptquartier: Haus wächst mit jeder Ausbaustufe ----------
+  function buildHouse(pop) {
+    if (R3.house) drop(R3.house);
+    const lv = hqLv;
+    const [hx, hy] = HOUSE, house = new T3.Group(); house.position.set(WX(hx) + 0.5, 0, WZ(hy) + 0.5); house.rotation.y = Math.PI;
+    const sock = part(G.rbox2, lam(0xa59d8f), 0.84, 0.1, 0.8, 0.03); sock.position.y = 0.05; house.add(sock);
+    const wall = part(G.rbox2, lam(lv >= 3 ? 0xb8b9a8 : 0xf6ead2), 0.76, 0.42, 0.72, 0.035); wall.position.y = 0.31; house.add(wall);
+    for (const [x, z, w, d] of [[0.385, 0, 0.02, 0.74], [-0.385, 0, 0.02, 0.74], [0, 0.365, 0.78, 0.02], [0, -0.365, 0.78, 0.02]]) { const beam = plain(G.box, WOOD2, w, 0.05, d, false); beam.position.set(x, 0.5, z); house.add(beam); const beam2 = plain(G.box, WOOD2, w, 0.04, d, false); beam2.position.set(x, 0.14, z); house.add(beam2); }
+    for (const [x, z] of [[0.385, 0.365], [-0.385, 0.365], [0.385, -0.365], [-0.385, -0.365]]) { const post = plain(G.box, WOOD2, 0.05, 0.42, 0.05); post.position.set(x, 0.31, z); house.add(post); }
+    const roofShape = new T3.Shape(); roofShape.moveTo(-0.5, 0); roofShape.lineTo(0.5, 0); roofShape.lineTo(0, 0.42); roofShape.lineTo(-0.5, 0);
+    const roofGeo = new T3.ExtrudeGeometry(roofShape, { depth: 0.92, bevelEnabled: false }); roofGeo.translate(0, 0, -0.46);
+    const roof = part(roofGeo, lam(0xc8553f), 1, 1, 1, 0.03); roof.position.y = 0.52; house.add(roof);
+    for (let i = 0; i < 4; i++) { const row = plain(G.box, lam(0xa8432f), 0.02, 0.02, 0.93, false); row.position.set(-0.38 + i * 0.1, 0.56 + i * 0.08, 0); house.add(row); const row2 = row.clone(); row2.position.x = 0.38 - i * 0.1; house.add(row2); }
+    const chim = part(G.rbox2, lam(0x9b8b7c), 0.12, 0.3, 0.12, 0.025); chim.position.set(0.2, 0.82, 0.18); house.add(chim);
+    R3.chimney = chim;
+    const door = part(G.rbox2, lam(0x8a5a36), 0.04, 0.26, 0.18, 0.02); door.position.set(0.39, 0.22, 0); house.add(door);
+    const knob = plain(G.sph, GOLD, 0.015, 0.015, 0.015); knob.position.set(0.415, 0.22, 0.05); house.add(knob);
+    for (const z of [-0.22, 0.22]) { const fr = part(G.rbox2, lam(0xffffff), 0.03, 0.14, 0.14, 0.015); fr.position.set(0.39, 0.34, z); house.add(fr); const gl2 = plain(G.box, lam(0x9fd3e6, { emissive: 0x23495a }), 0.035, 0.1, 0.1, false); gl2.position.set(0.39, 0.34, z); house.add(gl2); }
+    for (let i = 0; i < 5; i++) { const fp = part(G.rbox2, lam(0xe9dcc0), 0.04, 0.16, 0.04, 0.015); fp.position.set(0.48, 0.08, -0.36 + i * 0.18); if (Math.abs(fp.position.z) < 0.1) continue; house.add(fp); }
+    const sb = lam(0xc8b38a), sb2 = lam(0xb9a47c);
+    if (lv >= 1) for (let k = 0; k < 14; k++) { const a = (k / 14) * Math.PI * 2, r = 0.52; if (Math.abs(Math.cos(a)) > 0.9 && Math.cos(a) > 0) continue; const bag = part(G.rbox, k % 2 ? sb : sb2, 0.16, 0.08, 0.1, 0.02); bag.position.set(Math.cos(a) * r, 0.04, Math.sin(a) * r); bag.rotation.y = -a + Math.PI / 2; house.add(bag); }
+    R3.hqGun = null;
+    if (lv >= 2) {
+      // MG-Nest auf dem Dach: Plattform, Sandsäcke, drehbares MG
+      const plat = part(G.rbox2, lam(0x8d8f7a), 0.4, 0.06, 0.4, 0.02); plat.position.y = 0.97; house.add(plat);
+      for (let k = 0; k < 6; k++) { const a = (k / 6) * Math.PI * 2, bag = part(G.rbox, sb, 0.11, 0.06, 0.07, 0.015); bag.position.set(Math.cos(a) * 0.17, 1.03, Math.sin(a) * 0.17); bag.rotation.y = -a + Math.PI / 2; house.add(bag); }
+      const gun = new T3.Group(); gun.position.y = 1.07; house.add(gun); R3.hqGun = gun; gun.userData.fl = [];
+      const nG = lv >= 4 ? 2 : 1;
+      for (let i2 = 0; i2 < nG; i2++) { const z = nG === 1 ? 0 : (i2 - 0.5) * 0.12;
+        const bd = part(G.rbox2, GUN, 0.18, 0.07, 0.07, 0.015); bd.position.set(0.02, 0.02, z); gun.add(bd);
+        const br = part(G.cyl, GUN, 0.018, 0.22, 0.018, 0.01); br.rotation.z = Math.PI / 2; br.position.set(0.2, 0.03, z); gun.add(br);
+        const fl = plain(G.sph, FLASH, 0.06, 0.06, 0.06, false); fl.position.set(0.33, 0.03, z); fl.visible = false; gun.add(fl); gun.userData.fl.push(fl); }
+      const shield = part(G.rbox2, METAL2, 0.02, 0.1, 0.24, 0.01); shield.position.set(0.1, 0.05, 0); gun.add(shield);
+      // Stacheldraht ringsum
+      const wireM = lam(0x6d6d6d);
+      for (let k = 0; k < 8; k++) { const a = (k / 8) * Math.PI * 2, post = plain(G.cyl, WOOD2, 0.012, 0.16, 0.012); post.position.set(Math.cos(a) * 0.62, 0.08, Math.sin(a) * 0.62); house.add(post);
+        const a2 = ((k + 1) / 8) * Math.PI * 2, mx = (Math.cos(a) + Math.cos(a2)) * 0.31, mz = (Math.sin(a) + Math.sin(a2)) * 0.31, len = 2 * 0.62 * Math.sin(Math.PI / 8);
+        for (const h of [0.06, 0.13]) { const w = plain(G.cyl, wireM, 0.004, len, 0.004, false); w.rotation.set(0, -((a + a2) / 2 + Math.PI / 2), Math.PI / 2); w.position.set(mx, h, mz); house.add(w); }
+        const coil = plain(G.torus, wireM, 0.035, 0.035, 0.12); coil.position.set(mx, 0.1, mz); coil.rotation.y = -((a + a2) / 2 + Math.PI / 2); house.add(coil); }
+    }
+    if (lv >= 3) {
+      // Bunker: Betonplatten vor den Wänden, Funkmast mit Lampe
+      for (const z of [-0.39, 0.39]) { const slab = part(G.rbox2, lam(0x9a9b88), 0.8, 0.2, 0.05, 0.015); slab.position.set(0, 0.16, z); house.add(slab); }
+      const mast = plain(G.cyl, METAL2, 0.012, 0.7, 0.012); mast.position.set(-0.3, 1.0, -0.28); house.add(mast);
+      for (const h of [0.8, 1.05, 1.3]) { const rung = plain(G.box, METAL2, 0.08, 0.008, 0.008); rung.position.set(-0.3, h, -0.28); house.add(rung); }
+      const lamp = plain(G.sph, new T3.MeshBasicMaterial({ color: 0xff5252 }), 0.02, 0.02, 0.02, false); lamp.position.set(-0.3, 1.36, -0.28); house.add(lamp);
+    }
+    if (lv >= 4) {
+      // Festung: Flagge und Suchscheinwerfer
+      const pole = plain(G.cyl, METAL2, 0.01, 0.55, 0.01); pole.position.set(0.3, 1.05, 0.3); house.add(pole);
+      const flag = plain(G.box, lam(0x4e7d32), 0.005, 0.12, 0.18, false); flag.position.set(0.3, 1.25, 0.39); house.add(flag);
+      const star = plain(G.box, lam(0xf2c14e), 0.006, 0.04, 0.04, false); star.position.set(0.3, 1.25, 0.39); star.rotation.x = Math.PI / 4; house.add(star);
+      const sl = part(G.cyl, GUN, 0.06, 0.1, 0.06, 0.012); sl.rotation.z = Math.PI / 2 - 0.4; sl.position.set(0.32, 0.92, -0.28); house.add(sl);
+      const lens = plain(G.disc, new T3.MeshBasicMaterial({ color: 0xfff9c4 }), 0.05, 0.05, 1, false); lens.rotation.y = Math.PI / 2; lens.rotation.x = 0.4; lens.position.set(0.37, 0.95, -0.28); house.add(lens);
+    }
+    house.userData.pop = pop ? 0.4 : 0; R3.house = house; mapGroup.add(house);
+    if (pop) for (let k = 0; k < 24; k++) PN.emit({ x: house.position.x + rnd(-0.5, 0.5), y: 0.2, z: house.position.z + rnd(-0.5, 0.5), vx: rnd(-0.6, 0.6), vy: rnd(0.3, 1.2), vz: rnd(-0.6, 0.6), life: 0.9, s0: 0.2, s1: 0.5, c0: DUST, a: 0.6 });
   }
 
   // ---------- Portal: Rahmen aus Steinblöcken, Wirbel aus Pixeln (Textur läuft), optional Bretter davor ----------
@@ -1904,7 +2033,7 @@
     const c = cell;
     // Lebensbalken des Hauses
     { const [sx, sy2] = toScreen(HOUSE[0] + 0.5, HOUSE[1] + 0.5, 1.35); ctx.fillStyle = 'rgba(0,0,0,.4)'; rr(sx - c * 0.45, sy2, c * 0.9, c * 0.12, 4); ctx.fill();
-      ctx.fillStyle = lives > 10 ? '#43a047' : lives > 5 ? '#f9a825' : '#e53935'; rr(sx - c * 0.45, sy2, c * 0.9 * (lives / 20), c * 0.12, 4); ctx.fill(); }
+      const lf = Math.max(0, Math.min(1, lives / maxLives)); ctx.fillStyle = lf > 0.5 ? '#43a047' : lf > 0.25 ? '#f9a825' : '#e53935'; rr(sx - c * 0.45, sy2, c * 0.9 * lf, c * 0.12, 4); ctx.fill(); }
     ctx.textAlign = 'center';
     for (const f of fx) if (f.kind === 'text') {
       const [sx, sy2] = toScreen(f.x, f.y, 0.8 + (1.6 - f.life) * 0.7);
@@ -1931,6 +2060,7 @@
     const [x, y] = cellAt(e); hoverCell = [x, y];
     if (state === 'over' || state === 'won') return;
     const ch = chests.find((c) => !c.open && c.x === x && c.y === y); if (ch) return openChest(ch);
+    if (x === HOUSE[0] && y === HOUSE[1] && armed < 0) { buildType = -1; buildBar(); return showHQPanel(); }
     if (armed >= 0) return useAbility(armed, x, y);
     const tw = towers.find((o) => o.x === x && o.y === y) || (buildType !== WALL && walls.find((o) => o.x === x && o.y === y));
     if (tw) { buildType = -1; buildBar(); return showTPanel(tw); }
@@ -1986,6 +2116,73 @@
     const ai = { q: 0, w: 1, r: 2 }[k.toLowerCase()]; if (ai !== undefined && abilOpen(ABIL[ai]) && abilCd[ai] <= 0) { buildType = -1; if (armed === ai && ABIL[ai].lv) abLv[ai] = (abLv[ai] + 1) % 3; else armed = armed === ai ? -1 : ai; barTab = 2; buildBar(); }
   });
   addEventListener('blur', () => { if (state === 'play') openMenu(); });
+
+  // ---------- Forschung: Skilltree-Fenster (SVG, verschieb- und zoombar) ----------
+  let rSel = null, rVB = null; const rLay = {};
+  (function layout() {
+    RB.forEach((br) => { const tiers = {}; br.nodes.forEach((n) => (tiers[n[2]] = tiers[n[2]] || []).push(n));
+      for (const t in tiers) tiers[t].forEach((n, i) => { const a = ((br.ang + br.span * ((i + 0.5) / tiers[t].length - 0.5)) * Math.PI) / 180, r = 100 + t * 118; rLay[n[0]] = [Math.cos(a) * r, Math.sin(a) * r]; }); });
+  })();
+  const rOk = (id) => { const n = RNODES[id]; return !n.par || (research()[n.par] | 0) > 0; };
+  function rBuy(id) {
+    const n = RNODES[id], r = research(), cur = r[id] | 0;
+    if (cur >= RMAX || !rOk(id) || fpFree() < n.tier) return;
+    r[id] = cur + 1; r._t = Date.now(); put('zombie.research', r); sfx('upgrade'); drawResearch();
+  }
+  function drawResearch() {
+    if (!ICONS) ICONS = makeIcons();
+    const r = research(), svg = $('r-svg'), NS = 'http://www.w3.org/2000/svg';
+    $('r-fp').textContent = fpFree() + ' FP frei'; $('research-btn').textContent = '🔬 Forschung (' + fpFree() + ' FP frei)';
+    $('r-note').textContent = (rec() ? 'Im Rekord-Modus ist Forschung aus, damit es für alle fair bleibt. ' : '') + 'Pro Spiel-Level bekommst du 2 Forschungspunkte (FP). Tippe ein Modul an. Ziehen verschiebt, Mausrad oder zwei Finger zoomen.';
+    let h = '';
+    // Linien: HQ → erste Ebene, Vorgänger → Nachfolger
+    for (const id in RNODES) { const n = RNODES[id], [x, y] = rLay[id], [px, py] = n.par ? rLay[n.par] : [0, 0], on = n.par ? (r[n.par] | 0) > 0 : true;
+      h += `<line x1="${px}" y1="${py}" x2="${x}" y2="${y}" stroke="${on ? RB[n.bi].color : 'rgba(255,255,255,.25)'}" stroke-width="${on ? 5 : 3}" stroke-linecap="round" ${on ? '' : 'stroke-dasharray="8 8"'}/>`; }
+    h += `<circle r="62" fill="#203018" stroke="#ffd54f" stroke-width="5"/><text y="-6" text-anchor="middle" fill="#ffd54f" font-size="30" font-weight="700">HQ</text><text y="22" text-anchor="middle" fill="#fff" font-size="15">${fpFree()} FP</text>`;
+    RB.forEach((br) => { const a = (br.ang * Math.PI) / 180; h += `<text x="${Math.cos(a) * 104}" y="${Math.sin(a) * 104 + 6}" text-anchor="middle" fill="${br.color}" font-size="19" font-weight="700" stroke="#1d3614" stroke-width="4" paint-order="stroke">${br.name}</text>`; });
+    for (const id in RNODES) {
+      const n = RNODES[id], [x, y] = rLay[id], rk = r[id] | 0, ok = rOk(id), col = RB[n.bi].color, ti = TOWERS.findIndex((T) => 'd_' + T.id === id);
+      const icon = ti >= 0 && ICONS.towers[ti] ? `<image href="${ICONS.towers[ti]}" x="-26" y="-30" width="52" height="52" ${ok ? '' : 'opacity=".35"'}/>` : `<text y="10" text-anchor="middle" font-size="28">${{ f: '⚡', t: '📡', e: '💰', v: '🛡️' }[id[0]] || '★'}</text>`;
+      h += `<g class="nd" data-id="${id}" transform="translate(${x},${y})"><circle r="40" fill="${rk ? '#fffde7' : ok ? '#f1f8e9' : '#55644c'}" stroke="${rSel === id ? '#ffd54f' : rk ? col : ok ? '#cfd8c4' : '#3a4634'}" stroke-width="${rSel === id ? 7 : 5}"/>${icon}`;
+      for (let k = 0; k < RMAX; k++) h += `<circle cx="${(k - 1) * 14}" cy="28" r="5" fill="${k < rk ? col : '#cfd8c4'}" stroke="#203018" stroke-width="1.5"/>`;
+      h += `<text y="62" text-anchor="middle" fill="#fff" font-size="15" font-weight="700" stroke="#1d3614" stroke-width="4" paint-order="stroke">${n.name}</text></g>`;
+    }
+    svg.setAttribute('xmlns', NS); svg.innerHTML = h;
+    const rect = svg.getBoundingClientRect(), asp = rect.width / Math.max(1, rect.height);
+    if (!rVB) { // Startansicht: ganzer Baum passt hinein
+      const xs = Object.values(rLay).map((q) => q[0]), ys = Object.values(rLay).map((q) => q[1]);
+      const x0 = Math.min(...xs) - 70, x1 = Math.max(...xs) + 70, y0 = Math.min(...ys) - 60, y1 = Math.max(...ys) + 80, w = Math.max(x1 - x0, (y1 - y0) * asp);
+      rVB = { x: (x0 + x1) / 2 - w / 2, y: (y0 + y1) / 2 - w / asp / 2, w }; }
+    svg.setAttribute('viewBox', `${rVB.x} ${rVB.y} ${rVB.w} ${rVB.w / asp}`);
+    svg.querySelectorAll('.nd').forEach((g) => (g.onclick = (e) => { e.stopPropagation(); rSel = g.dataset.id; drawResearch(); }));
+    const c = $('r-card');
+    if (!rSel) c.innerHTML = '<div class="tx"><b>Wähle ein Modul</b><br><small>Jedes Modul hat 3 Ränge. Ein Modul wird frei, sobald der Vorgänger mindestens Rang 1 hat.</small></div>';
+    else { const n = RNODES[rSel], rk = r[rSel] | 0, ok = rOk(rSel);
+      c.innerHTML = `<div class="tx"><b>${n.name}</b> · Rang ${rk}/${RMAX}<br>${rk ? 'Jetzt: ' + rDesc(rSel, rk) + '<br>' : ''}${rk < RMAX ? 'Nächster Rang: ' + rDesc(rSel, rk + 1) : 'Voll erforscht'}<br><small>${ok ? n.tier + ' FP pro Rang' : 'Erst ' + RNODES[n.par].name + ' erforschen'}</small></div>
+        <button type="button" id="r-buy" ${rk >= RMAX || !ok || fpFree() < n.tier ? 'disabled' : ''}>Erforschen ${n.tier} FP</button>`;
+      $('r-buy').onclick = () => rBuy(rSel); }
+  }
+  // Verschieben und Zoomen im Skilltree
+  (function () {
+    const svg = $('r-svg'), pts = new Map(); let st = null;
+    const toVB = (cx, cy) => { const r = svg.getBoundingClientRect(); return [rVB.x + ((cx - r.left) / r.width) * rVB.w, rVB.y + ((cy - r.top) / r.height) * (rVB.w * r.height / r.width)]; };
+    const zoomAt = (f, cx, cy) => { const [ax, ay] = toVB(cx, cy); rVB.w = Math.max(400, Math.min(2200, rVB.w / f)); const [bx, by] = toVB(cx, cy); rVB.x += ax - bx; rVB.y += ay - by; drawResearch(); };
+    svg.addEventListener('wheel', (e) => { e.preventDefault(); zoomAt(e.deltaY < 0 ? 1.15 : 1 / 1.15, e.clientX, e.clientY); }, { passive: false });
+    svg.addEventListener('pointerdown', (e) => { pts.set(e.pointerId, [e.clientX, e.clientY]); if (pts.size === 1) st = { x: e.clientX, y: e.clientY, vx: rVB.x, vy: rVB.y, moved: false }; if (pts.size === 2) { const [a, b2] = [...pts.values()]; st = { pinch: Math.hypot(a[0] - b2[0], a[1] - b2[1]), w: rVB.w }; } });
+    svg.addEventListener('pointermove', (e) => {
+      if (!pts.has(e.pointerId) || !st) return; pts.set(e.pointerId, [e.clientX, e.clientY]);
+      if (st.pinch && pts.size === 2) { const [a, b2] = [...pts.values()], d = Math.hypot(a[0] - b2[0], a[1] - b2[1]); zoomAt((st.w / rVB.w) * (d / st.pinch), (a[0] + b2[0]) / 2, (a[1] + b2[1]) / 2); return; }
+      if (st.pinch) return; const r = svg.getBoundingClientRect(), k = rVB.w / r.width;
+      if (Math.hypot(e.clientX - st.x, e.clientY - st.y) > 6) st.moved = true;
+      if (st.moved) { rVB.x = st.vx - (e.clientX - st.x) * k; rVB.y = st.vy - (e.clientY - st.y) * k; svg.setAttribute('viewBox', `${rVB.x} ${rVB.y} ${rVB.w} ${rVB.w * r.height / r.width}`); }
+    });
+    const end = (e) => { pts.delete(e.pointerId); if (!pts.size) st = null; };
+    svg.addEventListener('pointerup', end); svg.addEventListener('pointercancel', end);
+  })();
+  $('research-btn').onclick = () => { rSel = null; $('research').classList.remove('hidden'); drawResearch(); };
+  $('r-close').onclick = () => { $('research').classList.add('hidden'); buildMenu(); };
+  $('r-reset').onclick = () => { if (!fpSpent()) return; if (!confirm('Alle Forschung zurücksetzen? Du bekommst alle FP zurück.')) return; put('zombie.research', { _t: Date.now() }); sfx('sell'); drawResearch(); };
+  addEventListener('arcadia:save', () => { if (!$('research').classList.contains('hidden')) drawResearch(); });
 
   // ---------- Menü ----------
   const menuOpen = () => !$('menu').classList.contains('hidden');

@@ -139,7 +139,7 @@
   // ---------- Cloud-Spielstand ----------
   // Fortschritt, Rekorde und Statistiken aller Spiele werden mit dem Konto gespeichert und zusammengeführt.
   // Einstellungen (Farbe, Welt, Steuerung …) bleiben bewusst pro Gerät.
-  const SAVE_RX = /^(snake\.rec\.[a-z]+$|snake\.park$|(flug|dino|block|fruit|stack|up|vier|ttt|sol|zombie)\.rec$|(sol|vier|ttt)\.stats$|zombie\.(xp|stars)$)/;
+  const SAVE_RX = /^(snake\.rec\.[a-z]+$|snake\.park$|(flug|dino|block|fruit|stack|up|vier|ttt|sol|zombie)\.rec$|(sol|vier|ttt)\.stats$|zombie\.(xp|stars|research)$)/;
   const origSet = Storage.prototype.setItem;
   function collect() {
     const out = {};
@@ -164,6 +164,7 @@
       return o;
     }
     if (k === 'zombie.stars') { const o = { ...a }; for (const x in b) o[x] = Math.max(o[x] || 0, b[x] || 0); return o; }
+    if (k === 'zombie.research') return ((b && b._t) || 0) > ((a && a._t) || 0) ? b : a;
     if (k === 'sol.rec') return Math.min(+a || Infinity, +b || Infinity) === Infinity ? 0 : Math.min(+a || Infinity, +b || Infinity);
     return Math.max(+a || 0, +b || 0);
   }
