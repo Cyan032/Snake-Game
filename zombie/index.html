@@ -157,13 +157,15 @@
   const put = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
 
   // ---------- Karten: Wege als Eckpunkte im Raster (16 × 10), Haus rechts ----------
-  const COLS = 16, ROWS = 10, HOUSE = [15, 4];
+  let COLS = 16, ROWS = 10, HOUSE = [15, 4]; // je Karte, siehe newGame
   const MAPS = [
     { name: 'Wiese', world: 'meadow', paths: [[[-1, 2], [4, 2], [4, 7], [10, 7], [10, 4], [15, 4]]] },
     { name: 'Kreuzung', world: 'meadow', paths: [[[-1, 1], [6, 1], [6, 4], [15, 4]], [[-1, 8], [6, 8], [6, 4], [15, 4]]] },
     { name: 'Wüste', world: 'desert', paths: [[[-1, 1], [12, 1], [12, 4], [15, 4]], [[-1, 8], [3, 8], [3, 5], [9, 5], [9, 8], [13, 8], [13, 4], [15, 4]]] },
     { name: 'Schnee', world: 'snow', paths: [[[-1, 1], [7, 1], [7, 4], [15, 4]], [[-1, 5], [3, 5], [3, 8], [11, 8], [11, 4], [15, 4]], [[10, -1], [10, 2], [13, 2], [13, 4], [15, 4]]] },
     { name: 'Nacht', world: 'night', paths: [[[-1, 1], [9, 1], [9, 4], [15, 4]], [[-1, 8], [9, 8], [9, 4], [15, 4]], [[-1, 4], [4, 4], [4, 6], [12, 6], [12, 4], [15, 4]]] },
+    // Große Rekord-Karte: 28 × 18, 6 Portale, die nacheinander aufgehen (gates = ab Welle), Weg kreuzt sich selbst
+    { name: 'Brezel', world: 'meadow', cols: 28, rows: 18, house: [27, 9], gates: [5, 10, 1, 20, 15, 25], paths: [[[1, 1], [5, 1], [5, 9], [19, 9], [19, 3], [11, 3], [11, 15], [23, 15], [23, 9], [27, 9]], [[1, 17], [5, 17], [5, 9], [19, 9], [19, 3], [11, 3], [11, 15], [23, 15], [23, 9], [27, 9]], [[1, 9], [5, 9], [19, 9], [19, 3], [11, 3], [11, 15], [23, 15], [23, 9], [27, 9]], [[15, 0], [15, 3], [11, 3], [11, 15], [23, 15], [23, 9], [27, 9]], [[8, 17], [8, 9], [19, 9], [19, 3], [11, 3], [11, 15], [23, 15], [23, 9], [27, 9]], [[24, 1], [19, 1], [19, 3], [19, 3], [11, 3], [11, 15], [23, 15], [23, 9], [27, 9]]] },
   ];
   const WORLDS = {
     meadow: { grass: ['#aad751', '#a2d149'], frame: '#578a34', hud: '#4a752c', page: ['#6fa344', '#3f6a24', '#294a15'], path: ['#e6d29b', '#dcc78c'], deco: '#4f7f2c' },
@@ -232,13 +234,13 @@
   // ---------- Einstellungen ----------
   const OPTS = {
     mode: { label: ['Rekord-Modus', 'Frei spielen'], val: [1, 0], def: 0 },
-    map: { label: MAPS.map((m) => m.name), val: [0, 1, 2, 3, 4], def: 0 },
+    map: { label: MAPS.map((m) => m.name), val: MAPS.map((m, i) => i), def: 0 },
     art: { label: ['Kampagne (30 Wellen)', 'Endlos'], val: ['camp', 'endless'], def: 0 },
     diff: { label: ['Leicht', 'Normal', 'Schwer'], val: [0.75, 1, 1.35], def: 1 },
     start: { label: ['150', '250', '400'], val: [150, 250, 400], def: 1 },
     gfx: { label: ['Auto', 'Hoch', 'Mittel', 'Niedrig'], val: [0, 1, 2, 3], def: 0 },
   };
-  const REC = { map: 1, art: 1, diff: 1, start: 1 };
+  const REC = { map: 5, art: 1, diff: 1, start: 1 };
   const set = {};
   const saved = get('zombie.settings', {});
   for (const k in OPTS) set[k] = Number.isInteger(saved[k]) && saved[k] < OPTS[k].val.length ? saved[k] : OPTS[k].def;
@@ -255,7 +257,7 @@
   const abilOpen = (a) => rec() || level() >= a.lvl;
 
   function buildMenu() {
-    $('modeinfo').textContent = rec() ? 'Feste Einstellungen, nur hier zählen Rekorde: Karte Kreuzung · Endlos · Normal · 250 Coins · alle Türme und Fähigkeiten frei. Gewertet wird die erreichte Welle.' : 'Eigene Einstellungen, hier werden keine Rekorde gespeichert.';
+    $('modeinfo').textContent = rec() ? 'Feste Einstellungen, nur hier zählen Rekorde: Karte Brezel (groß, 6 Portale) · Endlos · Normal · 250 Coins · alle Türme und Fähigkeiten frei. Gewertet wird die erreichte Welle.' : 'Eigene Einstellungen, hier werden keine Rekorde gespeichert.';
     document.querySelectorAll('.seg[data-s]').forEach((seg) => {
       const k = seg.dataset.s; seg.innerHTML = '';
       OPTS[k].label.forEach((l, i) => {
@@ -297,11 +299,12 @@
   }
   function newGame() {
     map = MAPS[v('map')]; world = WORLDS[map.world]; applyWorld();
+    COLS = map.cols || 16; ROWS = map.rows || 10; HOUSE = map.house || [15, 4];
     pathCells = new Set(); map.paths.forEach((p) => rasterize(p).forEach(([x, y]) => pathCells.add(y * COLS + x)));
     // Deko-Steine und Büsche (fest pro Karte), dort kann man nicht bauen
     deco = new Map(); let seed = v('map') * 97 + 13;
     const rnd = () => ((seed = (seed * 9301 + 49297) % 233280) / 233280);
-    for (let i = 0; i < 16; i++) { const x = 1 + Math.floor(rnd() * (COLS - 2)), y = Math.floor(rnd() * ROWS), k = y * COLS + x, r = rnd(); if (!pathCells.has(k) && !(x === HOUSE[0] && y === HOUSE[1])) deco.set(k, r < 0.4 ? 'rock' : r < 0.8 ? 'tree' : 'bush'); }
+    for (let i = 0, nd = Math.round((16 * COLS * ROWS) / 160); i < nd; i++) { const x = 1 + Math.floor(rnd() * (COLS - 2)), y = Math.floor(rnd() * ROWS), k = y * COLS + x, r = rnd(); if (!pathCells.has(k) && !(x === HOUSE[0] && y === HOUSE[1])) deco.set(k, r < 0.4 ? 'rock' : r < 0.8 ? 'tree' : 'bush'); }
     towers = []; zombies = []; shots = []; fx = []; mines = []; walls = []; strikes = []; blasts = []; clouds = [];
     speed = Math.min(speed, 3); coins = v('start'); lives = 20; wave = 0; wavesCleared = 0; spawnQ = []; between = true; betweenT = 0; earnedXp = 0;
     abilCd = [0, 0, 0]; sel = null; armed = -1; buildType = -1; state = 'ready';
@@ -330,14 +333,15 @@
     // früher starten gibt Bonus
     if (wave > 0 && betweenT > 0) { const bonus = Math.ceil(betweenT); coins += bonus; floatText('+' + bonus + ' Bonus', COLS / 2, 1, '#ffd54f'); }
     wave++; spawnQ = makeWave(wave); buildBar();
-    for (const T of TOWERS) if (T.wave === wave) toastMsg = { text: T.name + '-Turm freigeschaltet!', t: 3 };
+    for (const T of TOWERS) if (T.wave === wave) toastMsg = { text: T.name + (T.eco ? '' : '-Turm') + ' freigeschaltet!', t: 3 };
     if (wave === 15 || wave === 25) toastMsg = { text: 'Türme jetzt bis Stufe ' + (wave === 15 ? 4 : 5) + ' verbesserbar!', t: 3 };
+    if (map.gates && wave > 1 && map.gates.includes(wave)) { toastMsg = { text: 'Ein neues Portal ist offen!', t: 3 }; }
     if (wave === 50 || wave === 60) toastMsg = { text: 'Tempo ×' + (wave === 50 ? 4 : 5) + ' freigeschaltet!', t: 3 };
     if (wave % 10 === 0) toastMsg = { text: 'Boss: ' + BOSSN[BOSSK[(wave / 10 - 1) % 3]] + '!', t: 3 }; spawnT = 0; between = false; sfx('wave'); hud();
   }
   function spawnZombie(type) {
     const Z = ZT[type], scale = Math.pow(1.12, wave - 1) * v('diff');
-    const path = map.paths[Math.floor(Math.random() * map.paths.length)];
+    const open = map.paths.filter((p2, i) => portalOpen(i)), path = open[Math.floor(Math.random() * open.length)];
     const z = { type, hp: Z.hp * scale, max: Z.hp * scale, sp: Z.sp * (0.92 + Math.random() * 0.16), path, seg: 0, x: Math.max(0, Math.min(COLS - 1, path[0][0])) + 0.5, y: Math.max(0, Math.min(ROWS - 1, path[0][1])) + 0.5, dist: 0, slow: 0, slowF: 0, burn: 0, burnDps: 0, wob: Math.random() * 6, stop: 0 };
     if (Z.fly) { z.fly = true; z.tx = HOUSE[0] + 0.5; z.ty = HOUSE[1] + 0.5; }
     if (type === 'boss') { z.bkind = BOSSK[(Math.floor(wave / 10) - 1 + 300) % 3]; z.sumCd = 3; }
@@ -346,6 +350,8 @@
     zombies.push(z);
   }
 
+  // Portale: manche gehen erst ab einer bestimmten Welle auf
+  const portalOpen = (i) => !map.gates || wave >= map.gates[i];
   const BOSSK = ['giant', 'witch', 'queen'], BOSSN = { giant: 'Riese', witch: 'Hexe', queen: 'Schwarm-Königin' };
   // Zombie neben einem anderen erscheinen lassen (Boss ruft Helfer, Boss zerfällt)
   function spawnAt(type, src) { spawnZombie(type); const r = zombies[zombies.length - 1]; Object.assign(r, { path: src.path, seg: src.seg, x: src.x + (Math.random() - 0.5) * 0.5, y: src.y + (Math.random() - 0.5) * 0.5, dist: src.dist }); if (r.fly) { r.x = src.x; r.y = src.y; } return r; }
@@ -898,6 +904,7 @@
     for (const o of R3.strikes.values()) { drop(o.pl); o.bombs.forEach((bb) => drop(bb.b)); } R3.strikes.clear();
     R3.dying.forEach((d) => drop(d.obj)); R3.dying = []; PA.clear(); PN.clear();
     const P = PAL[map.world]; mapGroup = new T3.Group(); scene.add(mapGroup);
+    Object.assign(sun.shadow.camera, { left: -(COLS / 2 + 3), right: COLS / 2 + 3, top: ROWS / 2 + 4, bottom: -(ROWS / 2 + 4) }); sun.shadow.camera.updateProjectionMatrix(); sun.shadow.mapSize.set(COLS > 16 ? 3072 : 2048, COLS > 16 ? 3072 : 2048); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; }
     scene.background = new T3.Color(P.bg);
     // Bodentextur zeichnen
     const S = 64, cvs = document.createElement('canvas'); cvs.width = COLS * S; cvs.height = ROWS * S; const x = cvs.getContext('2d');
@@ -921,9 +928,10 @@
     for (let j = 0; j <= ROWS; j++) lines.push(WX(0), 0.015, WZ(j), WX(COLS), 0.015, WZ(j));
     const lg = new T3.BufferGeometry(); lg.setAttribute('position', new T3.Float32BufferAttribute(lines, 3));
     R3.grid = new T3.LineSegments(lg, new T3.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.35 })); R3.grid.visible = false; mapGroup.add(R3.grid);
-    // Eingänge: dunkle runde Tore
-    for (const p of map.paths) { const [ex0, ey0] = p[0], ex = Math.max(0, Math.min(COLS - 1, ex0)), ey = Math.max(0, Math.min(ROWS - 1, ey0));
-      const d = plain(G.disc, lam(0x3b2a3f), 0.38, 0.38, 1, false); d.rotation.x = -Math.PI / 2; d.position.set(WX(ex) + 0.5, 0.01, WZ(ey) + 0.5); mapGroup.add(d); }
+    // Eingänge: Portale aus dunklen Steinblöcken mit lila Wirbel; noch gesperrte sind mit Brettern vernagelt
+    R3.portals = [];
+    map.paths.forEach((p, i) => { const [ex0, ey0] = p[0], ex = Math.max(0, Math.min(COLS - 1, ex0)), ey = Math.max(0, Math.min(ROWS - 1, ey0));
+      const o = makePortal(!portalOpen(i)); o.position.set(WX(ex) + 0.5, 0, WZ(ey) + 0.5 - (p[1][1] < p[0][1] ? -0.05 : 0.22)); mapGroup.add(o); R3.portals.push({ o, i }); });
     // Deko: Felsen (kantig mit Struktur), Bäume, Büsche, Knochen – Felsen, Bäume und Büsche lassen sich sprengen
     R3.deco = new Map();
     for (const [k, d] of deco) { const o = makeDeco(d, k, P); o.position.x += WX(k % COLS) + 0.5; o.position.z += WZ(Math.floor(k / COLS)) + 0.5; mapGroup.add(o); R3.deco.set(k, o); }
@@ -1562,6 +1570,17 @@
       for (const bb of o.bombs) { const f = Math.min(1, (st.t - 0.7) / 0.35); bb.b.position.set(WX(st.x + bb.off), 3.1 * (1 - f * f), WZ(st.y)); bb.b.rotation.z = Math.PI / 2 - f * 1.3; bb.b.visible = f < 1; }
     }
     for (const [st, o] of R3.strikes) if (!strikes.includes(st)) { drop(o.pl); o.bombs.forEach((bb) => drop(bb.b)); R3.strikes.delete(st); }
+    // Portale: Wirbel läuft, lila Funken; gesperrte brechen auf, sobald ihre Welle kommt
+    PORTALTEX.offset.y = (t * 0.25) % 1; PORTALTEX.offset.x = Math.sin(t * 0.7) * 0.1;
+    for (const pr of R3.portals || []) {
+      const u = pr.o.userData, open = portalOpen(pr.i);
+      if (open && u.boards) {
+        drop(u.boards); u.boards = null; u.glow.visible = true; sfx('wallbreak');
+        for (let i = 0; i < 24; i++) PN.emit({ x: pr.o.position.x, y: 0.4, z: pr.o.position.z, vx: rnd(-1.6, 1.6), vy: rnd(1, 3), vz: rnd(-1.6, 1.6), life: 0.9, s0: 0.09, s1: 0.05, c0: C('#8a6a48'), a: 1, grav: 8 });
+        for (let i = 0; i < 20; i++) PA.emit({ x: pr.o.position.x, y: 0.42, z: pr.o.position.z, vx: rnd(-1, 1), vy: rnd(0, 1.5), vz: rnd(-1, 1), life: 0.7, s0: 0.12, s1: 0.03, c0: C('#e1bee7'), c1: C('#7b1fa2'), a: 1 });
+      }
+      if (open) { if (Math.random() < 0.25) { const a = Math.random() * 6.28; PA.emit({ x: pr.o.position.x + Math.cos(a) * 0.25, y: rnd(0.1, 0.8), z: pr.o.position.z + Math.sin(a) * 0.25, vx: 0, vy: rnd(0.1, 0.4), vz: 0, life: 0.9, s0: 0.05, s1: 0.01, c0: C('#e1bee7'), c1: C('#8e24aa'), a: 1 }); } }
+    }
     // Rauch aus dem Schornstein
     if (R3.chimney && Math.random() < 0.08) { R3.chimney.getWorldPosition(tmpV); PN.emit({ x: tmpV.x, y: tmpV.y + 0.2, z: tmpV.z, vx: 0.15, vy: 0.35, vz: 0, life: 2.2, s0: 0.1, s1: 0.4, c0: C('#c9c3bb'), a: 0.4, drag: 0.98 }); }
     // Giftwolken
@@ -1594,6 +1613,37 @@
       R3.range.scale.setScalar(r2); R3.rangeFill.scale.setScalar(r2); R3.range.position.set(WX(sel.x) + 0.5, 0.03, WZ(sel.y) + 0.5); R3.rangeFill.position.copy(R3.range.position);
     }
   }
+  // ---------- Portal: Rahmen aus Steinblöcken, Wirbel aus Pixeln (Textur läuft), optional Bretter davor ----------
+  const PORTALTEX = (() => { const c = document.createElement('canvas'); c.width = c.height = 32; const x = c.getContext('2d'); x.fillStyle = '#5e1fa0'; x.fillRect(0, 0, 32, 32);
+    let sd = 7; const r = () => ((sd = (sd * 9301 + 49297) % 233280) / 233280);
+    for (let y = 0; y < 32; y++) for (let xx = 0; xx < 32; xx++) { const v2 = Math.sin((xx + y * 0.6) * 0.5) + Math.sin((y - xx * 0.4) * 0.35) + r() * 0.8; x.fillStyle = v2 > 1.2 ? '#f3e5ff' : v2 > 0.5 ? '#c86bff' : v2 > -0.4 ? '#9b45f0' : '#6a1fc0'; x.fillRect(xx, y, 1, 1); }
+    const t2 = new T3.CanvasTexture(c); t2.magFilter = T3.NearestFilter; t2.minFilter = T3.NearestFilter; t2.wrapS = t2.wrapT = T3.RepeatWrapping; return t2; })();
+  const PORTALM = new T3.MeshBasicMaterial({ map: PORTALTEX, transparent: true, opacity: 0.95, side: T3.DoubleSide, depthWrite: false });
+  const OBS = [lam(0x2b2140), lam(0x3a2d52), lam(0x221a33)], PLANEG = new T3.PlaneGeometry(1, 1);
+  const PGLOW = new T3.MeshBasicMaterial({ color: 0xa25cff, transparent: true, opacity: 0.35, blending: T3.AdditiveBlending, depthWrite: false });
+  markShared(PORTALTEX, PORTALM, ...OBS, PLANEG, PGLOW);
+  function makePortal(locked) {
+    const g = new T3.Group(), b = 0.22;
+    for (let c = 0; c < 4; c++) for (let r = 0; r < 5; r++) {
+      if (c > 0 && c < 3 && r > 0 && r < 4) continue;
+      const blk = plain(G.box, OBS[(c * 3 + r * 5) % 3], b, b, b); blk.position.set((c - 1.5) * b, (r + 0.5) * b, 0); g.add(blk);
+    }
+    for (const [x, y, w, h] of [[-1.5, 2.5, 1, 5], [1.5, 2.5, 1, 5], [0, 0.5, 2, 1], [0, 4.5, 2, 1]]) { const ol = plain(G.box, OUT, w * b + 0.025, h * b + 0.025, b + 0.025, false); ol.position.set(x * b, y * b, 0); g.add(ol); }
+    const sw = plain(PLANEG, PORTALM, b * 2, b * 3, 1, false); sw.position.y = 2.5 * b; g.add(sw);
+    const glow = plain(G.disc, PGLOW, 0.5, 0.5, 1, false); glow.rotation.x = -Math.PI / 2; glow.position.y = 0.012; g.add(glow);
+    const fr = new T3.Group(); for (const c of [...g.children]) if (c !== glow) fr.add(c); fr.rotation.x = -0.28; g.add(fr); // leicht zur Kamera gekippt, damit man den Wirbel sieht
+    g.userData = { glow, sw };
+    if (locked) {
+      const boards = new T3.Group(), wm = WOOD;
+      for (const zz of [-0.1, 0.1]) {
+        for (const [y, rot, w] of [[1.6, 0.35, 0.5], [3.3, -0.3, 0.5], [2.5, 0, 0.56]]) { const pl = part(G.rbox2, wm, w, 0.08, 0.025, 0.015); pl.position.set(0, y * b, zz); pl.rotation.z = rot; boards.add(pl);
+          for (const sx of [-1, 1]) { const nail = plain(G.sph, METAL2, 0.012, 0.012, 0.012, false); nail.position.set(sx * w * 0.42 * Math.cos(rot), y * b + sx * w * 0.42 * Math.sin(rot), zz + Math.sign(zz) * 0.015); boards.add(nail); } }
+      }
+      fr.add(boards); g.userData.boards = boards; sw.material = PORTALM; glow.visible = false;
+    }
+    return g;
+  }
+
   // ---------- Bilder für die Leiste: Türme als kleine 3D-Bilder, Fähigkeiten gezeichnet ----------
   let ICONS = null;
   function makeIcons() {
