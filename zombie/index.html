@@ -281,6 +281,7 @@
         <tr><td>Ab Welle 30: Kills</td><td class="n">× (1 + 0,12 pro Welle über 29), max. ×4</td></tr>
         <tr><td>Ab Welle 30: Welle geschafft</td><td class="n">+10 pro Welle über 29</td></tr>
         <tr><td>Boss-Welle ab 40</td><td class="n">+100</td></tr>
+        <tr><td>Schatztruhe (20 % beim Sprengen)</td><td class="n">40 + 10 × Welle, ohne Multiplikator</td></tr>
         <tr><td>Goldmine (max. ${GOLDMAX}, ab Welle 5)</td><td class="n">+${TOWERS.find((T) => T.eco).dmg.join('/')} pro Welle je Stufe, ohne Multiplikator</td></tr>
         <tr><td>Zombie-Leben</td><td class="n">+12 % pro Welle</td></tr></table>`;
     $('prog').innerHTML = `<div class="t"><span>Spiel-Level ${L}</span><span>${xp - a} / ${b - a} XP</span></div><div class="b"><i style="width:${Math.round(((xp - a) / (b - a)) * 100)}%"></i></div>
@@ -289,7 +290,7 @@
 
   // ---------- Spielzustand ----------
   let map, world, pathCells, buildable, deco, towers, zombies, shots, fx, coins, lives, wave, spawnQ, spawnT, between, betweenT, state = 'ready', speed = 1, t = 0;
-  let wallLv = 0, sel = null, buildType = -1, armed = -1, abilCd = [0, 0, 0], mines, walls, strikes = [], blasts = [], clouds = [], wavesCleared = 0, earnedXp = 0, toastMsg = null;
+  let wallLv = 0, sel = null, buildType = -1, armed = -1, abilCd = [0, 0, 0], mines, walls, strikes = [], blasts = [], clouds = [], chests = [], wavesCleared = 0, earnedXp = 0, toastMsg = null;
   function rasterize(path) {
     const cells = [];
     for (let i = 0; i < path.length - 1; i++) {
@@ -307,13 +308,13 @@
     deco = new Map(); let seed = v('map') * 97 + 13;
     const rnd = () => ((seed = (seed * 9301 + 49297) % 233280) / 233280);
     for (let i = 0, nd = Math.round((16 * COLS * ROWS) / 160); i < nd; i++) { const x = 1 + Math.floor(rnd() * (COLS - 2)), y = Math.floor(rnd() * ROWS), k = y * COLS + x, r = rnd(); if (!pathCells.has(k) && !(x === HOUSE[0] && y === HOUSE[1])) deco.set(k, r < 0.4 ? 'rock' : r < 0.8 ? 'tree' : 'bush'); }
-    towers = []; zombies = []; shots = []; fx = []; mines = []; walls = []; strikes = []; blasts = []; clouds = [];
+    towers = []; zombies = []; shots = []; fx = []; mines = []; walls = []; strikes = []; blasts = []; clouds = []; chests = [];
     speed = Math.min(speed, 3); coins = v('start'); lives = 20; wave = 0; wavesCleared = 0; spawnQ = []; between = true; betweenT = 0; earnedXp = 0;
     abilCd = [0, 0, 0]; sel = null; armed = -1; buildType = -1; state = 'ready';
     hideTPanel(); hud(); buildBar(); resize(); buildMap3D();
   }
   const isPath = (x, y) => pathCells.has(y * COLS + x);
-  const canBuild = (x, y) => x >= 1 && y >= 0 && x < COLS && y < ROWS && !isPath(x, y) && !deco.has(y * COLS + x) && !(x === HOUSE[0] && y === HOUSE[1]) && !towers.some((tw) => tw.x === x && tw.y === y);
+  const canBuild = (x, y) => x >= 1 && y >= 0 && x < COLS && y < ROWS && !isPath(x, y) && !deco.has(y * COLS + x) && !(x === HOUSE[0] && y === HOUSE[1]) && !towers.some((tw) => tw.x === x && tw.y === y) && !chests.some((c) => c.x === x && c.y === y);
 
   // ---------- Belohnungen: ab Welle 30 mehr Geld, damit es schaffbar bleibt ----------
   const coinMult = () => (wave >= 30 ? Math.min(4, 1 + 0.12 * (wave - 29)) : 1);
@@ -510,7 +511,11 @@
     for (const st of strikes) { st.t += dt; if (!st.hit && st.t >= 1.05) { st.hit = true; for (const o of [-0.7, 0, 0.7]) boom(st.x + o, st.y, 1.0, st.dmg, false, true); shake = 0.35; } }
     strikes = strikes.filter((st) => st.t < 1.8);
     // Dynamit: kurze Zündschnur, dann ist der Fels oder Baum weg
-    for (const bl of blasts) { bl.t += dt; if (!bl.done && bl.t >= 0.9) { bl.done = true; deco.delete(bl.k); boom(bl.x + 0.5, bl.y + 0.5, 0.9, 60, true, true); fx.push({ kind: 'debris', x: bl.x + 0.5, y: bl.y + 0.5, deco: bl.kind, life: 0.1 }); shake = 0.3; } }
+    for (const bl of blasts) { bl.t += dt; if (!bl.done && bl.t >= 0.9) { bl.done = true; deco.delete(bl.k); boom(bl.x + 0.5, bl.y + 0.5, 0.9, 60, true, true); fx.push({ kind: 'debris', x: bl.x + 0.5, y: bl.y + 0.5, deco: bl.kind, life: 0.1 }); shake = 0.3;
+      if (Math.random() < 0.2) { chests.push({ x: bl.x, y: bl.y }); toastMsg = { text: 'Schatztruhe gefunden! Antippen zum Öffnen', t: 3 }; sfx('chest'); } } }
+    // geöffnete Truhen verschwinden nach kurzer Zeit
+    for (const c of chests) if (c.open) c.ot += dt;
+    chests = chests.filter((c) => !c.open || c.ot < 1.8);
     blasts = blasts.filter((bl) => bl.t < 1.2);
     if (toastMsg && (toastMsg.t -= dt) <= 0) toastMsg = null;
     if (state !== 'play') return;
@@ -621,7 +626,7 @@
   function saveGame() {
     put('zombie.save', { v: 1, set: { mode: set.mode, map: set.map, art: set.art, diff: set.diff, start: set.start }, wave, wavesCleared, coins, lives,
       towers: towers.map((o) => [o.type, o.x, o.y, o.lv, o.target, o.spent, o.spec || '']), walls: walls.map((w) => [w.x, w.y, w.lv, Math.round(w.hp), w.spent]),
-      mines: mines.map((m) => [m.x, m.y]), deco: [...deco.keys()], t: Date.now() });
+      mines: mines.map((m) => [m.x, m.y]), chests: chests.filter((c) => !c.open).map((c) => [c.x, c.y]), deco: [...deco.keys()], t: Date.now() });
   }
   function clearSave() { try { localStorage.removeItem('zombie.save'); } catch (e) {} }
   function loadGame() {
@@ -631,7 +636,7 @@
     for (const k of [...deco.keys()]) if (!sv.deco.includes(k)) deco.delete(k);
     towers = sv.towers.map(([type, x, y, lv, target, spent, spec]) => ({ type, x, y, lv, cd: 0, ang: 0, target, spent, spec: spec || undefined }));
     walls = sv.walls.map(([x, y, lv, hp, spent]) => ({ isWall: true, x, y, lv, hp, max: WALLC.hp[lv], spent }));
-    mines = sv.mines.map(([x, y]) => ({ x, y }));
+    mines = sv.mines.map(([x, y]) => ({ x, y })); chests = (sv.chests || []).map(([x, y]) => ({ x, y }));
     between = true; betweenT = 15; state = 'play'; buildBar(); hud();
     toastMsg = { text: 'Weiter bei Welle ' + (wave + 1), t: 3 };
   }
@@ -650,6 +655,12 @@
     if (coins < T.cost) { floatText('Zu wenig Coins', x + 0.5, y + 0.5, '#ff8a80'); sfx('no'); return true; }
     coins -= T.cost; towers.push({ type: buildType, x, y, lv: 0, cd: 0, ang: 0, target: 0, spent: T.cost });
     sfx('build'); hud(); return true;
+  }
+  // Schatztruhe: Münzen je nach Welle, ohne Multiplikator
+  const chestGain = () => 40 + Math.max(1, wave) * 10;
+  function openChest(c) {
+    const g2 = chestGain(); c.open = true; c.ot = 0; coins += g2; sfx('coins'); sfx('chest');
+    floatText('+' + g2 + ' Schatz', c.x + 0.5, c.y + 0.3, '#ffe082'); hud();
   }
   function useAbility(i, x, y) {
     const a = ABIL[i]; if (!a || abilCd[i] > 0 || !abilOpen(a)) return;
@@ -897,12 +908,12 @@
   const rnd = (a, b) => a + Math.random() * (b - a);
 
   let mapGroup = null;
-  const R3 = { towers: new Map(), zombies: new Map(), shots: new Map(), fx: new Map(), mines: new Map(), walls: new Map(), blasts: new Map(), strikes: new Map(), dying: [] };
+  const R3 = { towers: new Map(), zombies: new Map(), shots: new Map(), fx: new Map(), mines: new Map(), walls: new Map(), blasts: new Map(), strikes: new Map(), chests: new Map(), dying: [] };
 
   // ---------- Karte: ein Boden mit runden Erdwegen, Raster nur beim Bauen ----------
   function buildMap3D() {
     if (mapGroup) drop(mapGroup);
-    for (const k of ['towers', 'zombies', 'shots', 'fx', 'mines', 'walls', 'blasts']) { for (const o of R3[k].values()) { drop(o); if (o.userData && o.userData.bar) drop(o.userData.bar); if (o.userData && o.userData.laser) drop(o.userData.laser); } R3[k].clear(); }
+    for (const k of ['towers', 'zombies', 'shots', 'fx', 'mines', 'walls', 'blasts', 'chests']) { for (const o of R3[k].values()) { drop(o); if (o.userData && o.userData.bar) drop(o.userData.bar); if (o.userData && o.userData.laser) drop(o.userData.laser); } R3[k].clear(); }
     for (const o of R3.strikes.values()) { drop(o.pl); o.bombs.forEach((bb) => drop(bb.b)); } R3.strikes.clear();
     R3.dying.forEach((d) => drop(d.obj)); R3.dying = []; PA.clear(); PN.clear();
     const P = PAL[map.world]; mapGroup = new T3.Group(); scene.add(mapGroup);
@@ -1090,7 +1101,7 @@
   function makeTower(tw, noScene) {
     const T = TOWERS[tw.type], lv = tw.lv, g = new T3.Group();
     const bs = 0.66 + Math.min(lv, 2) * 0.07; // Sockel wächst
-    if (T.id !== 'sniper') {
+    if (T.id !== 'sniper' && T.id !== 'gold') {
       const base = part(G.rbox, STONE, bs, 0.26, bs); base.position.y = 0.13; g.add(base);
       if (lv >= 1) { const trim = plain(G.torus, GOLD, bs * 0.46, bs * 0.46, 0.5); trim.rotation.x = Math.PI / 2; trim.position.y = 0.27; g.add(trim); }
       if (lv >= 2) { for (let i = 0; i < 4; i++) { const a = (i / 4) * Math.PI * 2 + Math.PI / 4, s2 = part(G.rbox2, GOLD, 0.1, 0.12, 0.1, 0.03); s2.position.set(Math.cos(a) * bs * 0.42, 0.3, Math.sin(a) * bs * 0.42); g.add(s2); } }
@@ -1253,19 +1264,37 @@
       if (lv >= 2) { const cap = part(G.cone8, lam(0x8d6e63), 0.24 * s, 0.1, 0.24 * s, 0.02); cap.position.y = 0.42; turret.add(cap); }
       u.idleBees = []; for (let k = 0; k < Math.min(4, 1 + lv); k++) { const b2 = makeBee(); b2.scale.setScalar(0.8); turret.add(b2); u.idleBees.push(b2); }
     } else if (T.id === 'gold') {
-      // Goldmine: Felshügel mit Stolleneingang, Lore voll Gold, drehende Münze
-      const hill = part(G.hemi, ROCKM[0], 0.34 * s, 0.3, 0.32 * s, 0.03); hill.position.set(-0.04, -0.15, 0); turret.add(hill);
-      const frameM = WOOD2; for (const sz of [-1, 1]) { const post = part(G.rbox2, frameM, 0.05, 0.22, 0.05, 0.015); post.position.set(0.24, -0.04, sz * 0.09); turret.add(post); }
-      const lint = part(G.rbox2, frameM, 0.06, 0.05, 0.26, 0.015); lint.position.set(0.24, 0.08, 0); turret.add(lint);
-      const dark = plain(G.box, new T3.MeshBasicMaterial({ color: 0x1b120c }), 0.01, 0.17, 0.13, false); dark.position.set(0.23, -0.05, 0); turret.add(dark);
-      const cart = part(G.rbox2, lam(0x6d4c41), 0.16, 0.08, 0.12, 0.015); cart.position.set(0.28, -0.08, 0.24); turret.add(cart);
-      for (const [wx, wz] of [[-0.05, -0.065], [0.05, -0.065], [-0.05, 0.065], [0.05, 0.065]]) { const wh = plain(G.cyl, GUN, 0.025, 0.015, 0.025); wh.rotation.x = Math.PI / 2; wh.position.set(0.28 + wx, -0.12, 0.24 + wz); turret.add(wh); }
-      for (let k = 0; k < 3 + lv; k++) { const nug = plain(G.oct, GOLD, 0.035, 0.035, 0.035, false); nug.position.set(0.28 + ((k % 3) - 1) * 0.04, -0.03 + Math.floor(k / 3) * 0.02, 0.24 + ((k * 7) % 3 - 1) * 0.03); nug.rotation.set(k, k * 2, 0); turret.add(nug); }
-      const pick = part(G.rbox2, WOOD, 0.02, 0.22, 0.02, 0.008); pick.position.set(0.05, 0.08, -0.22); pick.rotation.x = 0.4; turret.add(pick);
-      const pickH = part(G.rbox2, METAL2, 0.02, 0.03, 0.14, 0.008); pickH.position.set(0.05, 0.18, -0.18); turret.add(pickH);
-      const coin = new T3.Group(); coin.position.set(-0.02, 0.38, 0); turret.add(coin); u.coin = coin;
-      const cd = part(G.cyl, GOLD, 0.1, 0.025, 0.1, 0.015); cd.rotation.x = Math.PI / 2; coin.add(cd);
-      const cs = plain(G.cyl, lam(0xffe082), 0.06, 0.03, 0.06, false); cs.rotation.x = Math.PI / 2; coin.add(cs);
+      // Goldmine: Steinhaus mit Holz-Eingang, Lore voller leuchtendem Gold auf Schienen, Goldbrocken am Boden
+      const gm = new T3.Group(); g.add(gm); u.mine = gm;
+      const slate = lam(0x4b5166), roofM = lam(0x9d9cab), topM = lam(0xbcbbc8), red = lam(0xa4543f), cartM = lam(0x3e4252);
+      const ped = part(G.rbox2, lam(0x5d6274), 0.78, 0.06, 0.74, 0.02); ped.position.y = 0.03; gm.add(ped);
+      const house = part(G.rbox, slate, 0.5, 0.5, 0.42, 0.03); house.position.set(-0.04, 0.31, -0.1); gm.add(house);
+      const roof = part(G.rbox2, roofM, 0.58, 0.08, 0.5, 0.025); roof.position.set(-0.04, 0.6, -0.1); gm.add(roof);
+      const top = part(G.rbox2, topM, 0.3, 0.12, 0.24, 0.02); top.position.set(-0.04, 0.7, -0.12); gm.add(top);
+      const seam = plain(G.box, roofM, 0.005, 0.11, 0.24, false); seam.position.set(-0.04, 0.7, -0.12); gm.add(seam);
+      const step = part(G.rbox2, slate, 0.08, 0.12, 0.1, 0.015); step.position.set(-0.33, 0.12, 0.08); gm.add(step);
+      // Holzrahmen vor dem Stollen, dunkle Öffnung
+      for (const sx of [-1, 1]) { const post = part(G.rbox2, red, 0.06, 0.4, 0.06, 0.015); post.position.set(-0.04 + sx * 0.19, 0.26, 0.14); gm.add(post); }
+      const lint = part(G.rbox2, red, 0.5, 0.07, 0.08, 0.015); lint.position.set(-0.04, 0.47, 0.14); gm.add(lint);
+      const hole = plain(G.box, new T3.MeshBasicMaterial({ color: 0x14161f }), 0.32, 0.36, 0.01, false); hole.position.set(-0.04, 0.24, 0.115); gm.add(hole);
+      // Schienen und Lore
+      for (const sx of [-1, 1]) { const rail = plain(G.box, cartM, 0.025, 0.025, 0.36, false); rail.position.set(-0.04 + sx * 0.08, 0.075, 0.22); gm.add(rail); }
+      for (const z of [0.1, 0.22, 0.34]) { const sl = plain(G.box, WOOD2, 0.24, 0.02, 0.04, false); sl.position.set(-0.04, 0.065, z); gm.add(sl); }
+      const cart = new T3.Group(); cart.position.set(-0.04, 0.09, 0.24); gm.add(cart); u.cart = cart;
+      const tub = part(G.rbox2, cartM, 0.26, 0.15, 0.2, 0.02); tub.position.y = 0.1; cart.add(tub);
+      const rim = plain(G.box, lam(0x2b2e3a), 0.28, 0.025, 0.22, false); rim.position.y = 0.18; cart.add(rim);
+      const goldM = new T3.MeshLambertMaterial({ color: 0xf2b51f, emissive: 0x5a3800 });
+      const fill = plain(G.rbox2, goldM, 0.22, 0.05 + Math.min(lv, 4) * 0.012, 0.16, false); fill.position.y = 0.18 + Math.min(lv, 4) * 0.006; cart.add(fill); u.goldM = goldM;
+      for (let k = 0; k < 6; k++) { const nug = plain(G.box, goldM, 0.045, 0.04, 0.045, false); nug.position.set(((k % 3) - 1) * 0.065, fill.position.y + 0.03 + (k > 2 ? 0.015 : 0), (k > 2 ? 0.035 : -0.035)); nug.rotation.set(k * 0.7, k * 1.3, k * 0.4); cart.add(nug); }
+      for (const [wx, wz] of [[-0.08, -0.1], [0.08, -0.1], [-0.08, 0.1], [0.08, 0.1]]) { const wh = plain(G.cyl, GUN, 0.03, 0.02, 0.03); wh.rotation.x = Math.PI / 2; wh.position.set(wx, 0.02, wz); cart.add(wh); }
+      // Goldbrocken verstreut, mehr pro Stufe
+      for (let k = 0; k < 5 + lv * 2; k++) { const a = k * 2.4, r = 0.3 + (k % 3) * 0.04, nug = part(G.box, GOLD, 0.035, 0.035, 0.035, 0.012); nug.position.set(Math.cos(a) * r, 0.075, Math.sin(a) * r + 0.02); nug.rotation.y = k; gm.add(nug); }
+      if (lv >= 2) { const lamp = plain(G.sph, new T3.MeshBasicMaterial({ color: 0xffe082 }), 0.035, 0.045, 0.035, false); lamp.position.set(0.17, 0.4, 0.2); gm.add(lamp); const hook = plain(G.box, GUN, 0.01, 0.06, 0.01, false); hook.position.set(0.17, 0.45, 0.19); gm.add(hook); }
+      if (lv >= 3) { const sack = part(G.sph, lam(0xc8b38a), 0.08, 0.08, 0.08, 0.015); sack.position.set(0.28, 0.12, -0.15); gm.add(sack); const tie = plain(G.cyl, WOOD2, 0.03, 0.02, 0.03); tie.position.set(0.28, 0.2, -0.15); gm.add(tie); }
+      // Münze, die bei der Auszahlung aus der Lore springt
+      const coin = new T3.Group(); coin.visible = false; gm.add(coin); u.coin = coin;
+      const cd = part(G.cyl, GOLD, 0.08, 0.02, 0.08, 0.012); cd.rotation.x = Math.PI / 2; coin.add(cd);
+      const cs = plain(G.cyl, lam(0xffe082), 0.05, 0.025, 0.05, false); cs.rotation.x = Math.PI / 2; coin.add(cs);
     } else if (T.id === 'frost') {
       // Eis-Kanone: weiße Kuppel, Frost-Düsen, große Schneeflocke als Symbol
       turret.add(part(G.sph, lam(0xe6f6ff), 0.2 * s, 0.18 * s, 0.2 * s));
@@ -1302,7 +1331,7 @@
       if (lv >= 2) { u.laser = new T3.Line(new T3.BufferGeometry().setFromPoints([new T3.Vector3(), new T3.Vector3()]), new T3.LineBasicMaterial({ color: 0xff3b3b, transparent: true, opacity: 0.7 })); u.laser.frustumCulled = false; if (!noScene) scene.add(u.laser); }
       if (lv >= 1) { const flag = plain(G.box, lam(0x9a5cf0), 0.16, 0.1, 0.005, false); flag.position.set(-0.28, h + 0.5, -0.26); g.add(flag); const pole = plain(G.cyl, WOOD2, 0.01, 0.4, 0.01); pole.position.set(-0.2, h + 0.35, -0.26); g.add(pole); }
     }
-    if (lv >= 3 && T.id !== 'sniper') { for (let i = 0; i < 6; i++) { const a = (i / 6) * Math.PI * 2, sp = part(G.cone8, GOLD, 0.035, 0.1, 0.035, 0.015); sp.position.set(Math.cos(a) * bs * 0.47, 0.32, Math.sin(a) * bs * 0.47); g.add(sp); } }
+    if (lv >= 3 && T.id !== 'sniper' && T.id !== 'gold') { for (let i = 0; i < 6; i++) { const a = (i / 6) * Math.PI * 2, sp = part(G.cone8, GOLD, 0.035, 0.1, 0.035, 0.015); sp.position.set(Math.cos(a) * bs * 0.47, 0.32, Math.sin(a) * bs * 0.47); g.add(sp); } }
     if (lv >= 4) { const gem = plain(G.oct, new T3.MeshBasicMaterial({ color: 0xff5ab4 }), 0.06, 0.09, 0.06, false); gem.position.set(-0.22, T.id === 'sniper' ? 1.15 : 0.62, -0.22); g.add(gem); u.gem = gem;
       const banner = plain(G.box, lam(0xf2c14e), 0.005, 0.12, 0.16, false); banner.position.set(-bs * 0.5, 0.22, 0); g.add(banner); }
     g.userData = u; g.scale.setScalar(towerScale(lv));
@@ -1445,8 +1474,9 @@
       if (u.crystal) { u.crystal.rotation.y += dt * 3; const cs2 = 1 + (tw.ramp || 1) * 0.08 * (tw.beamT > 0 ? 1 : 0); u.crystal.scale.set(0.05 * cs2, 0.07 * cs2, 0.05 * cs2); }
       if (u.bubbles) u.bubbles.forEach((b2, i) => { b2.position.y = 0.04 + ((t * 0.4 + i * 0.33) % 1) * 0.2; });
       if (u.idleBees) u.idleBees.forEach((b2, i) => { const a = t * 2.4 + (i / u.idleBees.length) * Math.PI * 2; b2.position.set(Math.cos(a) * 0.3, 0.2 + Math.sin(t * 5 + i) * 0.05, Math.sin(a) * 0.3); b2.rotation.y = -a - Math.PI / 2; });
-      if (u.coin) { tw.payT = Math.max(0, (tw.payT || 0) - dt); u.coin.rotation.y += dt * (2 + tw.payT * 14); u.coin.scale.setScalar(1 + tw.payT * 0.6); u.coin.position.y = 0.38 + Math.sin(t * 2) * 0.03 + tw.payT * 0.25;
-        if (tw.payT > 0 || Math.random() < 0.03) { u.coin.getWorldPosition(tmpV); PA.emit({ x: tmpV.x + rnd(-0.1, 0.1), y: tmpV.y, z: tmpV.z + rnd(-0.1, 0.1), vx: rnd(-0.3, 0.3), vy: rnd(0.4, 1), vz: rnd(-0.3, 0.3), life: 0.5, s0: 0.06, s1: 0.02, c0: C('#fff8e1'), c1: C('#ffb300'), a: 1 }); } }
+      if (u.coin) { tw.payT = Math.max(0, (tw.payT || 0) - dt); const k3 = 1 - tw.payT; u.coin.visible = tw.payT > 0; u.coin.rotation.y += dt * 14; u.coin.position.set(-0.04, 0.3 + Math.sin(k3 * Math.PI) * 0.55, 0.24);
+        u.goldM.emissive.setHex(tw.payT > 0 ? 0xc98a00 : 0x5a3800); u.cart.position.z = 0.24 + Math.sin(t * 0.8) * 0.015;
+        if (tw.payT > 0.5 || Math.random() < 0.02) { u.cart.getWorldPosition(tmpV); tmpV.y += 0.25; PA.emit({ x: tmpV.x + rnd(-0.1, 0.1), y: tmpV.y, z: tmpV.z + rnd(-0.1, 0.1), vx: rnd(-0.3, 0.3), vy: rnd(0.4, 1), vz: rnd(-0.3, 0.3), life: 0.5, s0: 0.06, s1: 0.02, c0: C('#fff8e1'), c1: C('#ffb300'), a: 1 }); } }
       if (u.beam) {
         tw.beamT = Math.max(0, (tw.beamT || 0) - gdt);
         const pairs = [[u.beam, tw.lastZ], [u.beam2, tw.tgt2]];
@@ -1572,6 +1602,20 @@
       for (const bb of o.bombs) { const f = Math.min(1, (st.t - 0.7) / 0.35); bb.b.position.set(WX(st.x + bb.off), 3.1 * (1 - f * f), WZ(st.y)); bb.b.rotation.z = Math.PI / 2 - f * 1.3; bb.b.visible = f < 1; }
     }
     for (const [st, o] of R3.strikes) if (!strikes.includes(st)) { drop(o.pl); o.bombs.forEach((bb) => drop(bb.b)); R3.strikes.delete(st); }
+    // Schatztruhen: auftauchen, funkeln, beim Öffnen Deckel auf und Goldregen
+    for (const c of chests) {
+      let o = R3.chests.get(c);
+      if (!o) { o = makeChest(); o.position.set(WX(c.x) + 0.5, 0, WZ(c.y) + 0.5); scene.add(o); R3.chests.set(c, o); }
+      const u = o.userData; u.age += dt;
+      const pop = Math.min(1, u.age / 0.4); o.scale.setScalar(pop < 1 ? 0.3 + pop * 0.7 + Math.sin(pop * Math.PI) * 0.25 : 1);
+      if (!c.open) { u.lid.rotation.x = Math.sin(t * 6) > 0.92 ? -0.12 : 0; if (Math.random() < 0.06) PA.emit({ x: o.position.x + rnd(-0.3, 0.3), y: rnd(0.2, 0.5), z: o.position.z + rnd(-0.2, 0.25), vx: 0, vy: 0.4, vz: 0, life: 0.6, s0: 0.07, s1: 0.01, c0: C('#fffde7'), c1: C('#ffca28'), a: 1 }); }
+      else {
+        u.lid.rotation.x = -Math.min(1.9, c.ot * 9); u.glow.visible = c.ot < 1.2;
+        if (c.ot < 0.6) for (let i = 0; i < 3; i++) PA.emit({ x: o.position.x + rnd(-0.12, 0.12), y: 0.32, z: o.position.z + rnd(-0.08, 0.08), vx: rnd(-0.8, 0.8), vy: rnd(1.5, 3), vz: rnd(-0.8, 0.8), life: 0.8, s0: 0.08, s1: 0.03, c0: C('#fff59d'), c1: C('#ffb300'), a: 1, grav: 5 });
+        if (c.ot > 1.1) o.scale.setScalar(Math.max(0.01, 1 - (c.ot - 1.1) * 1.5));
+      }
+    }
+    for (const [c, o] of R3.chests) if (!chests.includes(c)) { drop(o); R3.chests.delete(c); }
     // Portale: Wirbel läuft, lila Funken; gesperrte brechen auf, sobald ihre Welle kommt
     PORTALTEX.offset.y = (t * 0.25) % 1; PORTALTEX.offset.x = Math.sin(t * 0.7) * 0.1;
     for (const pr of R3.portals || []) {
@@ -1615,6 +1659,27 @@
       R3.range.scale.setScalar(r2); R3.rangeFill.scale.setScalar(r2); R3.range.position.set(WX(sel.x) + 0.5, 0.03, WZ(sel.y) + 0.5); R3.rangeFill.position.copy(R3.range.position);
     }
   }
+  // ---------- Schatztruhe: Holz mit Metallrahmen, gewölbter Deckel (klappt auf), goldenes Schloss ----------
+  const HALFCYL = new T3.CylinderGeometry(1, 1, 1, 18, 1, false, 0, Math.PI); markShared(HALFCYL);
+  const CHM = { metal: lam(0x8c8a9c), dark: lam(0x6a6878), wood: lam(0xa4543f), wood2: lam(0x8e4433) }; markShared(...Object.values(CHM));
+  function makeChest() {
+    const g = new T3.Group(), body = new T3.Group(); g.add(body);
+    const base = part(G.rbox2, CHM.dark, 0.6, 0.06, 0.48, 0.02); base.position.y = 0.03; body.add(base);
+    const box = part(G.rbox2, CHM.wood, 0.44, 0.2, 0.32, 0.02); box.position.y = 0.17; body.add(box);
+    for (const sx of [-1, 1]) { const band = part(G.rbox2, CHM.metal, 0.06, 0.22, 0.34, 0.015); band.position.set(sx * 0.21, 0.17, 0); body.add(band); }
+    const rimB = part(G.rbox2, CHM.metal, 0.46, 0.04, 0.34, 0.015); rimB.position.y = 0.08; body.add(rimB);
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) { const rivet = plain(G.sph, CHM.dark, 0.012, 0.012, 0.012, false); rivet.position.set(sx * 0.21, 0.12, sz * 0.172); body.add(rivet); }
+    // Deckel mit Scharnier hinten
+    const lid = new T3.Group(); lid.position.set(0, 0.27, -0.16); g.add(lid);
+    const shellO = part(HALFCYL, CHM.metal, 0.16, 0.46, 0.16, 0.015); shellO.rotation.set(0, 0, Math.PI / 2); shellO.rotation.order = 'ZYX'; shellO.position.set(0, 0, 0.16); lid.add(shellO);
+    shellO.children[0].rotation.y = 0; const inner = plain(HALFCYL, CHM.wood2, 0.165, 0.3, 0.165); inner.rotation.z = Math.PI / 2; inner.position.set(0, 0, 0.16); lid.add(inner);
+    const lock = part(G.rbox2, GOLD, 0.07, 0.09, 0.03, 0.01); lock.position.set(0, 0.0, 0.33); lid.add(lock);
+    const key = plain(G.box, CHM.dark, 0.012, 0.03, 0.01, false); key.position.set(0, -0.005, 0.347); lid.add(key);
+    const glow = plain(G.box, new T3.MeshBasicMaterial({ color: 0xffd54f }), 0.4, 0.02, 0.28, false); glow.position.y = 0.27; glow.visible = false; g.add(glow);
+    for (let k = 0; k < 7; k++) { const a = k * 2.2, r = 0.3 + (k % 2) * 0.04, n = part(G.box, GOLD, 0.035, 0.035, 0.035, 0.012); n.position.set(Math.cos(a) * r, 0.02, Math.sin(a) * r * 0.85); n.rotation.y = k; g.add(n); }
+    g.userData = { lid, glow, age: 0 }; return g;
+  }
+
   // ---------- Portal: Rahmen aus Steinblöcken, Wirbel aus Pixeln (Textur läuft), optional Bretter davor ----------
   const PORTALTEX = (() => { const c = document.createElement('canvas'); c.width = c.height = 32; const x = c.getContext('2d'); x.fillStyle = '#5e1fa0'; x.fillRect(0, 0, 32, 32);
     let sd = 7; const r = () => ((sd = (sd * 9301 + 49297) % 233280) / 233280);
@@ -1690,6 +1755,7 @@
     return out;
   }
 
+  if (/zdebug/.test(location.search)) window.__zpt = (x, y) => { const [sx, sy] = toScreen(x + 0.5, y + 0.5, 0); const r = cv.getBoundingClientRect(); return [r.left + sx, r.top + sy]; };
   function toScreen(x, y, h = 0.8) { tmpV.set(WX(x), h, WZ(y)).project(camera); return [(tmpV.x * 0.5 + 0.5) * vw, (-tmpV.y * 0.5 + 0.5) * vh]; }
 
   // ---------- Größe und Kamera ----------
@@ -1759,6 +1825,7 @@
   cv.addEventListener('pointerdown', (e) => {
     e.preventDefault(); const [x, y] = cellAt(e); hoverCell = [x, y];
     if (state === 'over' || state === 'won') return;
+    const ch = chests.find((c) => !c.open && c.x === x && c.y === y); if (ch) return openChest(ch);
     if (armed >= 0) return useAbility(armed, x, y);
     const tw = towers.find((o) => o.x === x && o.y === y) || (buildType !== WALL && walls.find((o) => o.x === x && o.y === y));
     if (tw) { buildType = -1; buildBar(); return showTPanel(tw); }
@@ -1877,6 +1944,7 @@
         case 'laser': tone('sawtooth', 880, 860, 0.26, 0.025); tone('sine', 1760, 1700, 0.26, 0.02); break;
         case 'harpoon': noise(0.12, 0.2, 'bandpass', 1800, 700, 2); tone('triangle', 420, 140, 0.25, 0.08); noise(0.4, 0.06, 'highpass', 3000, 1500, 3, 0.1); break;
         case 'hive': noise(0.4, 0.06, 'bandpass', 250, 280, 8); tone('sawtooth', 230, 250, 0.35, 0.02); break;
+        case 'chest': [784, 988, 1175, 1568].forEach((f, i) => tone('sine', f, f, 0.18, 0.07, i * 0.06)); noise(0.3, 0.05, 'highpass', 6000, 9000, 1, 0.1); break;
         case 'coins': [1319, 1568, 2093].forEach((f, i) => tone('triangle', f, f, 0.12, 0.06, i * 0.07)); break;
       }
     } catch (e) {}
