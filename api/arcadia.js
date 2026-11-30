@@ -126,6 +126,29 @@ module.exports = async (req, res) => {
     if (req.method !== 'POST') return send(405, { error: 'Nur GET oder POST.' });
 
     const b = await body(req), action = b.action;
+    // ---------- 2 Spieler online (Zombie Defense): Raum-Aufbau über Redis, danach direkt per WebRTC ----------
+    if (/^(room_|relay_)/.test(action || '')) {
+      if (await limited('rlr:' + ip(req), 150, 10)) return send(429, { error: 'Zu viele Anfragen, kurz warten.' });
+      const rk = 'room:' + String(b.room || '').replace(/\D/g, '').slice(0, 4), str = (x, n) => (typeof x === 'string' ? x.slice(0, n) : '');
+      if (action === 'room_create') {
+        if (await limited('rlroom:' + ip(req), 30, 3600)) return send(429, { error: 'Zu viele Räume, später nochmal.' });
+        const val = JSON.stringify({ offer: str(b.offer, 20000), name: cleanName(b.name) || 'Spieler' });
+        for (let i = 0; i < 12; i++) { const room = String(1000 + crypto.randomInt(9000)); const [ok] = await redis([['SET', 'room:' + room, val, 'EX', 3600, 'NX']]); if (ok) return send(200, { room }); }
+        return send(503, { error: 'Kein Raum frei, nochmal versuchen.' });
+      }
+      if (rk.length !== 9) return send(400, { error: 'Der Raum-Code hat 4 Ziffern.' });
+      if (action === 'room_get') { const [v] = await redis([['GET', rk]]); if (!v) return send(404, { error: 'Diesen Raum gibt es nicht (mehr).' }); return send(200, JSON.parse(v)); }
+      if (action === 'room_answer') { await redis([['SET', rk + ':a', JSON.stringify({ answer: str(b.answer, 20000), name: cleanName(b.name) || 'Spieler' }), 'EX', 3600]]); return send(200, { ok: 1 }); }
+      if (action === 'room_poll') { const [v] = await redis([['GET', rk + ':a']]); return send(200, v ? JSON.parse(v) : { wait: 1 }); }
+      // Ersatzweg, falls keine direkte Verbindung klappt: Host legt den Spielstand ab und holt Befehle, Gast umgekehrt
+      if (action === 'relay_host') { const out = await redis([['SET', rk + ':s', str(b.state, 60000), 'EX', 120], ['LPOP', rk + ':c', 50]]); return send(200, { cmds: out[1] || [] }); }
+      if (action === 'relay_guest') {
+        const cmds = Array.isArray(b.cmds) ? b.cmds.slice(0, 20).map((c) => str(c, 2000)).filter(Boolean) : [];
+        const q = [['GET', rk + ':s']]; if (cmds.length) q.push(['RPUSH', rk + ':c', ...cmds], ['EXPIRE', rk + ':c', 120]);
+        const out = await redis(q); return send(200, { state: out[0] || null });
+      }
+      return send(400, { error: 'Unbekannte Aktion.' });
+    }
     if (await limited('rl:' + ip(req), 60, 60)) return send(429, { error: 'Zu viele Anfragen, kurz warten.' });
 
     if (action === 'register') {

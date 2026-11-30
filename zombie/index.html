@@ -90,6 +90,14 @@
   .tb.poor small { color: #ff8a80; }
   .tb:disabled { opacity: .45; cursor: default; }
   .tb .cd { position: absolute; left: 0; bottom: 0; right: 0; background: rgba(0,0,0,.45); }
+  #coop { position: fixed; inset: 0; z-index: 7; display: grid; place-items: center; background: rgba(20,35,10,.55); padding: 14px; }
+  #coop.hidden { display: none; }
+  .cbox h2 { margin: 0 0 4px; }
+  .cjoin { display: flex; gap: 8px; margin-top: 10px; } .cjoin input { flex: 1; min-width: 0; border: 2px solid var(--soft-2); border-radius: 14px; padding: 10px 14px; font: 700 24px 'Fredoka', sans-serif; letter-spacing: 6px; text-align: center; }
+  #c-status { margin-top: 12px; text-align: center; font-size: 15px; color: var(--muted); min-height: 20px; }
+  .ccode { font: 700 54px 'Fredoka', sans-serif; letter-spacing: 10px; color: var(--ink); margin: 4px 0; user-select: all; }
+  .cwait { display: inline-block; margin-top: 6px; animation: cw 1.2s infinite alternate; } @keyframes cw { from { opacity: .4; } to { opacity: 1; } }
+  .coopc { background: #4fc3f7; color: #0d3b52; } .coopc i { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-left: 4px; background: #2e7d32; } .coopc i.relay { background: #f9a825; }
   #research { position: fixed; inset: 0; z-index: 6; background: radial-gradient(120% 90% at 50% 0%, #4e7d32 0%, #2f5420 60%, #1d3614 100%); color: #fff; display: flex; flex-direction: column; font-family: 'Fredoka', sans-serif; }
   #research.hidden { display: none; }
   .rhead { display: flex; align-items: center; gap: 12px; padding: 12px 16px; font-size: 22px; background: rgba(0,0,0,.18); }
@@ -134,6 +142,7 @@
     <div class="stat" title="Leben des Hauses"><svg viewBox="0 0 24 24"><path d="M12 21s-8-5.3-8-11a4.5 4.5 0 0 1 8-2.8A4.5 4.5 0 0 1 20 10c0 5.7-8 11-8 11z" fill="#ef5350"/></svg><span id="lives">20</span></div>
     <div class="stat" title="Welle"><svg viewBox="0 0 24 24"><path d="M3 15c3 0 3-4 6-4s3 4 6 4 3-4 6-4" fill="none" stroke="#80deea" stroke-width="3" stroke-linecap="round"/></svg><span id="wave">0</span></div>
     <div class="chipm" id="mult" title="Coins pro Kill ab Welle 30" style="display:none"></div>
+    <div class="chipm coopc" id="coopchip" style="display:none"></div>
     <div class="grow"></div>
     <button class="hbtn" id="auto" type="button" title="Nächste Welle automatisch starten (A)">Auto</button>
     <button class="hbtn" id="speed" type="button" title="Tempo (F)">1×</button>
@@ -146,6 +155,14 @@
   <div id="bar"></div>
 </div>
 <div id="tpanel" class="hidden"></div>
+<div id="coop" class="hidden"><div class="card cbox">
+  <h2>👥 2 Spieler online</h2>
+  <p class="modeinfo">Zusammen auf einer Karte: Coins, Leben, Türme und Wellen sind geteilt. Einer erstellt einen Raum, der andere tritt mit dem Code bei. Der Ersteller wählt Karte und Schwierigkeit.</p>
+  <button class="btn primary" id="c-host" type="button" style="width:100%;margin-top:10px">Raum erstellen</button>
+  <div class="cjoin"><input id="c-code" inputmode="numeric" maxlength="4" placeholder="Code" autocomplete="off"><button class="btn" id="c-join" type="button">Beitreten</button></div>
+  <div id="c-status"></div>
+  <button class="btn" id="c-close" type="button" style="width:100%;margin-top:10px">Schließen</button>
+</div></div>
 <div id="research" class="hidden">
   <div class="rhead"><b>🔬 Forschung</b><span class="fp" id="r-fp"></span><span class="grow"></span><button type="button" id="r-close">✕</button></div>
   <p class="rnote" id="r-note"></p>
@@ -168,6 +185,7 @@
     <div class="row"><label>Grafik</label><div class="seg" data-s="gfx"></div></div>
     <div class="row"><label>Musik</label><div class="seg" data-s="mus"></div></div>
     <div class="row" id="devrow" style="display:none"><label>🛠 Dev-Modus</label><div class="seg" id="devseg"></div><div class="seg" id="devwave" style="margin-top:6px;flex-wrap:wrap"></div><p class="modeinfo">Alle Karten, alle Türme bis Stufe 5, unendlich Coins und Leben, Tempo bis 5×. Zählt nicht für Rekorde, XP oder Spielstand.</p></div>
+    <button class="btn" id="coop-btn" type="button" style="width:100%;margin-top:12px">👥 2 Spieler online</button>
     <button class="btn" id="research-btn" type="button" style="width:100%;margin-top:12px">🔬 Forschung</button>
     <button class="btn primary" id="resume" type="button" style="display:none;width:100%;margin-top:12px"></button>
     <div class="actions">
@@ -285,7 +303,7 @@
   const set = {};
   const saved = get('zombie.settings', {});
   for (const k in OPTS) set[k] = Number.isInteger(saved[k]) && saved[k] < OPTS[k].val.length ? saved[k] : OPTS[k].def;
-  const rec = () => set.mode === 0 && !dev;
+  const rec = () => set.mode === 0 && !dev && !(window.NET && NET.role);
   const idx = (k) => (rec() && k in REC ? REC[k] : set[k]);
   const v = (k) => OPTS[k].val[idx(k)];
   const save = () => put('zombie.settings', set);
@@ -293,9 +311,9 @@
   const mapOpen = (i) => dev || i === 0 || (stars()[i - 1] || 0) > 0;
   const level = () => levelOf(get('zombie.xp', 0));
   // Im Rekord-Modus ist alles freigeschaltet, damit alle gleiche Chancen haben
-  const towerOpen = (t) => dev || ((rec() || level() >= t.lvl) && wave >= (t.wave || 0));
-  const towerLockTxt = (t) => (!rec() && level() < t.lvl ? '🔒 Lv ' + t.lvl : 'ab Welle ' + t.wave);
-  const abilOpen = (a) => dev || rec() || level() >= a.lvl;
+  const towerOpen = (t) => dev || ((rec() || (window.NET && NET.role) || level() >= t.lvl) && wave >= (t.wave || 0));
+  const towerLockTxt = (t) => (!rec() && !(window.NET && NET.role) && level() < t.lvl ? '🔒 Lv ' + t.lvl : 'ab Welle ' + t.wave);
+  const abilOpen = (a) => dev || rec() || (window.NET && NET.role) || level() >= a.lvl;
 
   function buildDev() {
     $('devrow').style.display = devOk ? '' : 'none'; if (!devOk) return;
@@ -315,7 +333,7 @@
         const locked = k === 'map' && !rec() && !mapOpen(i);
         b.textContent = (locked ? '🔒 ' : '') + l + (k === 'map' && stars()[i] ? ' ' + '★'.repeat(stars()[i]) : '');
         b.className = i === idx(k) ? 'on' : '';
-        if ((rec() && k in REC) || locked) b.disabled = true;
+        if ((rec() && k in REC) || locked || (NET.role === 'guest' && k !== 'gfx' && k !== 'mus')) b.disabled = true;
         b.onclick = () => { set[k] = i; save(); buildMenu(); if (k === 'gfx') applyQuality(true); else if (k !== 'mus') { clearSave(); newGame(); } };
         seg.appendChild(b);
       });
@@ -348,6 +366,7 @@
     }
     return cells.filter(([x, y]) => x >= 0 && y >= 0 && x < COLS && y < ROWS);
   }
+  let NID = 1; const nid = () => NID++;
   function newGame() {
     map = MAPS[v('map')]; world = WORLDS[map.world]; applyWorld();
     COLS = map.cols || 16; ROWS = map.rows || 10; HOUSE = map.house || [15, 4];
@@ -395,7 +414,7 @@
   function spawnZombie(type) {
     const Z = ZT[type], scale = Math.pow(1.12, wave - 1) * v('diff');
     const open = map.paths.filter((p2, i) => portalOpen(i)), path = open[Math.floor(Math.random() * open.length)];
-    const z = { type, hp: Z.hp * scale, max: Z.hp * scale, sp: Z.sp * (0.92 + Math.random() * 0.16), path, seg: 0, x: Math.max(0, Math.min(COLS - 1, path[0][0])) + 0.5, y: Math.max(0, Math.min(ROWS - 1, path[0][1])) + 0.5, dist: 0, slow: 0, slowF: 0, burn: 0, burnDps: 0, wob: Math.random() * 6, stop: 0 };
+    const z = { id: nid(), type, hp: Z.hp * scale, max: Z.hp * scale, sp: Z.sp * (0.92 + Math.random() * 0.16), path, seg: 0, x: Math.max(0, Math.min(COLS - 1, path[0][0])) + 0.5, y: Math.max(0, Math.min(ROWS - 1, path[0][1])) + 0.5, dist: 0, slow: 0, slowF: 0, burn: 0, burnDps: 0, wob: Math.random() * 6, stop: 0 };
     if (Z.fly) { z.fly = true; z.tx = HOUSE[0] + 0.5; z.ty = HOUSE[1] + 0.5; }
     if (type === 'boss') { z.bkind = BOSSK[(Math.floor(wave / 10) - 1 + 300) % 3]; z.sumCd = 3; }
     if (Z.spit) z.spitCd = 3 + Math.random() * 2;
@@ -418,6 +437,7 @@
     if (z.hp <= 0 && !z.dead) kill(z);
   }
   function kill(z) {
+    if (NET.role === 'host') netEv.push(['k', z.id]);
     z.dead = true; const Z = ZT[z.type];
     const gain = Math.round(Z.coin * coinMult() * (1 + 0.05 * RS('e_kill'))); coins += gain; earnedXp += Z.xp; addXp(Z.xp);
     if (wave >= 30 || z.type === 'boss') floatText('+' + gain, z.x, z.y - 0.3, '#ffd54f');
@@ -453,7 +473,7 @@
   const tName = (id) => (TOWERS.find((T) => T.id === id.slice(2)) || { name: '' }).name;
   const rDesc = (id, r) => (RDESC[id] ? RDESC[id](r) : id[0] === 's' ? `+${3 * r} % Feuerrate ${tName(id)}` : id[0] === 'g' ? `+${3 * r} % Reichweite ${tName(id)}` : `+${3 * r} % Schaden ${tName(id)}`);
   const research = () => get('zombie.research', {}) || {};
-  const RS = (id) => (rec() ? 0 : Math.max(0, Math.min(RMAX, research()[id] | 0)));
+  const RS = (id) => (rec() || NET.role ? 0 : Math.max(0, Math.min(RMAX, research()[id] | 0)));
   // Einmaliger Neustart der Forschung für alle (Epoche): Baum leer, FP nur noch für Level ab jetzt (b = Level beim Neustart)
   const REPOCH = 1;
   const rFresh = () => ({ _t: Date.now(), e: REPOCH, b: research().e === REPOCH ? research().b || level() : level() });
@@ -507,6 +527,7 @@
   function fire(tw) {
     const T0 = TOWERS[tw.type]; if (T0.support) return false;
     const T = T0, z = pickTarget(tw, T); if (!z) return false;
+    if (NET.role === 'host') netEv.push(['r', tw.id, z.id]);
     tw.ang = Math.atan2(z.y - tw.y - 0.5, z.x - tw.x - 0.5);
     sfx(T.id); tw.recoil = 1; tw.flash = 1; tw.shotIdx = (tw.shotIdx || 0) + 1; tw.tgt = z; if (T.id === 'fire') tw.firing = 0.6;
     const d = T.dmg[tw.lv] * dmgMul(T), sx = tw.x + 0.5, sy2 = tw.y + 0.5, A = tw.spec === 'A', B = tw.spec === 'B';
@@ -524,7 +545,7 @@
     } else if (T.id === 'laser') {
       // Laser: Dauerstrahl, wird stärker, je länger er auf demselben Ziel bleibt
       const same = tw.lastZ === z; tw.lastZ = z; tw.heat = same ? (tw.heat || 0) + 1 / rateOf(tw) : 0;
-      const ramp = 1 + Math.min(A ? 5 : 3, tw.heat * 0.75); tw.ramp = ramp; tw.beamT = 0.15;
+      const ramp = 1 + Math.min(A ? 5 : 3, tw.heat * 0.75); tw.ramp = ramp; tw.beamT = 0.15; if (NET.role === 'host') netEv.push(['b', tw.id, +ramp.toFixed(2)]);
       hurt(z, (d / T.rate[tw.lv]) * ramp, false, 0, false);
       tw.tgt2 = null; if (B) { const z2 = (tw._list || []).find((o) => o !== z); if (z2) { hurt(z2, d / T.rate[tw.lv], false, 0, false); tw.tgt2 = z2; } }
     } else if (T.id === 'harpoon') {
@@ -599,7 +620,7 @@
     strikes = strikes.filter((st) => st.t < 1.8);
     // Dynamit: kurze Zündschnur, dann ist der Fels oder Baum weg
     for (const bl of blasts) { bl.t += dt; if (!bl.done && bl.t >= 0.9) { bl.done = true; deco.delete(bl.k); boom(bl.x + 0.5, bl.y + 0.5, 0.9, 60, true, true); fx.push({ kind: 'debris', x: bl.x + 0.5, y: bl.y + 0.5, deco: bl.kind, life: 0.1 }); shake = 0.3;
-      if (Math.random() < 0.2) { chests.push({ x: bl.x, y: bl.y }); toastMsg = { text: 'Schatztruhe gefunden! Antippen zum Öffnen', t: 3 }; sfx('chest'); } } }
+      if (Math.random() < 0.2) { chests.push({ id: nid(), x: bl.x, y: bl.y }); toastMsg = { text: 'Schatztruhe gefunden! Antippen zum Öffnen', t: 3 }; sfx('chest'); } } }
     // geöffnete Truhen verschwinden nach kurzer Zeit
     for (const c of chests) if (c.open) c.ot += dt;
     chests = chests.filter((c) => !c.open || c.ot < 1.8);
@@ -617,7 +638,7 @@
       hqCd -= dt; hqShot = Math.max(0, hqShot - dt);
       if (hqCd <= 0) {
         const z = zombies.filter((o) => !o.dead && Math.hypot(o.x - hx, o.y - hy) <= 2.6).sort((a2, b2) => Math.hypot(a2.x - hx, a2.y - hy) - Math.hypot(b2.x - hx, b2.y - hy))[0];
-        if (z) { hqAng = Math.atan2(z.y - hy, z.x - hx); hurt(z, 9 * Math.pow(1.1, wave) * (1 + 0.1 * RS('v_hqgun')), false, 0.06, true); fx.push({ kind: 'tracer', x: hx, y: hy, tx: z.x, ty: z.y, life: 0.07, c: '#fff59d' }); sfx('mg'); hqShot = 0.06; hqCd = 1 / (hqLv >= 4 ? 9 : 5); }
+        if (z) { hqAng = Math.atan2(z.y - hy, z.x - hx); hurt(z, 9 * Math.pow(1.1, wave) * (1 + 0.1 * RS('v_hqgun')), false, 0.06, true); fx.push({ kind: 'tracer', x: hx, y: hy, tx: z.x, ty: z.y, life: 0.07, c: '#fff59d' }); sfx('mg'); hqShot = 0.06; if (NET.role === 'host') netEv.push(['h', +hqAng.toFixed(2)]); hqCd = 1 / (hqLv >= 4 ? 9 : 5); }
         else hqCd = 0.1;
       }
       if (hqLv >= 3) for (const o of zombies) if (!o.dead && !o.fly && Math.hypot(o.x - hx, o.y - hy) <= 1.6) { o.slow = Math.max(o.slow, 0.2); o.slowF = Math.max(o.slowF || 0, 0.3); }
@@ -722,7 +743,7 @@
 
   // ---------- Spielstand: nach jeder Welle speichern, im Menü fortsetzen ----------
   function saveGame() {
-    if (dev) return;
+    if (dev || NET.role) return;
     put('zombie.save', { v: 1, set: { mode: set.mode, map: set.map, art: set.art, diff: set.diff, start: set.start }, wave, wavesCleared, coins, lives,
       towers: towers.map((o) => [o.type, o.x, o.y, o.lv, o.target, o.spent, o.spec || '']), walls: walls.map((w) => [w.x, w.y, w.lv, Math.round(w.hp), w.spent]),
       hq: [hqLv, maxLives, hqRepWave], mines: mines.map((m) => [m.x, m.y, m.lv || 0]), chests: chests.filter((c) => !c.open).map((c) => [c.x, c.y]), deco: [...deco.keys()], t: Date.now() });
@@ -734,9 +755,9 @@
     wave = sv.wave; wavesCleared = sv.wavesCleared; coins = sv.coins; lives = sv.lives;
     if (sv.hq) { [hqLv, maxLives, hqRepWave] = sv.hq; buildHouse(); }
     for (const k of [...deco.keys()]) if (!sv.deco.includes(k)) deco.delete(k);
-    towers = sv.towers.map(([type, x, y, lv, target, spent, spec]) => ({ type, x, y, lv, cd: 0, ang: 0, target, spent, spec: spec || undefined }));
-    walls = sv.walls.map(([x, y, lv, hp, spent]) => ({ isWall: true, x, y, lv, hp, max: wallHp(lv), spent }));
-    mines = sv.mines.map(([x, y, lv]) => ({ x, y, lv: lv || 0 })); chests = (sv.chests || []).map(([x, y]) => ({ x, y }));
+    towers = sv.towers.map(([type, x, y, lv, target, spent, spec]) => ({ id: nid(), type, x, y, lv, cd: 0, ang: 0, target, spent, spec: spec || undefined }));
+    walls = sv.walls.map(([x, y, lv, hp, spent]) => ({ id: nid(), isWall: true, x, y, lv, hp, max: wallHp(lv), spent }));
+    mines = sv.mines.map(([x, y, lv]) => ({ id: nid(), x, y, lv: lv || 0 })); chests = (sv.chests || []).map(([x, y]) => ({ id: nid(), x, y }));
     between = true; betweenT = 15; state = 'play'; buildBar(); hud();
     toastMsg = { text: 'Weiter bei Welle ' + (wave + 1), t: 3 };
   }
@@ -744,17 +765,43 @@
   // ---------- Bauen, Verbessern, Fähigkeiten ----------
   const canWall = (x, y) => x >= 0 && y >= 0 && x < COLS && y < ROWS && isPath(x, y) && !(x === HOUSE[0] && y === HOUSE[1]) && !walls.some((w) => w.x === x && w.y === y) && !mines.some((m) => m.x === x && m.y === y);
   const canPlace = (x, y) => (buildType === WALL ? canWall(x, y) : canBuild(x, y));
-  function build(x, y) {
-    if (buildType === WALL) {
-      if (!canWall(x, y)) return false; const c = wallCost(wallLv);
+  function build(x, y, bt = buildType, wl = wallLv, by = 0) {
+    if (bt === WALL) {
+      if (!canWall(x, y)) return false; const c = wallCost(wl);
       if (coins < c) { floatText('Zu wenig Coins', x + 0.5, y + 0.5, '#ff8a80'); sfx('no'); return true; }
-      coins -= c; walls.push({ isWall: true, x, y, lv: wallLv, hp: wallHp(wallLv), max: wallHp(wallLv), spent: c }); sfx('build'); hud(); return true;
+      coins -= c; walls.push({ id: nid(), isWall: true, x, y, lv: wl, hp: wallHp(wl), max: wallHp(wl), spent: c }); sfx('build'); hud(); return true;
     }
-    const T = TOWERS[buildType]; if (!T || !towerOpen(T) || !canBuild(x, y)) return false;
+    const T = TOWERS[bt]; if (!T || !towerOpen(T) || !canBuild(x, y)) return false;
     if (T.eco && towers.filter((o) => TOWERS[o.type].eco).length >= goldMax()) { floatText('Höchstens ' + goldMax() + ' Goldminen (alle 10 Wellen +1)', x + 0.5, y + 0.5, '#ff8a80'); sfx('no'); return true; }
     if (coins < T.cost) { floatText('Zu wenig Coins', x + 0.5, y + 0.5, '#ff8a80'); sfx('no'); return true; }
-    coins -= T.cost; towers.push({ type: buildType, x, y, lv: 0, cd: 0, ang: 0, target: 0, spent: T.cost });
+    coins -= T.cost; towers.push({ id: nid(), by, type: bt, x, y, lv: 0, cd: 0, ang: 0, target: 0, spent: T.cost });
     sfx('build'); hud(); return true;
+  }
+  // ---------- Alle Spieler-Aktionen laufen hier durch: im Einzelspiel und beim Host sofort, beim Gast als Befehl an den Host ----------
+  const byId = (arr, id) => arr.find((o) => o.id === id);
+  function act(c) { if (NET.role === 'guest') return NET.send({ k: 'cmd', c }); doAct(c, 0); }
+  function doAct(c, by) {
+    const tw = c.id !== undefined ? byId(towers, c.id) : null, w = c.id !== undefined ? byId(walls, c.id) : null;
+    switch (c.t) {
+      case 'build': build(c.x, c.y, c.bt, c.wl, by); break;
+      case 'abil': useAbility(c.i, c.x, c.y, c.L); break;
+      case 'chest': { const ch = byId(chests, c.id); if (ch && !ch.open) openChest(ch); break; }
+      case 'wave': startWave(); break;
+      case 'speed': speed = speed >= maxSpeed() ? 1 : speed + 1; hud(); break;
+      case 'auto': autoWave = !autoWave; try { localStorage.setItem('zombie.auto', autoWave ? '1' : '0'); } catch (e) {} updAuto(); break;
+      case 'tg': if (tw) tw.target = c.v | 0; break;
+      case 'up': if (tw) { const T = TOWERS[tw.type], up = upCost(T, tw.lv), canUp = tw.lv < maxLv() && tw.lv < 4, needSpec = tw.lv === 3 && !!SPEC[T.id];
+        if (canUp && coins >= up && (!needSpec || c.w === 'A' || c.w === 'B')) { coins -= up; tw.spent += up; tw.lv++; if (needSpec) tw.spec = c.w; sfx('upgrade'); hud(); } } break;
+      case 'sell': if (tw) { coins += Math.floor(tw.spent * sellMul()); towers = towers.filter((o) => o !== tw); if (sel === tw) hideTPanel(); hud(); sfx('sell'); } break;
+      case 'wup': if (w) { const up = wallUp(w.lv); if (w.lv < WMAX && coins >= up) { coins -= up; w.spent += up; w.lv++; const f = w.hp / w.max; w.max = wallHp(w.lv); w.hp = Math.max(w.hp, w.max * f) + (w.max - w.max * f) * 0.5; sfx('upgrade'); hud(); } } break;
+      case 'wrep': if (w) { const cc = wallRepair(w); if (cc > 0 && coins >= cc && !(w.repCd > 0)) { coins -= cc; w.hp = w.max; w.repCd = REPCD * (1 - 0.2 * RS('v_rep')); sfx('build'); hud(); } } break;
+      case 'wsell': if (w) { coins += Math.floor(w.spent * 0.5); walls = walls.filter((o) => o !== w); if (sel === w) hideTPanel(); hud(); sfx('sell'); } break;
+      case 'hq': { const up = hqLv < 4 ? hqCost(hqLv) : 0; if (hqLv < 4 && coins >= up) { coins -= up; hqLv++; maxLives += HQC.lives[hqLv]; lives += HQC.lives[hqLv]; buildHouse(true); sfx('upgrade'); hud(); } break; }
+      case 'hqrep': if (hqLv >= 3 && wave - hqRepWave >= HQREP && lives < maxLives) { lives = Math.min(maxLives, lives + 8); hqRepWave = wave; sfx('build'); floatText('+8 Leben', HOUSE[0] + 0.5, HOUSE[1], '#a5d6a7'); hud(); } break;
+    }
+    if (by && c.t === 'build') floatText(NET.peer, c.x + 0.5, c.y + 0.1, '#ffb74d');
+    // eigenes offenes Fenster auf den neuen Stand bringen
+    if (sel && !$('tpanel').classList.contains('hidden')) { if (sel.isHQ) showHQPanel(); else if (sel.isWall ? walls.includes(sel) : towers.includes(sel)) showTPanel(sel); else hideTPanel(); }
   }
   // Schatztruhe: Münzen je nach Welle, ohne Multiplikator
   const chestGain = () => 40 + Math.max(1, wave) * 10;
@@ -762,9 +809,9 @@
     const g2 = chestGain(); c.open = true; c.ot = 0; coins += g2; sfx('coins'); sfx('chest');
     floatText('+' + g2 + ' Schatz', c.x + 0.5, c.y + 0.3, '#ffe082'); hud();
   }
-  function useAbility(i, x, y) {
+  function useAbility(i, x, y, L0) {
     const a = ABIL[i]; if (!a || abilCd[i] > 0 || !abilOpen(a)) return;
-    const L = a.lv ? abLv[i] : 0, lc = a.lv ? a.lv.cost[L] : 0;
+    const L = a.lv ? (L0 === undefined ? abLv[i] : L0) : 0, lc = a.lv ? a.lv.cost[L] : 0;
     if (lc && coins < lc) return floatText('Zu wenig Coins', x + 0.5, y + 0.5, '#ff8a80');
     if (a.id === 'air') { coins -= lc; strikes.push({ x: x + 0.5, y: y + 0.5, t: 0, dmg: 160 * Math.pow(1.08, wave) * a.lv.dmg[L] * (1 + 0.1 * RS('t_abil')), r: a.lv.r[L], lv: L }); sfx('plane'); hud(); }
     else if (a.id === 'dyn') {
@@ -773,8 +820,8 @@
       if (coins < a.cost) return floatText('Zu wenig Coins', x + 0.5, y + 0.5, '#ff8a80');
       coins -= a.cost; blasts.push({ x, y, k, kind: deco.get(k), t: 0 }); sfx('fuse'); hud();
     }
-    else if (a.id === 'mine') { if (!isPath(x, y)) return floatText('Nur auf den Weg', x + 0.5, y + 0.5, '#ff8a80'); coins -= lc; mines.push({ x, y, lv: L }); sfx('build'); hud(); }
-    abilCd[i] = dev ? Math.min(a.cd, 2) : a.cd * (1 - 0.1 * RS('t_cd')); armed = -1; buildBar();
+    else if (a.id === 'mine') { if (!isPath(x, y)) return floatText('Nur auf den Weg', x + 0.5, y + 0.5, '#ff8a80'); coins -= lc; mines.push({ id: nid(), x, y, lv: L }); sfx('build'); hud(); }
+    abilCd[i] = dev ? Math.min(a.cd, 2) : a.cd * (1 - 0.1 * RS('t_cd'));
   }
   function placePanel(o) {
     const p = $('tpanel'), r = cv.getBoundingClientRect(), [qx, qy] = toScreen(o.x + 0.5, o.y + 0.5, 0.5), px = r.left + qx + cell * 0.5, py = r.top + qy - cell;
@@ -788,9 +835,7 @@
         <div class="acts"><button class="up" id="tp-up" ${tw.lv >= WMAX || coins < up ? 'disabled' : ''}>${tw.lv >= WMAX ? 'Max' : 'Upgrade ' + up}</button><button id="tp-rep" ${rep <= 0 || coins < rep || tw.repCd > 0 ? 'disabled' : ''}>${repTxt(tw)}</button></div>
         <div class="acts"><button id="tp-sell">Abbauen +${Math.floor(tw.spent * 0.5)}</button></div>`;
       p.classList.remove('hidden'); placePanel(tw);
-      $('tp-up').onclick = () => { if (tw.lv < WMAX && coins >= up) { coins -= up; tw.spent += up; tw.lv++; const f = tw.hp / tw.max; tw.max = wallHp(tw.lv); tw.hp = Math.max(tw.hp, tw.max * f) + (tw.max - tw.max * f) * 0.5; sfx('upgrade'); hud(); showTPanel(tw); } };
-      $('tp-rep').onclick = () => { const c = wallRepair(tw); if (c > 0 && coins >= c && !(tw.repCd > 0)) { coins -= c; tw.hp = tw.max; tw.repCd = REPCD * (1 - 0.2 * RS('v_rep')); sfx('build'); hud(); showTPanel(tw); } };
-      $('tp-sell').onclick = () => { coins += Math.floor(tw.spent * 0.5); walls = walls.filter((o) => o !== tw); hideTPanel(); hud(); sfx('sell'); };
+      $('tp-up').onclick = () => act({ t: 'wup', id: tw.id }); $('tp-rep').onclick = () => act({ t: 'wrep', id: tw.id }); $('tp-sell').onclick = () => act({ t: 'wsell', id: tw.id });
       return;
     }
     const T = TOWERS[tw.type], up = upCost(T, tw.lv), cap = maxLv(), canUp = tw.lv < cap && tw.lv < 4, hasSpec = !!SPEC[T.id], specNow = tw.lv === 3 && canUp && hasSpec;
@@ -803,10 +848,10 @@
       ${tw.disabled > 0 ? '<div class="st" style="color:#558b2f"><b>Mit Säure bespuckt – kurz außer Gefecht</b></div>' : ''}
       <div class="acts">${specNow ? '' : `<button class="up" id="tp-up" ${!canUp || coins < up ? 'disabled' : ''}>${nextTxt}</button>`}<button id="tp-sell">Verkaufen +${Math.floor(tw.spent * sellMul())}</button></div>`;
     p.classList.remove('hidden'); placePanel(tw);
-    p.querySelectorAll('#tp-tg button').forEach((b) => (b.onclick = () => { tw.target = +b.dataset.i; showTPanel(tw); }));
-    if ($('tp-up')) $('tp-up').onclick = () => { if (canUp && coins >= up) { coins -= up; tw.spent += up; tw.lv++; sfx('upgrade'); hud(); showTPanel(tw); } };
-    p.querySelectorAll('button.spec').forEach((b2) => (b2.onclick = () => { if (canUp && coins >= up) { coins -= up; tw.spent += up; tw.lv++; tw.spec = b2.dataset.w; sfx('upgrade'); hud(); showTPanel(tw); } }));
-    $('tp-sell').onclick = () => { coins += Math.floor(tw.spent * sellMul()); towers = towers.filter((o) => o !== tw); hideTPanel(); hud(); sfx('sell'); };
+    p.querySelectorAll('#tp-tg button').forEach((b) => (b.onclick = () => act({ t: 'tg', id: tw.id, v: +b.dataset.i })));
+    if ($('tp-up')) $('tp-up').onclick = () => act({ t: 'up', id: tw.id });
+    p.querySelectorAll('button.spec').forEach((b2) => (b2.onclick = () => act({ t: 'up', id: tw.id, w: b2.dataset.w })));
+    $('tp-sell').onclick = () => act({ t: 'sell', id: tw.id });
   }
   // Hauptquartier-Fenster: ausbauen und Notfall-Reparatur
   function showHQPanel() {
@@ -817,8 +862,8 @@
       <div class="acts"><button class="up" id="tp-up" ${hqLv >= 4 || coins < up ? 'disabled' : ''}>${hqLv >= 4 ? 'Max' : 'Ausbauen ' + up}</button>
       ${hqLv >= 3 ? `<button id="tp-rep" ${repOk ? '' : 'disabled'}>${hqRepTxt()}</button>` : ''}</div>`;
     p.classList.remove('hidden'); placePanel(o);
-    $('tp-up').onclick = () => { if (hqLv < 4 && coins >= up) { coins -= up; hqLv++; maxLives += HQC.lives[hqLv]; lives += HQC.lives[hqLv]; buildHouse(true); sfx('upgrade'); hud(); showHQPanel(); } };
-    if ($('tp-rep')) $('tp-rep').onclick = () => { if (hqLv >= 3 && wave - hqRepWave >= HQREP && lives < maxLives) { lives = Math.min(maxLives, lives + 8); hqRepWave = wave; sfx('build'); floatText('+8 Leben', HOUSE[0] + 0.5, HOUSE[1], '#a5d6a7'); hud(); showHQPanel(); } };
+    $('tp-up').onclick = () => act({ t: 'hq' });
+    if ($('tp-rep')) $('tp-rep').onclick = () => act({ t: 'hqrep' });
   }
   const hqRepTxt = () => (wave - hqRepWave >= HQREP ? 'Notfall-Reparatur +8' : 'Reparatur in ' + (HQREP - (wave - hqRepWave)) + ' Wellen');
   // Werte-Text im Turm-Fenster
@@ -864,7 +909,7 @@
 
   // ---------- Anzeige ----------
   function hud() {
-    if (dev) { coins = DEVINF; lives = maxLives; }
+    if (dev && NET.role !== 'guest') { coins = DEVINF; lives = maxLives; }
     $('coins').textContent = dev ? '∞' : Math.floor(coins); $('lives').textContent = dev ? '∞' : lives; $('wave').textContent = wave + (v('art') === 'camp' ? '/30' : '');
     const nb = $('next');
     nb.textContent = state === 'ready' || wave === 0 ? 'Welle starten' : between ? 'Nächste Welle (' + Math.ceil(betweenT) + ')' : 'Welle ' + wave + ' läuft';
@@ -1484,6 +1529,7 @@
     if (lv >= 3 && T.id !== 'sniper' && T.id !== 'gold') { for (let i = 0; i < 6; i++) { const a = (i / 6) * Math.PI * 2, sp = part(G.cone8, GOLD, 0.035, 0.1, 0.035, 0.015); sp.position.set(Math.cos(a) * bs * 0.47, 0.32, Math.sin(a) * bs * 0.47); g.add(sp); } }
     if (lv >= 4) { const gem = plain(G.oct, new T3.MeshBasicMaterial({ color: 0xff5ab4 }), 0.06, 0.09, 0.06, false); gem.position.set(-0.22, T.id === 'sniper' ? 1.15 : 0.62, -0.22); g.add(gem); u.gem = gem;
       const banner = plain(G.box, lam(0xf2c14e), 0.005, 0.12, 0.16, false); banner.position.set(-bs * 0.5, 0.22, 0); g.add(banner); }
+    if (!noScene && NET.role && tw.by !== undefined) { const rg = plain(G.torus, new T3.MeshBasicMaterial({ color: tw.by ? 0xffa726 : 0x42a5f5 }), 0.4, 0.4, 0.18, false); rg.rotation.x = Math.PI / 2; rg.position.y = 0.02; g.add(rg); }
     g.userData = u; g.scale.setScalar(towerScale(lv));
     g.position.set(WX(tw.x) + 0.5, 0, WZ(tw.y) + 0.5); if (!noScene) scene.add(g); return g;
   }
@@ -2090,13 +2136,13 @@
   function tapAt(e) {
     const [x, y] = cellAt(e); hoverCell = [x, y];
     if (state === 'over' || state === 'won') return;
-    const ch = chests.find((c) => !c.open && c.x === x && c.y === y); if (ch) return openChest(ch);
+    const ch = chests.find((c) => !c.open && c.x === x && c.y === y); if (ch) return act({ t: 'chest', id: ch.id });
     if (x === HOUSE[0] && y === HOUSE[1] && armed < 0) { buildType = -1; buildBar(); return showHQPanel(); }
-    if (armed >= 0) return useAbility(armed, x, y);
+    if (armed >= 0) { const i = armed; act({ t: 'abil', i, x, y, L: abLv[i] }); armed = -1; buildBar(); return; }
     const tw = towers.find((o) => o.x === x && o.y === y) || (buildType !== WALL && walls.find((o) => o.x === x && o.y === y));
     if (tw) { buildType = -1; buildBar(); return showTPanel(tw); }
     hideTPanel();
-    if (buildType >= 0) build(x, y);
+    if (buildType >= 0) act({ t: 'build', x, y, bt: buildType, wl: wallLv });
   }
   cv.addEventListener('pointerdown', (e) => {
     e.preventDefault(); try { cv.setPointerCapture(e.pointerId); } catch (x) {}
@@ -2126,9 +2172,9 @@
   $('zin').onclick = () => zoomMid(1.3); $('zout').onclick = () => zoomMid(1 / 1.3); $('zreset').onclick = () => { zoom = 1; camX = camZ = 0; updateCam(); };
   try { autoWave = localStorage.getItem('zombie.auto') === '1'; } catch (e) {}
   const updAuto = () => { $('auto').classList.toggle('on', autoWave); $('auto').textContent = autoWave ? 'Auto an' : 'Auto'; };
-  $('auto').onclick = () => { autoWave = !autoWave; try { localStorage.setItem('zombie.auto', autoWave ? '1' : '0'); } catch (e) {} updAuto(); }; updAuto();
-  $('next').onclick = () => startWave();
-  $('speed').onclick = () => { speed = speed >= maxSpeed() ? 1 : speed + 1; hud(); };
+  $('auto').onclick = () => act({ t: 'auto' }); updAuto();
+  $('next').onclick = () => act({ t: 'wave' });
+  $('speed').onclick = () => act({ t: 'speed' });
   $('open-menu').onclick = () => openMenu();
   $('sound').onclick = () => { sound = !sound; if (sound) startMusic(); try { localStorage.setItem('zombie.sound', sound ? '1' : '0'); } catch (e) {} updSound(); };
   addEventListener('keydown', (e) => {
@@ -2136,7 +2182,7 @@
     if (k === 'Escape' || k === 'p' || k === 'P') { e.preventDefault(); if (buildType >= 0 || armed >= 0 || sel) { buildType = -1; armed = -1; hideTPanel(); buildBar(); return; } menuOpen() ? closeMenu() : openMenu(); return; }
     if (menuOpen()) { if (k === 'Enter' || k === ' ') { e.preventDefault(); startMusic(); closeMenu(); } return; }
     if (k === 'm' || k === 'M') return $('sound').click();
-    if (k === ' ') { e.preventDefault(); return startWave(); }
+    if (k === ' ') { e.preventDefault(); return act({ t: 'wave' }); }
     if (k === 'f' || k === 'F') return $('speed').click();
     if (k === 'a' || k === 'A') return $('auto').click();
     if (k === '+') return $('zin').click();
@@ -2146,7 +2192,7 @@
     if (/^[1-9]$/.test(k) && TOWERS[+k - 1]) { const i = +k - 1; if (towerOpen(TOWERS[i])) { armed = -1; buildType = buildType === i ? -1 : i; barTab = tabOf(i); hideTPanel(); buildBar(); } return; }
     const ai = { q: 0, w: 1, r: 2 }[k.toLowerCase()]; if (ai !== undefined && abilOpen(ABIL[ai]) && abilCd[ai] <= 0) { buildType = -1; if (armed === ai && ABIL[ai].lv) abLv[ai] = (abLv[ai] + 1) % 3; else armed = armed === ai ? -1 : ai; barTab = 2; buildBar(); }
   });
-  addEventListener('blur', () => { if (state === 'play') openMenu(); });
+  addEventListener('blur', () => { if (state === 'play' && !NET.role) openMenu(); });
 
   // ---------- Forschung: Skilltree-Fenster (SVG, verschieb- und zoombar) ----------
   let rSel = null, rVB = null; const rLay = {};
@@ -2219,24 +2265,196 @@
   $('r-close').onclick = () => { $('research').classList.add('hidden'); buildMenu(); };
   addEventListener('arcadia:save', () => { researchEpoch(); if (!$('research').classList.contains('hidden')) drawResearch(); });
 
+  // ================= 2 Spieler online (Koop, alles geteilt) =================
+  // Host rechnet das Spiel und schickt 10× pro Sekunde den Stand; der Gast zeigt ihn an und schickt nur Befehle.
+  // Verbindung direkt per WebRTC (Aufbau über die Arcadia-API), sonst Ersatzweg über die API.
+  let netEv = [];
+  const ZK = Object.keys(ZT);
+  const myName = () => (window.Arcadia && Arcadia.code && Arcadia.name) || 'Spieler';
+  const api = async (data) => { const r = await fetch('/api/arcadia', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) }); const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || 'Fehler ' + r.status); return j; };
+  const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
+  const NET = window.NET = {
+    role: null, room: '', mode: '', peer: '', pc: null, dc: null, last: 0, snapT: 0, pingT: 0, relayBusy: false, relayQ: [], relayState: null, cfgSig: '', closed: false,
+    send(m) {
+      if (this.mode === 'rtc' && this.dc && this.dc.readyState === 'open') { try { this.dc.send(JSON.stringify(m)); } catch (e) {} }
+      else if (this.mode === 'relay') { if (this.role === 'guest') this.relayQ.push(JSON.stringify(m)); else this.relayState = JSON.stringify(m); }
+    },
+    async waitIce(pc) { if (pc.iceGatheringState === 'complete') return; await Promise.race([new Promise((ok) => pc.addEventListener('icegatheringstatechange', () => pc.iceGatheringState === 'complete' && ok())), sleep(3000)]); },
+    newPc() { const pc = new RTCPeerConnection({ iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] }); this.pc = pc; return pc; },
+    useDc(dc) { this.dc = dc; dc.onmessage = (e) => { try { this.recv(JSON.parse(e.data)); } catch (x) {} }; dc.onopen = () => { if (!/relay/.test(location.search)) this.connected('rtc'); }; dc.onclose = () => this.lost(); },
+    async host() {
+      this.close(); this.role = 'host'; this.closed = false; coopMsg('Raum wird erstellt …');
+      const pc = this.newPc(); this.useDc(pc.createDataChannel('zd', { ordered: true }));
+      await pc.setLocalDescription(await pc.createOffer()); await this.waitIce(pc);
+      const j = await api({ action: 'room_create', offer: JSON.stringify(pc.localDescription), name: myName() }); this.room = j.room;
+      coopMsg(`<div class="ccode">${j.room}</div>Gib deinem Mitspieler diesen Code.<br><span class="cwait">Warte auf Mitspieler …</span>`);
+      for (let i = 0; i < 400 && !this.closed && this.role === 'host'; i++) {
+        await sleep(1500); const a = await api({ action: 'room_poll', room: this.room }).catch(() => ({}));
+        if (a.answer) { this.peer = a.name || 'Gast'; coopMsg('Verbinde mit ' + esc(this.peer) + ' …'); await pc.setRemoteDescription(JSON.parse(a.answer)); this.fallback(); return; }
+      }
+    },
+    async join(code) {
+      this.close(); this.role = 'guest'; this.closed = false; this.room = String(code).replace(/\D/g, '').slice(0, 4); coopMsg('Suche Raum ' + this.room + ' …');
+      const o = await api({ action: 'room_get', room: this.room }); this.peer = o.name || 'Host';
+      const pc = this.newPc(); pc.ondatachannel = (e) => this.useDc(e.channel);
+      await pc.setRemoteDescription(JSON.parse(o.offer)); await pc.setLocalDescription(await pc.createAnswer()); await this.waitIce(pc);
+      await api({ action: 'room_answer', room: this.room, answer: JSON.stringify(pc.localDescription), name: myName() });
+      coopMsg('Verbinde mit ' + esc(this.peer) + ' …'); this.fallback();
+    },
+    // klappt die direkte Verbindung nicht, nach 10 s über die API weiter
+    fallback() { const wait = /relay/.test(location.search) ? 1500 : 10000; setTimeout(() => { if (this.role && !this.mode && !this.closed) this.connected('relay'); }, wait); },
+    connected(mode) {
+      if (this.mode) return; this.mode = mode; this.last = performance.now();
+      if (mode === 'relay') { if (this.dc) { this.dc.onclose = this.dc.onmessage = this.dc.onopen = null; this.dc = null; } try { this.pc && this.pc.close(); } catch (e) {} this.relayLoop(); }
+      $('coop').classList.add('hidden'); $('menu').classList.add('hidden'); hideTPanel();
+      if (this.role === 'host') { set.mode = 1; newGame(); toastMsg = { text: this.peer + ' ist dabei!', t: 3 }; }
+      else { toastMsg = { text: 'Verbunden mit ' + this.peer, t: 3 }; }
+      this.send({ k: 'cmd', c: { t: 'hello', name: myName() } }); updCoop(); sfx('level');
+    },
+    async relayLoop() {
+      while (this.mode === 'relay' && this.role) {
+        await sleep(330); if (this.relayBusy) continue; this.relayBusy = true;
+        try {
+          if (this.role === 'host') { const j = await api({ action: 'relay_host', room: this.room, state: this.relayState || '' }); (j.cmds || []).forEach((m) => { try { this.recv(JSON.parse(m)); } catch (e) {} }); }
+          else { const cmds = this.relayQ.splice(0, 20); const j = await api({ action: 'relay_guest', room: this.room, cmds }); if (j.state) { try { this.recv(JSON.parse(j.state)); } catch (e) {} } }
+        } catch (e) {}
+        this.relayBusy = false;
+      }
+    },
+    recv(m) {
+      if (!m) return;
+      if (this.role === 'host' && m.k === 'cmd') { this.last = performance.now(); const c = m.c || {}; if (c.t === 'hello') { this.peer = String(c.name || 'Gast').slice(0, 16); updCoop(); } else if (c.t !== 'ping') doAct(c, 1); }
+      else if (this.role === 'guest' && m.k === 'S') { if (m.s.n && m.s.n === this.lastN) return; this.lastN = m.s.n; this.last = performance.now(); applySnap(m.s); }
+    },
+    tick(dt) {
+      const now = performance.now();
+      if (this.mode && now - this.last > 12000) return this.lost();
+      if (!this.mode) return;
+      if (this.role === 'host') { this.snapT -= dt; if (this.snapT <= 0) { this.snapT = this.mode === 'rtc' ? 0.1 : 0.33; this.send({ k: 'S', s: makeSnap() }); } }
+      else { this.pingT -= dt; if (this.pingT <= 0) { this.pingT = 1; this.send({ k: 'cmd', c: { t: 'ping' } }); } }
+    },
+    lost() {
+      if (!this.role || this.closed || !this.mode) return; const wasGuest = this.role === 'guest', who = this.peer; this.close();
+      toastMsg = { text: 'Verbindung zu ' + who + ' verloren', t: 4 }; sfx('no');
+      if (wasGuest) { newGame(); openMenu(); }
+      updCoop();
+    },
+    close() { this.closed = true; try { this.dc && this.dc.close(); } catch (e) {} try { this.pc && this.pc.close(); } catch (e) {} Object.assign(this, { role: null, mode: '', dc: null, pc: null, relayQ: [], relayState: null, lastN: 0 }); updCoop(); },
+  };
+  function esc(x) { return String(x).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
+  const r2 = (x) => Math.round(x * 100) / 100;
+  let snapN = 0;
+  function makeSnap() {
+    // neue Effekte, Schüsse, Luftschläge und Sprengungen seit dem letzten Mal als Ereignisse mitschicken
+    for (const f of fx) if (!f._s) { f._s = 1; const o = {}; for (const k in f) if (k !== '_s' && typeof f[k] !== 'object') o[k] = typeof f[k] === 'number' ? r2(f[k]) : f[k]; if (f.pts) o.pts = f.pts.map(([a, b2]) => [r2(a), r2(b2)]); netEv.push(['f', o]); }
+    for (const sh of shots) if (!sh._s) { sh._s = 1; netEv.push(['p', sh.kind || '', r2(sh.x), r2(sh.y), r2(sh.tx), r2(sh.ty), sh.sp, sh.z ? sh.z.id : 0, r2(sh.ph || 0)]); }
+    for (const st of strikes) if (!st._s) { st._s = 1; netEv.push(['a', r2(st.x), r2(st.y), st.r || 1, r2(st.t)]); }
+    for (const bl of blasts) if (!bl._s) { bl._s = 1; netEv.push(['d', bl.x, bl.y, bl.k, bl.kind, r2(bl.t)]); }
+    const ev = netEv; netEv = [];
+    return { n: ++snapN, cfg: [v('map'), idx('art'), idx('diff')], st: state, c: Math.floor(coins), l: lives, ml: maxLives, w: wave, wc: wavesCleared, b: between ? 1 : 0, bt: r2(betweenT), sp: speed, au: autoWave ? 1 : 0,
+      hq: [hqLv, hqRepWave], ac: abilCd.map(r2), dc: [...deco.keys()], tm: toastMsg ? [toastMsg.text, r2(toastMsg.t)] : 0,
+      T: towers.map((o) => [o.id, o.type, o.x, o.y, o.lv, o.spec || '', o.target, r2(o.ang), o.disabled > 0 ? 1 : 0, o.by || 0, o.spent]),
+      Z: zombies.map((z) => [z.id, ZK.indexOf(z.type), r2(z.x), r2(z.y), Math.round(z.hp), Math.round(z.max), (z.burn > 0 ? 1 : 0) | (z.slow > 0 ? 2 : 0) | (z.poison > 0 ? 4 : 0) | (z.digging ? 8 : 0) | (z.frozen > 0 ? 16 : 0) | (z.healed > 0 ? 32 : 0) | (z.hitting ? 64 : 0), z.bkind ? BOSSK.indexOf(z.bkind) : -1]),
+      W: walls.map((w) => [w.id, w.x, w.y, w.lv, Math.round(w.hp), w.max, r2(w.repCd || 0), w.spent]),
+      M: mines.map((m) => [m.id, m.x, m.y, m.lv || 0]), C: chests.map((c) => [c.id, c.x, c.y, c.open ? 1 : 0]), K: clouds.map((c) => [r2(c.x), r2(c.y), c.r, c.acid ? 1 : 0]), E: ev };
+  }
+  // Gast: Stand vom Host übernehmen; Objekte bleiben über ihre id erhalten, damit die 3D-Modelle nicht neu gebaut werden
+  let panelSig = '';
+  function applySnap(S) {
+    const cfg = JSON.stringify(S.cfg);
+    if (cfg !== NET.cfgSig) { NET.cfgSig = cfg; dev = false; Object.assign(set, { mode: 1, map: S.cfg[0], art: S.cfg[1], diff: S.cfg[2] }); newGame(); }
+    const prevSt = state, prevW = wave;
+    coins = S.c; lives = S.l; maxLives = S.ml; wave = S.w; wavesCleared = S.wc; between = !!S.b; betweenT = S.bt; speed = S.sp; autoWave = !!S.au; abilCd = S.ac; hqRepWave = S.hq[1]; state = S.st;
+    if (hqLv !== S.hq[0]) { hqLv = S.hq[0]; buildHouse(true); }
+    if (prevW !== wave) buildBar();
+    if (S.tm && (!toastMsg || toastMsg.text !== S.tm[0])) toastMsg = { text: S.tm[0], t: S.tm[1] };
+    const dk = new Set(S.dc); for (const k of [...deco.keys()]) if (!dk.has(k)) deco.delete(k);
+    const sync = (arr, rows, make, upd) => { const old = new Map(arr.map((o) => [o.id, o])); return rows.map((r) => { let o = old.get(r[0]); if (!o) o = make(r); upd(o, r); return o; }); };
+    towers = sync(towers, S.T, (r) => ({ id: r[0], cd: 0 }), (o, r) => Object.assign(o, { type: r[1], x: r[2], y: r[3], lv: r[4], spec: r[5] || undefined, target: r[6], ang: r[7], disabled: r[8] ? 1 : 0, by: r[9], spent: r[10] }));
+    const zOld = new Map(zombies.map((z) => [z.id, z]));
+    zombies = S.Z.map((r) => { let z = zOld.get(r[0]); const type = ZK[r[1]];
+      if (!z) z = { id: r[0], type, x: r[2], y: r[3], wob: Math.random() * 6, fly: !!ZT[type].fly, bkind: r[7] >= 0 ? BOSSK[r[7]] : undefined, slowF: 0.4 };
+      const f = r[6]; Object.assign(z, { nx: r[2], ny: r[3], hp: r[4], max: r[5], burn: f & 1 ? 1 : 0, slow: f & 2 ? 1 : 0, poison: f & 4 ? 1 : 0, digging: !!(f & 8), frozen: f & 16 ? 1 : 0, healed: f & 32 ? 0.3 : 0, hitting: !!(f & 64) }); return z; });
+    walls = sync(walls, S.W, (r) => ({ id: r[0], isWall: true }), (o, r) => Object.assign(o, { x: r[1], y: r[2], lv: r[3], hp: r[4], max: r[5], repCd: r[6], spent: r[7] }));
+    mines = sync(mines, S.M, (r) => ({ id: r[0] }), (o, r) => Object.assign(o, { x: r[1], y: r[2], lv: r[3] }));
+    chests = sync(chests, S.C, (r) => ({ id: r[0] }), (o, r) => { if (r[3] && !o.open) { o.open = true; o.ot = 0; } Object.assign(o, { x: r[1], y: r[2] }); });
+    clouds = S.K.map((r) => ({ x: r[0], y: r[1], r: r[2], acid: !!r[3], t: 1 }));
+    const zm = new Map(zombies.map((z) => [z.id, z])), tm2 = new Map(towers.map((o) => [o.id, o]));
+    for (const e of S.E) {
+      const k = e[0];
+      if (k === 'f') { const f = e[1]; if (f.kind === 'text' || f.life > 0) fx.push(f); }
+      else if (k === 's') sfx(e[1]);
+      else if (k === 'k') { const z = zOld.get(e[1]) || zm.get(e[1]); if (z) { z.hp = 0; zombies = zombies.filter((o) => o !== z); } }
+      else if (k === 'r') { const o = tm2.get(e[1]), z = zm.get(e[2]); if (o) { o.recoil = 1; o.flash = 1; o.shotIdx = (o.shotIdx || 0) + 1; if (z) { o.tgt = z; o.ang = Math.atan2(z.y - o.y - 0.5, z.x - o.x - 0.5); } if (TOWERS[o.type].id === 'fire') o.firing = 0.6; } }
+      else if (k === 'b') { const o = tm2.get(e[1]); if (o) { o.beamT = 0.15; o.ramp = e[2]; o.lastZ = o.tgt; } }
+      else if (k === 'h') { hqAng = e[1]; hqShot = 0.06; }
+      else if (k === 'p') shots.push({ kind: e[1] || undefined, x: e[2], y: e[3], tx: e[4], ty: e[5], sp: e[6], zid: e[7], ph: e[8], life: e[1] === 'bee' ? 5 : undefined });
+      else if (k === 'a') strikes.push({ x: e[1], y: e[2], r: e[3], t: e[4], hit: true });
+      else if (k === 'd') blasts.push({ x: e[1], y: e[2], k: e[3], kind: e[4], t: e[5] });
+    }
+    if (prevSt !== state && (state === 'over' || state === 'won')) { endXp(); sfx(state === 'won' ? 'win' : 'lose'); setTimeout(() => { if (!menuOpen()) openMenu(); }, 1500); }
+    // eigenes offenes Fenster aktuell halten
+    if (sel && !$('tpanel').classList.contains('hidden')) {
+      const sig = sel.isHQ ? 'h' + hqLv : sel.isWall ? (walls.includes(sel) ? 'w' + sel.lv : '') : towers.includes(sel) ? 't' + sel.lv + sel.spec + sel.target : '';
+      if (!sig) hideTPanel(); else if (sig !== panelSig) { panelSig = sig; sel.isHQ ? showHQPanel() : showTPanel(sel); }
+    } else panelSig = '';
+    hud();
+  }
+  // Gast: nur Bewegung und Effekte weiterlaufen lassen, keine Spiel-Logik
+  function guestStep(dt0) {
+    const dt = dt0 * (state === 'play' ? speed : 1); t += dt;
+    for (const f of fx) { f.life -= dt; if (f.kind === 'bit') { f.x += f.vx * dt; f.y += f.vy * dt; } }
+    fx = fx.filter((f) => f.life > 0);
+    for (const st of strikes) st.t += dt; strikes = strikes.filter((st) => st.t < 1.8);
+    for (const bl of blasts) { bl.t += dt; if (bl.t >= 0.9) bl.done = true; } blasts = blasts.filter((bl) => bl.t < 1.2);
+    for (const c of chests) if (c.open) c.ot = (c.ot || 0) + dt;
+    if (toastMsg && (toastMsg.t -= dt0) <= 0) toastMsg = null;
+    hqShot = Math.max(0, hqShot - dt);
+    const k = Math.min(1, dt0 * 10), zm = new Map(zombies.map((z) => [z.id, z]));
+    for (const z of zombies) if (z.nx !== undefined) { z.x += (z.nx - z.x) * k; z.y += (z.ny - z.y) * k; }
+    for (const sh of shots) {
+      if (sh.zid) { const z = zm.get(sh.zid); if (z) { sh.tx = z.x; sh.ty = z.y; } }
+      const dx = sh.tx - sh.x, dy = sh.ty - sh.y, d = Math.hypot(dx, dy), m = sh.sp * dt;
+      if (d <= Math.max(m, 0.05)) sh.done = true; else { sh.x += (dx / d) * m; sh.y += (dy / d) * m; }
+      if (sh.life !== undefined && (sh.life -= dt) <= 0) sh.done = true;
+    }
+    shots = shots.filter((sh) => !sh.done);
+  }
+  // Menü-Fenster „2 Spieler online“
+  function coopMsg(h) { $('c-status').innerHTML = h; }
+  function updCoop() {
+    const on = !!NET.mode; $('coopchip').style.display = on ? '' : 'none';
+    $('coopchip').innerHTML = on ? `👥 Koop · ${esc(NET.peer)} <i class="${NET.mode}"></i>` : '';
+    $('coop-btn').textContent = on ? '👥 Koop verlassen' : '👥 2 Spieler online';
+  }
+  $('coop-btn').onclick = () => {
+    if (NET.mode) { if (confirm('Koop-Spiel verlassen?')) { NET.close(); newGame(); openMenu(); } return; }
+    if (!window.RTCPeerConnection) return alert('Dein Browser kann leider keine Online-Verbindung aufbauen.');
+    coopMsg(''); $('c-code').value = ''; $('coop').classList.remove('hidden');
+  };
+  $('c-close').onclick = () => { if (!NET.mode) NET.close(); $('coop').classList.add('hidden'); };
+  $('c-host').onclick = () => { startMusic(); NET.host().catch((e) => coopMsg('⚠️ ' + esc(e.message))); };
+  $('c-join').onclick = () => { const c = $('c-code').value.replace(/\D/g, ''); if (c.length !== 4) return coopMsg('Der Code hat 4 Ziffern.'); startMusic(); NET.join(c).catch((e) => { NET.close(); coopMsg('⚠️ ' + esc(e.message)); }); };
+  $('c-code').addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') $('c-join').click(); });
+
   // ---------- Menü ----------
   const menuOpen = () => !$('menu').classList.contains('hidden');
   let pausedFrom = null;
   function openMenu() {
-    if (state === 'play') { pausedFrom = 'play'; state = 'pause'; }
+    if (state === 'play' && !NET.role) { pausedFrom = 'play'; state = 'pause'; }
     hideTPanel(); buildMenu();
     const r = get('zombie.rec', 0);
     $('result').innerHTML = state === 'over' ? `Das Haus ist gefallen! Welle <b>${wavesCleared}</b> geschafft${rec() ? ' · Rekord: <b>' + get('zombie.rec', 0) + '</b>' : ''}`
       : state === 'won' ? `<b>Gewonnen!</b> ${'★'.repeat(stars()[v('map')] || 0)} auf ${map.name}` : state === 'pause' ? 'Pause' : rec() ? `Rekord: <b>${r}</b> Wellen` : 'Freies Spiel';
     $('start').textContent = state === 'pause' ? 'Weiter' : state === 'over' || state === 'won' ? 'Nochmal' : 'Spielen';
     const sv = get('zombie.save', null), rb = $('resume');
-    rb.style.display = sv && state !== 'pause' && !dev ? '' : 'none';
+    rb.style.display = sv && state !== 'pause' && !dev && !NET.role ? '' : 'none'; $('restart').style.display = NET.role === 'guest' ? 'none' : '';
     if (sv) rb.textContent = 'Fortsetzen – Welle ' + (sv.wave + 1) + ' · ' + MAPS[sv.set.map].name + (sv.set.mode === 0 ? ' · Rekord-Modus' : '');
     $('menu').classList.remove('hidden');
   }
   function closeMenu() {
     $('menu').classList.add('hidden');
-    if (state === 'over' || state === 'won') newGame();
+    if ((state === 'over' || state === 'won') && NET.role !== 'guest') newGame();
     else if (state === 'pause') state = pausedFrom || 'play';
   }
   $('start').onclick = () => { startMusic(); closeMenu(); };
@@ -2276,6 +2494,7 @@
   // Mindestabstand je Sound, damit schnelle Türme nicht dröhnen
   const GAP = { laser: 0.25, hive: 0.3, poison: 0.15, splat: 0.1, stomp: 0.1, harpoon: 0.1, flak: 0.1, archer: 0.08, tesla: 0.1, mg: 0.06, fire: 0.14, frost: 0.1, cannon: 0.08, die: 0.05, boom: 0.06 };
   function sfx(name) {
+    if (NET.role === 'host' && netEv.length < 400) netEv.push(['s', name]);
     if (!sound) return;
     try {
       const now = performance.now() / 1000; if (GAP[name] && now - (lastSfx[name] || 0) < GAP[name]) return; lastSfx[name] = now;
@@ -2395,7 +2614,9 @@
     const bossNow = state === 'play' && zombies.some((z) => z.type === 'boss');
     music(bossNow);
     chill(!sound || v('mus') === 0 || bossNow ? 0 : menuOpen() || state === 'pause' ? 0.4 : 1);
-    if (state !== 'pause') { const n = speed; for (let i = 0; i < n; i++) step(dt); }
+    if (NET.role === 'guest') guestStep(dt);
+    else if (state !== 'pause') { const n = speed; for (let i = 0; i < n; i++) step(dt); }
+    if (NET.role) NET.tick(dt);
     barTimer += dt; if (barTimer > 0.25) { barTimer = 0; hud(); refreshPanel(); document.querySelectorAll('#bar .tb[data-a]').forEach((b) => { const i = +b.dataset.a; b.querySelector('.cd').style.height = (abilCd[i] / ABIL[i].cd) * 100 + '%'; }); }
     draw(); requestAnimationFrame(frame);
   }
