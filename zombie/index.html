@@ -99,7 +99,7 @@
   .rnote { margin: 6px 16px 0; font-size: 13px; opacity: .85; }
   #r-svg { flex: 1; width: 100%; touch-action: none; cursor: grab; }
   #r-svg .nd { cursor: pointer; } #r-svg text { font-family: 'Fredoka', sans-serif; pointer-events: none; }
-  .rcard { margin: 0 auto 14px; width: min(460px, calc(100% - 24px)); background: #fff; color: #203018; border-radius: 16px; padding: 12px 14px; box-shadow: 0 10px 30px rgba(0,0,0,.35); display: flex; gap: 12px; align-items: center; }
+  .rcard { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); width: min(460px, calc(100% - 24px)); background: #fff; color: #203018; border-radius: 16px; padding: 12px 14px; box-shadow: 0 10px 30px rgba(0,0,0,.35); display: flex; gap: 12px; align-items: center; }
   .rcard .tx { flex: 1; font-size: 14px; line-height: 1.4; } .rcard .tx b { font-size: 17px; } .rcard .tx small { color: #6b7d5c; }
   .rcard button { border: 0; border-radius: 12px; padding: 11px 14px; font: 700 15px 'Fredoka', sans-serif; background: #3f6ff0; color: #fff; cursor: pointer; white-space: nowrap; }
   .rcard button:disabled { opacity: .45; cursor: default; }
@@ -434,27 +434,31 @@
   // ---------- Forschung: dauerhafter Skilltree (aus im Rekord-Modus) ----------
   // Knoten: [id, Name, Ebene (= FP pro Rang), Vorgänger]; je Knoten höchstens 3 Ränge
   const RB = [
-    { name: 'Feuerkraft', color: '#e53935', ang: -90, span: 160, nodes: [
+    { name: 'Feuerkraft', color: '#e53935', ang: -90, span: 164, step: 165, nodes: [
       ['d_mg', 'MG', 1, null], ['d_cannon', 'Kanone', 1, null], ['d_archer', 'Bunker', 1, null],
       ['d_sniper', 'Sniper', 2, 'd_mg'], ['d_flak', 'Flak', 2, 'd_mg'], ['d_frost', 'Frost', 2, 'd_cannon'], ['d_fire', 'Feuer', 2, 'd_cannon'], ['d_mortar', 'Mörser', 2, 'd_archer'], ['d_tesla', 'EMP', 2, 'd_archer'],
       ['d_laser', 'Laser', 3, 'd_sniper'], ['d_harpoon', 'Harpune', 3, 'd_flak'], ['d_poison', 'Gaswerfer', 3, 'd_fire'], ['d_stomp', 'Stampfer', 3, 'd_mortar'], ['d_hive', 'Drohnen', 3, 'd_tesla'],
       ['f_rate', 'Schnellladen', 4, 'd_harpoon']] },
-    { name: 'Technik', color: '#1e88e5', ang: 18, span: 64, nodes: [['t_range', 'Zielerfassung', 1, null], ['t_cost', 'Logistik', 2, 't_range'], ['t_cd', 'Funkverbindung', 2, 't_range'], ['t_abil', 'Sprengstoff', 3, 't_cd']] },
-    { name: 'Wirtschaft', color: '#f9a825', ang: 90, span: 64, nodes: [['e_start', 'Startkapital', 1, null], ['e_kill', 'Kopfgeld', 2, 'e_start'], ['e_gold', 'Bergbau', 2, 'e_start'], ['e_wave', 'Kriegskasse', 3, 'e_kill']] },
-    { name: 'Verteidigung', color: '#43a047', ang: 162, span: 64, nodes: [['v_wall', 'Bautrupp', 1, null], ['v_rep', 'Pioniere', 2, 'v_wall'], ['v_hq', 'Lazarett', 2, 'v_wall'], ['v_hqc', 'HQ-Baupläne', 3, 'v_hq']] },
+    { name: 'Technik', color: '#1e88e5', ang: 38, span: 54, nodes: [['t_range', 'Zielerfassung', 1, null], ['t_cost', 'Logistik', 2, 't_range'], ['t_cd', 'Funkverbindung', 2, 't_range'], ['t_abil', 'Sprengstoff', 3, 't_cd'], ['t_dmg', 'Kaliber', 3, 't_cost']] },
+    { name: 'Wirtschaft', color: '#f9a825', ang: 90, span: 46, nodes: [['e_start', 'Startkapital', 1, null], ['e_kill', 'Kopfgeld', 2, 'e_start'], ['e_gold', 'Bergbau', 2, 'e_start'], ['e_wave', 'Kriegskasse', 3, 'e_kill'], ['e_sell', 'Recycling', 3, 'e_gold']] },
+    { name: 'Verteidigung', color: '#43a047', ang: 142, span: 54, nodes: [['v_wall', 'Bautrupp', 1, null], ['v_rep', 'Pioniere', 2, 'v_wall'], ['v_hq', 'Lazarett', 2, 'v_wall'], ['v_hqc', 'HQ-Baupläne', 3, 'v_hq'], ['v_hqgun', 'HQ-Bewaffnung', 3, 'v_rep']] },
   ];
-  const RNODES = {}; RB.forEach((b2, bi) => b2.nodes.forEach(([id, name, tier, par]) => (RNODES[id] = { id, name, tier, par, bi })));
+  // jeder Turm: Schaden → Tempo → Reichweite (je +3 % pro Rang)
+  RB[0].nodes.filter((n) => n[0].startsWith('d_')).forEach(([id, name, tier]) => { const k = id.slice(2); RB[0].nodes.push(['s_' + k, name + '-Tempo', tier + 1, id], ['g_' + k, name + '-Reichw.', tier + 2, 's_' + k]); });
+  const RNODES = {}; RB.forEach((b2, bi) => b2.nodes.forEach(([id, name, tier, par]) => (RNODES[id] = { id, name, tier, par, bi, cost: tier + 1 })));
   const RMAX = 3;
   const RDESC = { f_rate: (r) => `+${3 * r} % Feuerrate für alle Türme`, t_range: (r) => `+${3 * r} % Reichweite für alle Türme`, t_cost: (r) => `−${5 * r} % Upgrade-Kosten`, t_cd: (r) => `−${10 * r} % Abklingzeit von Luftschlag, Mine, Dynamit`,
     t_abil: (r) => `+${10 * r} % Schaden von Luftschlag und Mine`, e_start: (r) => `+${30 * r} Start-Coins`, e_kill: (r) => `+${5 * r} % Coins pro Kill`, e_gold: (r) => `+${10 * r} % Goldminen-Ertrag`, e_wave: (r) => `+${10 * r} % Wellenbonus`,
-    v_wall: (r) => `Barrikaden −${8 * r} % Kosten, +${10 * r} % Haltbarkeit`, v_rep: (r) => `−${20 * r} % Abklingzeit beim Reparieren`, v_hq: (r) => `+${2 * r} Start-Leben fürs Hauptquartier`, v_hqc: (r) => `−${10 * r} % Kosten für den HQ-Ausbau` };
-  const rDesc = (id, r) => (RDESC[id] ? RDESC[id](r) : `+${5 * r} % Schaden ${RNODES[id].name}`);
+    v_wall: (r) => `Barrikaden −${8 * r} % Kosten, +${10 * r} % Haltbarkeit`, v_rep: (r) => `−${20 * r} % Abklingzeit beim Reparieren`, v_hq: (r) => `+${2 * r} Start-Leben fürs Hauptquartier`, v_hqc: (r) => `−${10 * r} % Kosten für den HQ-Ausbau`, t_dmg: (r) => `+${3 * r} % Schaden für alle Türme`, e_sell: (r) => `+${5 * r} % Geld beim Verkaufen`, v_hqgun: (r) => `+${10 * r} % Schaden des Dach-MGs` };
+  const tName = (id) => (TOWERS.find((T) => T.id === id.slice(2)) || { name: '' }).name;
+  const rDesc = (id, r) => (RDESC[id] ? RDESC[id](r) : id[0] === 's' ? `+${3 * r} % Feuerrate ${tName(id)}` : id[0] === 'g' ? `+${3 * r} % Reichweite ${tName(id)}` : `+${3 * r} % Schaden ${tName(id)}`);
   const research = () => get('zombie.research', {}) || {};
   const RS = (id) => (rec() ? 0 : Math.max(0, Math.min(RMAX, research()[id] | 0)));
   const fpEarned = () => 2 * (level() - 1);
-  const fpSpent = () => { const r = research(); let n = 0; for (const id in RNODES) n += (r[id] | 0) * RNODES[id].tier; return n; };
+  const fpSpent = () => { const r = research(); let n = 0; for (const id in RNODES) n += (r[id] | 0) * RNODES[id].cost; return n; };
   const fpFree = () => fpEarned() - fpSpent();
-  const dmgMul = (T) => 1 + 0.05 * RS('d_' + T.id);
+  const dmgMul = (T) => 1 + 0.03 * RS('d_' + T.id) + 0.03 * RS('t_dmg');
+  const sellMul = () => 0.7 + 0.05 * RS('e_sell');
   const upCost = (T, lv) => Math.round(T.up[lv] * (1 - 0.05 * RS('t_cost')));
   const wallCost = (lv) => Math.round(WALLC.cost[lv] * (1 - 0.08 * RS('v_wall')));
   const wallHp = (lv) => Math.round(WALLC.hp[lv] * (1 + 0.1 * RS('v_wall')));
@@ -477,8 +481,8 @@
     hive: [['Sprengdrohnen', '+60 % Schaden, Treffer brennen'], ['Schwarm', '+2 Drohnen pro Start']],
   };
   const isSpec = (tw, id, w) => TOWERS[tw.type].id === id && tw.spec === w;
-  const rangeOf = (tw) => TOWERS[tw.type].range[tw.lv] * (isSpec(tw, 'fire', 'B') || isSpec(tw, 'stomp', 'B') ? 1.4 : 1) * (1 + 0.03 * RS('t_range'));
-  const rateOf = (tw) => TOWERS[tw.type].rate[tw.lv] * (isSpec(tw, 'mg', 'B') ? 1.6 : isSpec(tw, 'flak', 'B') ? 1.5 : 1) * (tw.boost || 1) * (1 + 0.03 * RS('f_rate'));
+  const rangeOf = (tw) => TOWERS[tw.type].range[tw.lv] * (isSpec(tw, 'fire', 'B') || isSpec(tw, 'stomp', 'B') ? 1.4 : 1) * (1 + 0.03 * RS('t_range')) * (1 + 0.03 * RS('g_' + TOWERS[tw.type].id));
+  const rateOf = (tw) => TOWERS[tw.type].rate[tw.lv] * (isSpec(tw, 'mg', 'B') ? 1.6 : isSpec(tw, 'flak', 'B') ? 1.5 : 1) * (tw.boost || 1) * (1 + 0.03 * RS('f_rate')) * (1 + 0.03 * RS('s_' + TOWERS[tw.type].id));
   const inRange = (tw, z, r) => Math.hypot(z.x - (tw.x + 0.5), z.y - (tw.y + 0.5)) <= r;
   function pickTarget(tw, T) {
     const r = rangeOf(tw);
@@ -608,7 +612,7 @@
       hqCd -= dt; hqShot = Math.max(0, hqShot - dt);
       if (hqCd <= 0) {
         const z = zombies.filter((o) => !o.dead && Math.hypot(o.x - hx, o.y - hy) <= 2.6).sort((a2, b2) => Math.hypot(a2.x - hx, a2.y - hy) - Math.hypot(b2.x - hx, b2.y - hy))[0];
-        if (z) { hqAng = Math.atan2(z.y - hy, z.x - hx); hurt(z, 9 * Math.pow(1.1, wave), false, 0.06, true); fx.push({ kind: 'tracer', x: hx, y: hy, tx: z.x, ty: z.y, life: 0.07, c: '#fff59d' }); sfx('mg'); hqShot = 0.06; hqCd = 1 / (hqLv >= 4 ? 9 : 5); }
+        if (z) { hqAng = Math.atan2(z.y - hy, z.x - hx); hurt(z, 9 * Math.pow(1.1, wave) * (1 + 0.1 * RS('v_hqgun')), false, 0.06, true); fx.push({ kind: 'tracer', x: hx, y: hy, tx: z.x, ty: z.y, life: 0.07, c: '#fff59d' }); sfx('mg'); hqShot = 0.06; hqCd = 1 / (hqLv >= 4 ? 9 : 5); }
         else hqCd = 0.1;
       }
       if (hqLv >= 3) for (const o of zombies) if (!o.dead && !o.fly && Math.hypot(o.x - hx, o.y - hy) <= 1.6) { o.slow = Math.max(o.slow, 0.2); o.slowF = Math.max(o.slowF || 0, 0.3); }
@@ -792,12 +796,12 @@
       ${specNow ? `<div class="st" style="margin:8px 0 0"><b>Stufe 5 – wähle einen Weg (${up}):</b></div><div class="acts">${SPEC[T.id].map(([n2, d2], i) => `<button class="up spec" data-w="${'AB'[i]}" ${coins < up ? 'disabled' : ''} title="${d2}"><b>${n2}</b><br><small>${d2}</small></button>`).join('')}</div>` : ''}
       ${tw.spec ? `<div class="st" style="margin:6px 0 0">Weg: <b>${SPEC[T.id][tw.spec === 'A' ? 0 : 1][0]}</b> – ${SPEC[T.id][tw.spec === 'A' ? 0 : 1][1]}</div>` : ''}
       ${tw.disabled > 0 ? '<div class="st" style="color:#558b2f"><b>Mit Säure bespuckt – kurz außer Gefecht</b></div>' : ''}
-      <div class="acts">${specNow ? '' : `<button class="up" id="tp-up" ${!canUp || coins < up ? 'disabled' : ''}>${nextTxt}</button>`}<button id="tp-sell">Verkaufen +${Math.floor(tw.spent * 0.7)}</button></div>`;
+      <div class="acts">${specNow ? '' : `<button class="up" id="tp-up" ${!canUp || coins < up ? 'disabled' : ''}>${nextTxt}</button>`}<button id="tp-sell">Verkaufen +${Math.floor(tw.spent * sellMul())}</button></div>`;
     p.classList.remove('hidden'); placePanel(tw);
     p.querySelectorAll('#tp-tg button').forEach((b) => (b.onclick = () => { tw.target = +b.dataset.i; showTPanel(tw); }));
     if ($('tp-up')) $('tp-up').onclick = () => { if (canUp && coins >= up) { coins -= up; tw.spent += up; tw.lv++; sfx('upgrade'); hud(); showTPanel(tw); } };
     p.querySelectorAll('button.spec').forEach((b2) => (b2.onclick = () => { if (canUp && coins >= up) { coins -= up; tw.spent += up; tw.lv++; tw.spec = b2.dataset.w; sfx('upgrade'); hud(); showTPanel(tw); } }));
-    $('tp-sell').onclick = () => { coins += Math.floor(tw.spent * 0.7); towers = towers.filter((o) => o !== tw); hideTPanel(); hud(); sfx('sell'); };
+    $('tp-sell').onclick = () => { coins += Math.floor(tw.spent * sellMul()); towers = towers.filter((o) => o !== tw); hideTPanel(); hud(); sfx('sell'); };
   }
   // Hauptquartier-Fenster: ausbauen und Notfall-Reparatur
   function showHQPanel() {
@@ -821,8 +825,8 @@
     if (T.id === 'harpoon') return `Schaden ${T.dmg[lv]} · zieht ${T.pull[lv]} Felder zurück · Reichweite ${T.range[lv]}`;
     if (T.id === 'hive') return `${T.bees[lv]} Drohne(n) je ${T.dmg[lv]} Schaden · ${T.rate[lv]}/s · Reichweite ${T.range[lv]} · trifft Fledermäuse`;
     if (T.id === 'stomp') return `Schaden ${T.dmg[lv]} an alle im Umkreis ${T.range[lv]} · ${T.rate[lv]}/s · holt Gräber hoch`;
-    const rb = RS('d_' + T.id);
-    return `Schaden ${T.dmg[lv]}${rb ? ' (+' + 5 * rb + ' %)' : ''} · Reichweite ${T.range[lv]} · ${T.rate[lv]}/s${T.air ? ' · trifft Fledermäuse' : ''}${T.chain ? ' · springt auf ' + T.chain[lv] : ''}`;
+    const rb = Math.round((dmgMul(T) - 1) * 100);
+    return `Schaden ${T.dmg[lv]}${rb ? ' (+' + rb + ' %)' : ''} · Reichweite ${T.range[lv]} · ${T.rate[lv]}/s${T.air ? ' · trifft Fledermäuse' : ''}${T.chain ? ' · springt auf ' + T.chain[lv] : ''}`;
   }
   function nextStat(T, lv) {
     if (T.id === 'gold') return '+' + T.dmg[lv] + ' Coins pro Welle';
@@ -2120,16 +2124,20 @@
   // ---------- Forschung: Skilltree-Fenster (SVG, verschieb- und zoombar) ----------
   let rSel = null, rVB = null; const rLay = {};
   (function layout() {
+    const ang = {};
     RB.forEach((br) => { const tiers = {}; br.nodes.forEach((n) => (tiers[n[2]] = tiers[n[2]] || []).push(n));
-      for (const t in tiers) tiers[t].forEach((n, i) => { const a = ((br.ang + br.span * ((i + 0.5) / tiers[t].length - 0.5)) * Math.PI) / 180, r = 100 + t * 118; rLay[n[0]] = [Math.cos(a) * r, Math.sin(a) * r]; }); });
+      Object.keys(tiers).map(Number).sort((a2, b2) => a2 - b2).forEach((t) => {
+        const list = tiers[t].map((n, i) => [n, n[3] ? ang[n[3]] + i * 1e-4 : i]).sort((a2, b2) => a2[1] - b2[1]);
+        list.forEach(([n], i) => { const a = ((br.ang + br.span * ((i + 0.5) / list.length - 0.5)) * Math.PI) / 180, r = 100 + t * (br.step || 125); ang[n[0]] = a; rLay[n[0]] = [Math.cos(a) * r, Math.sin(a) * r]; }); }); });
   })();
   const rOk = (id) => { const n = RNODES[id]; return !n.par || (research()[n.par] | 0) > 0; };
   function rBuy(id) {
     const n = RNODES[id], r = research(), cur = r[id] | 0;
-    if (cur >= RMAX || !rOk(id) || fpFree() < n.tier) return;
+    if (cur >= RMAX || !rOk(id) || fpFree() < n.cost) return;
     r[id] = cur + 1; r._t = Date.now(); put('zombie.research', r); sfx('upgrade'); drawResearch();
   }
   function drawResearch() {
+    if (fpFree() < 0) put('zombie.research', { _t: Date.now() }); // Kosten haben sich geändert: Punkte zurückgeben
     if (!ICONS) ICONS = makeIcons();
     const r = research(), svg = $('r-svg'), NS = 'http://www.w3.org/2000/svg';
     $('r-fp').textContent = fpFree() + ' FP frei'; $('research-btn').textContent = '🔬 Forschung (' + fpFree() + ' FP frei)';
@@ -2141,9 +2149,10 @@
     h += `<circle r="62" fill="#203018" stroke="#ffd54f" stroke-width="5"/><text y="-6" text-anchor="middle" fill="#ffd54f" font-size="30" font-weight="700">HQ</text><text y="22" text-anchor="middle" fill="#fff" font-size="15">${fpFree()} FP</text>`;
     RB.forEach((br) => { const a = (br.ang * Math.PI) / 180; h += `<text x="${Math.cos(a) * 104}" y="${Math.sin(a) * 104 + 6}" text-anchor="middle" fill="${br.color}" font-size="19" font-weight="700" stroke="#1d3614" stroke-width="4" paint-order="stroke">${br.name}</text>`; });
     for (const id in RNODES) {
-      const n = RNODES[id], [x, y] = rLay[id], rk = r[id] | 0, ok = rOk(id), col = RB[n.bi].color, ti = TOWERS.findIndex((T) => 'd_' + T.id === id);
+      const n = RNODES[id], [x, y] = rLay[id], rk = r[id] | 0, ok = rOk(id), col = RB[n.bi].color, ti = /^[dsg]_/.test(id) ? TOWERS.findIndex((T) => T.id === id.slice(2)) : -1;
       const icon = ti >= 0 && ICONS.towers[ti] ? `<image href="${ICONS.towers[ti]}" x="-26" y="-30" width="52" height="52" ${ok ? '' : 'opacity=".35"'}/>` : `<text y="10" text-anchor="middle" font-size="28">${{ f: '⚡', t: '📡', e: '💰', v: '🛡️' }[id[0]] || '★'}</text>`;
       h += `<g class="nd" data-id="${id}" transform="translate(${x},${y})"><circle r="40" fill="${rk ? '#fffde7' : ok ? '#f1f8e9' : '#55644c'}" stroke="${rSel === id ? '#ffd54f' : rk ? col : ok ? '#cfd8c4' : '#3a4634'}" stroke-width="${rSel === id ? 7 : 5}"/>${icon}`;
+      if (id[0] === 's' || id[0] === 'g') h += `<circle cx="27" cy="-27" r="14" fill="${id[0] === 's' ? '#ff7043' : '#29b6f6'}" stroke="#203018" stroke-width="2"/><text x="27" y="-21" text-anchor="middle" font-size="16" fill="#fff" font-weight="700">${id[0] === 's' ? '»' : '◎'}</text>`;
       for (let k = 0; k < RMAX; k++) h += `<circle cx="${(k - 1) * 14}" cy="28" r="5" fill="${k < rk ? col : '#cfd8c4'}" stroke="#203018" stroke-width="1.5"/>`;
       h += `<text y="62" text-anchor="middle" fill="#fff" font-size="15" font-weight="700" stroke="#1d3614" stroke-width="4" paint-order="stroke">${n.name}</text></g>`;
     }
@@ -2151,15 +2160,15 @@
     const rect = svg.getBoundingClientRect(), asp = rect.width / Math.max(1, rect.height);
     if (!rVB) { // Startansicht: ganzer Baum passt hinein
       const xs = Object.values(rLay).map((q) => q[0]), ys = Object.values(rLay).map((q) => q[1]);
-      const x0 = Math.min(...xs) - 70, x1 = Math.max(...xs) + 70, y0 = Math.min(...ys) - 60, y1 = Math.max(...ys) + 80, w = Math.max(x1 - x0, (y1 - y0) * asp);
+      const x0 = Math.min(...xs) - 70, x1 = Math.max(...xs) + 70, y0 = Math.min(...ys) - 60, y1 = Math.max(...ys) + 80 + (Math.max(...ys) - Math.min(...ys)) * 0.22, w = Math.max(x1 - x0, (y1 - y0) * asp);
       rVB = { x: (x0 + x1) / 2 - w / 2, y: (y0 + y1) / 2 - w / asp / 2, w }; }
     svg.setAttribute('viewBox', `${rVB.x} ${rVB.y} ${rVB.w} ${rVB.w / asp}`);
     svg.querySelectorAll('.nd').forEach((g) => (g.onclick = (e) => { e.stopPropagation(); rSel = g.dataset.id; drawResearch(); }));
     const c = $('r-card');
     if (!rSel) c.innerHTML = '<div class="tx"><b>Wähle ein Modul</b><br><small>Jedes Modul hat 3 Ränge. Ein Modul wird frei, sobald der Vorgänger mindestens Rang 1 hat.</small></div>';
     else { const n = RNODES[rSel], rk = r[rSel] | 0, ok = rOk(rSel);
-      c.innerHTML = `<div class="tx"><b>${n.name}</b> · Rang ${rk}/${RMAX}<br>${rk ? 'Jetzt: ' + rDesc(rSel, rk) + '<br>' : ''}${rk < RMAX ? 'Nächster Rang: ' + rDesc(rSel, rk + 1) : 'Voll erforscht'}<br><small>${ok ? n.tier + ' FP pro Rang' : 'Erst ' + RNODES[n.par].name + ' erforschen'}</small></div>
-        <button type="button" id="r-buy" ${rk >= RMAX || !ok || fpFree() < n.tier ? 'disabled' : ''}>Erforschen ${n.tier} FP</button>`;
+      c.innerHTML = `<div class="tx"><b>${n.name}</b> · Rang ${rk}/${RMAX}<br>${rk ? 'Jetzt: ' + rDesc(rSel, rk) + '<br>' : ''}${rk < RMAX ? 'Nächster Rang: ' + rDesc(rSel, rk + 1) : 'Voll erforscht'}<br><small>${ok ? n.cost + ' FP pro Rang' : 'Erst ' + RNODES[n.par].name + ' erforschen'}</small></div>
+        <button type="button" id="r-buy" ${rk >= RMAX || !ok || fpFree() < n.cost ? 'disabled' : ''}>Erforschen ${n.cost} FP</button>`;
       $('r-buy').onclick = () => rBuy(rSel); }
   }
   // Verschieben und Zoomen im Skilltree
