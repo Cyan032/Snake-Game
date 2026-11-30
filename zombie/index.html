@@ -183,6 +183,7 @@
     <div class="row"><label>Spielart</label><div class="seg" data-s="art"></div></div>
     <div class="row"><label>Schwierigkeit</label><div class="seg" data-s="diff"></div></div>
     <div class="row"><label>Start-Coins</label><div class="seg" data-s="start"></div></div>
+    <div class="row"><label>Max. offene Portale</label><div class="seg" data-s="portals"></div></div>
     <div class="row"><label>Grafik</label><div class="seg" data-s="gfx"></div></div>
     <div class="row"><label>Musik</label><div class="seg" data-s="mus"></div></div>
     <div class="row" id="devrow" style="display:none"><label>🛠 Dev-Modus</label><div class="seg" id="devseg"></div><div class="seg" id="devwave" style="margin-top:6px;flex-wrap:wrap"></div><p class="modeinfo">Alle Karten, alle Türme bis Stufe 5, unendlich Coins und Leben, Tempo bis 5×. Zählt nicht für Rekorde, XP oder Spielstand.</p></div>
@@ -297,10 +298,11 @@
     art: { label: ['Kampagne (30 Wellen)', 'Endlos'], val: ['camp', 'endless'], def: 0 },
     diff: { label: ['Leicht', 'Normal', 'Schwer'], val: [0.75, 1, 1.35], def: 1 },
     start: { label: ['150', '250', '400'], val: [150, 250, 400], def: 1 },
+    portals: { label: ['1', '2', '3', '4', '5', 'Alle', '4–5'], val: [1, 2, 3, 4, 5, 99, -1], def: 3 },
     gfx: { label: ['Auto', 'Hoch', 'Mittel', 'Niedrig'], val: [0, 1, 2, 3], def: 0 },
     mus: { label: ['An', 'Aus'], val: [1, 0], def: 0 },
   };
-  const REC = { map: 5, art: 1, diff: 1, start: 1 };
+  const REC = { map: 5, art: 1, diff: 1, start: 1, portals: 6 };
   const set = {};
   const saved = get('zombie.settings', {});
   for (const k in OPTS) set[k] = Number.isInteger(saved[k]) && saved[k] < OPTS[k].val.length ? saved[k] : OPTS[k].def;
@@ -327,7 +329,7 @@
   function buildMenu() {
     buildDev(); researchEpoch();
     $('research-btn').textContent = '🔬 Forschung (' + fpFree() + ' FP frei)' + (rec() ? ' · im Rekord-Modus aus' : '');
-    $('modeinfo').textContent = rec() ? 'Feste Einstellungen, nur hier zählen Rekorde: Karte Brezel (groß, 6 Portale) · Endlos · Normal · 250 Coins · alle Türme und Fähigkeiten frei. Gewertet wird die erreichte Welle.' : 'Eigene Einstellungen, hier werden keine Rekorde gespeichert.';
+    $('modeinfo').textContent = rec() ? 'Feste Einstellungen, nur hier zählen Rekorde: Karte Brezel (groß, 6 Portale, davon 4–5 gleichzeitig offen) · Endlos · Normal · 250 Coins · alle Türme und Fähigkeiten frei. Gewertet wird die erreichte Welle.' : 'Eigene Einstellungen, hier werden keine Rekorde gespeichert.';
     document.querySelectorAll('.seg[data-s]').forEach((seg) => {
       const k = seg.dataset.s; seg.innerHTML = '';
       OPTS[k].label.forEach((l, i) => {
@@ -381,7 +383,7 @@
     speed = Math.min(speed, 3); coins = v('start') + 30 * RS('e_start'); maxLives = 20 + 2 * RS('v_hq'); lives = maxLives; hqLv = 0; hqCd = 0; hqRepWave = -99; wave = 0; wavesCleared = 0; spawnQ = []; between = true; betweenT = 0; earnedXp = 0;
     abilCd = [0, 0, 0]; sel = null; armed = -1; buildType = -1; state = 'ready';
     if (dev) { coins = DEVINF; lives = maxLives; wave = DEVW[devWave] - 1; wavesCleared = Math.max(0, wave); }
-    zoom = 1; camX = camZ = 0; hideTPanel(); hud(); buildBar(); resize(); buildMap3D();
+    activeP = pickPortals(1); zoom = 1; camX = camZ = 0; hideTPanel(); hud(); buildBar(); resize(); buildMap3D();
   }
   const isPath = (x, y) => pathCells.has(y * COLS + x);
   const canBuild = (x, y) => x >= 1 && y >= 0 && x < COLS && y < ROWS && !isPath(x, y) && !deco.has(y * COLS + x) && !(x === HOUSE[0] && y === HOUSE[1]) && !towers.some((tw) => tw.x === x && tw.y === y) && !chests.some((c) => c.x === x && c.y === y);
@@ -406,7 +408,9 @@
     if (!between) return;
     // früher starten gibt Bonus
     if (wave > 0 && betweenT > 0) { const bonus = Math.ceil(betweenT); coins += bonus; floatText('+' + bonus + ' Bonus', COLS / 2, 1, '#ffd54f'); }
-    wave++; spawnQ = makeWave(wave); buildBar();
+    wave++;
+    { const prev = activeP ? [...activeP].sort().join() : ''; activeP = pickPortals(wave); if (prev && prev !== [...activeP].sort().join()) toastMsg = { text: 'Die Portale wechseln!', t: 3 }; }
+    spawnQ = makeWave(wave); buildBar();
     for (const T of TOWERS) if (T.wave === wave) toastMsg = { text: T.name + (T.eco ? '' : '-Turm') + ' freigeschaltet!', t: 3 };
     if (wave === 15 || wave === 25) toastMsg = { text: 'Türme jetzt bis Stufe ' + (wave === 15 ? 4 : 5) + ' verbesserbar!', t: 3 };
     if (map.gates && wave > 1 && map.gates.includes(wave)) { toastMsg = { text: 'Ein neues Portal ist offen!', t: 3 }; }
@@ -425,7 +429,16 @@
   }
 
   // Portale: manche gehen erst ab einer bestimmten Welle auf
-  const portalOpen = (i) => !map.gates || wave >= map.gates[i];
+  // Pro Welle ist nur ein Teil der freigeschalteten Portale offen (Einstellung „Max. offene Portale“; Rekord: 4 oder 5, 5 etwas seltener)
+  let activeP = null;
+  function pickPortals(wv) {
+    const free = map.paths.map((p2, i) => i).filter((i) => !map.gates || wv >= map.gates[i]);
+    let mx = v('portals'); if (mx === -1) mx = Math.random() < 0.45 ? 5 : 4;
+    if (free.length <= mx) return new Set(free);
+    for (let i = free.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [free[i], free[j]] = [free[j], free[i]]; }
+    return new Set(free.slice(0, mx));
+  }
+  const portalOpen = (i) => (activeP ? activeP.has(i) : !map.gates || wave >= map.gates[i]);
   const BOSSK = ['giant', 'witch', 'queen'], BOSSN = { giant: 'Riese', witch: 'Hexe', queen: 'Schwarm-Königin' };
   // Zombie neben einem anderen erscheinen lassen (Boss ruft Helfer, Boss zerfällt)
   function spawnAt(type, src) { spawnZombie(type); const r = zombies[zombies.length - 1]; Object.assign(r, { path: src.path, seg: src.seg, x: src.x + (Math.random() - 0.5) * 0.5, y: src.y + (Math.random() - 0.5) * 0.5, dist: src.dist }); if (r.fly) { r.x = src.x; r.y = src.y; } return r; }
@@ -749,7 +762,7 @@
     if (dev || NET.role === 'guest') return;
     put(saveKey(), { v: 1, set: { mode: set.mode, map: set.map, art: set.art, diff: set.diff, start: set.start }, wave, wavesCleared, coins, lives,
       towers: towers.map((o) => [o.type, o.x, o.y, o.lv, o.target, o.spent, o.spec || '']), walls: walls.map((w) => [w.x, w.y, w.lv, Math.round(w.hp), w.spent]),
-      hq: [hqLv, maxLives, hqRepWave], mines: mines.map((m) => [m.x, m.y, m.lv || 0]), chests: chests.filter((c) => !c.open).map((c) => [c.x, c.y]), deco: [...deco.keys()], t: Date.now() });
+      hq: [hqLv, maxLives, hqRepWave], ap: activeP ? [...activeP] : null, mines: mines.map((m) => [m.x, m.y, m.lv || 0]), chests: chests.filter((c) => !c.open).map((c) => [c.x, c.y]), deco: [...deco.keys()], t: Date.now() });
   }
   function clearSave() { if (dev || NET.role === 'guest') return; try { localStorage.removeItem(saveKey()); } catch (e) {} }
   function loadGame(key = 'zombie.save') {
@@ -757,6 +770,7 @@
     Object.assign(set, sv.set); save(); newGame();
     wave = sv.wave; wavesCleared = sv.wavesCleared; coins = sv.coins; lives = sv.lives;
     if (sv.hq) { [hqLv, maxLives, hqRepWave] = sv.hq; buildHouse(); }
+    activeP = sv.ap ? new Set(sv.ap) : pickPortals(wave + 1);
     for (const k of [...deco.keys()]) if (!sv.deco.includes(k)) deco.delete(k);
     towers = sv.towers.map(([type, x, y, lv, target, spent, spec]) => ({ id: nid(), type, x, y, lv, cd: 0, ang: 0, target, spent, spec: spec || undefined }));
     walls = sv.walls.map(([x, y, lv, hp, spent]) => ({ id: nid(), isWall: true, x, y, lv, hp, max: wallHp(lv), spent }));
@@ -1838,6 +1852,7 @@
         for (let i = 0; i < 24; i++) PN.emit({ x: pr.o.position.x, y: 0.4, z: pr.o.position.z, vx: rnd(-1.6, 1.6), vy: rnd(1, 3), vz: rnd(-1.6, 1.6), life: 0.9, s0: 0.09, s1: 0.05, c0: C('#8a6a48'), a: 1, grav: 8 });
         for (let i = 0; i < 20; i++) PA.emit({ x: pr.o.position.x, y: 0.42, z: pr.o.position.z, vx: rnd(-1, 1), vy: rnd(0, 1.5), vz: rnd(-1, 1), life: 0.7, s0: 0.12, s1: 0.03, c0: C('#e1bee7'), c1: C('#7b1fa2'), a: 1 });
       }
+      if (!open && !u.boards) { addBoards(pr.o); sfx('build'); for (let i = 0; i < 14; i++) PN.emit({ x: pr.o.position.x + rnd(-0.3, 0.3), y: 0.3, z: pr.o.position.z, vx: rnd(-0.6, 0.6), vy: rnd(0.3, 1), vz: rnd(-0.4, 0.4), life: 0.7, s0: 0.15, s1: 0.4, c0: DUST, a: 0.6 }); }
       if (open) { if (Math.random() < 0.25) { const a = Math.random() * 6.28; PA.emit({ x: pr.o.position.x + Math.cos(a) * 0.25, y: rnd(0.1, 0.8), z: pr.o.position.z + Math.sin(a) * 0.25, vx: 0, vy: rnd(0.1, 0.4), vz: 0, life: 0.9, s0: 0.05, s1: 0.01, c0: C('#e1bee7'), c1: C('#8e24aa'), a: 1 }); } }
     }
     // Hauptquartier: Dach-MG folgt dem Ziel, Pop beim Ausbau
@@ -1986,6 +2001,15 @@
   const OBS = [lam(0x2b2140), lam(0x3a2d52), lam(0x221a33)], PLANEG = new T3.PlaneGeometry(1, 1);
   const PGLOW = new T3.MeshBasicMaterial({ color: 0xa25cff, transparent: true, opacity: 0.35, blending: T3.AdditiveBlending, depthWrite: false });
   markShared(PORTALTEX, PORTALM, ...OBS, PLANEG, PGLOW);
+  // Bretter vor ein Portal nageln (gesperrt oder gerade zu)
+  function addBoards(g) {
+    const b = 0.22, boards = new T3.Group(), wm = WOOD;
+    for (const zz of [-0.1, 0.1]) {
+      for (const [y, rot, w] of [[1.6, 0.35, 0.5], [3.3, -0.3, 0.5], [2.5, 0, 0.56]]) { const pl = part(G.rbox2, wm, w, 0.08, 0.025, 0.015); pl.position.set(0, y * b, zz); pl.rotation.z = rot; boards.add(pl);
+        for (const sx of [-1, 1]) { const nail = plain(G.sph, METAL2, 0.012, 0.012, 0.012, false); nail.position.set(sx * w * 0.42 * Math.cos(rot), y * b + sx * w * 0.42 * Math.sin(rot), zz + Math.sign(zz) * 0.015); boards.add(nail); } }
+    }
+    g.userData.fr.add(boards); g.userData.boards = boards; g.userData.glow.visible = false;
+  }
   function makePortal(locked) {
     const g = new T3.Group(), b = 0.22;
     for (let c = 0; c < 4; c++) for (let r = 0; r < 5; r++) {
@@ -1997,14 +2021,7 @@
     const glow = plain(G.disc, PGLOW, 0.5, 0.5, 1, false); glow.rotation.x = -Math.PI / 2; glow.position.y = 0.012; g.add(glow);
     const fr = new T3.Group(); for (const c of [...g.children]) if (c !== glow) fr.add(c); fr.rotation.x = -0.28; g.add(fr); // leicht zur Kamera gekippt, damit man den Wirbel sieht
     g.userData = { glow, sw };
-    if (locked) {
-      const boards = new T3.Group(), wm = WOOD;
-      for (const zz of [-0.1, 0.1]) {
-        for (const [y, rot, w] of [[1.6, 0.35, 0.5], [3.3, -0.3, 0.5], [2.5, 0, 0.56]]) { const pl = part(G.rbox2, wm, w, 0.08, 0.025, 0.015); pl.position.set(0, y * b, zz); pl.rotation.z = rot; boards.add(pl);
-          for (const sx of [-1, 1]) { const nail = plain(G.sph, METAL2, 0.012, 0.012, 0.012, false); nail.position.set(sx * w * 0.42 * Math.cos(rot), y * b + sx * w * 0.42 * Math.sin(rot), zz + Math.sign(zz) * 0.015); boards.add(nail); } }
-      }
-      fr.add(boards); g.userData.boards = boards; sw.material = PORTALM; glow.visible = false;
-    }
+    g.userData.fr = fr; if (locked) addBoards(g);
     return g;
   }
 
@@ -2358,7 +2375,7 @@
     for (const bl of blasts) if (!bl._s) { bl._s = 1; netEv.push(['d', bl.x, bl.y, bl.k, bl.kind, r2(bl.t)]); }
     const ev = netEv; netEv = [];
     return { n: ++snapN, cfg: [v('map'), idx('art'), idx('diff'), set.mode], pz: state === 'pause' ? (menuOpen() ? myName() : NET.peer) : '', st: state, c: Math.floor(coins), l: lives, ml: maxLives, w: wave, wc: wavesCleared, b: between ? 1 : 0, bt: r2(betweenT), sp: speed, au: autoWave ? 1 : 0,
-      hq: [hqLv, hqRepWave], ac: abilCd.map(r2), dc: [...deco.keys()], tm: toastMsg ? [toastMsg.text, r2(toastMsg.t)] : 0,
+      hq: [hqLv, hqRepWave], ap: activeP ? [...activeP] : null, ac: abilCd.map(r2), dc: [...deco.keys()], tm: toastMsg ? [toastMsg.text, r2(toastMsg.t)] : 0,
       T: towers.map((o) => [o.id, o.type, o.x, o.y, o.lv, o.spec || '', o.target, r2(o.ang), o.disabled > 0 ? 1 : 0, o.by || 0, o.spent]),
       Z: zombies.map((z) => [z.id, ZK.indexOf(z.type), r2(z.x), r2(z.y), Math.round(z.hp), Math.round(z.max), (z.burn > 0 ? 1 : 0) | (z.slow > 0 ? 2 : 0) | (z.poison > 0 ? 4 : 0) | (z.digging ? 8 : 0) | (z.frozen > 0 ? 16 : 0) | (z.healed > 0 ? 32 : 0) | (z.hitting ? 64 : 0), z.bkind ? BOSSK.indexOf(z.bkind) : -1]),
       W: walls.map((w) => [w.id, w.x, w.y, w.lv, Math.round(w.hp), w.max, r2(w.repCd || 0), w.spent]),
@@ -2373,6 +2390,7 @@
     const prevSt = state, prevW = wave;
     coins = S.c; lives = S.l; maxLives = S.ml; wave = S.w; wavesCleared = S.wc; between = !!S.b; betweenT = S.bt; speed = S.sp; autoWave = !!S.au; abilCd = S.ac; hqRepWave = S.hq[1]; state = S.st;
     if (hqLv !== S.hq[0]) { hqLv = S.hq[0]; buildHouse(true); }
+    activeP = S.ap ? new Set(S.ap) : null;
     if (prevW !== wave) buildBar();
     if (S.tm && (!toastMsg || toastMsg.text !== S.tm[0])) toastMsg = { text: S.tm[0], t: S.tm[1] };
     const dk = new Set(S.dc); for (const k of [...deco.keys()]) if (!dk.has(k)) deco.delete(k);
