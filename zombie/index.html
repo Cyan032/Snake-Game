@@ -191,20 +191,20 @@
   const TOWERS = [
     { id: 'mg', name: 'MG', color: '#4e7cf6', cost: 60, up: [60, 110, 220, 380], dmg: [6, 10, 16, 26, 40], rate: [6, 7, 8, 9, 10], range: [2.6, 2.9, 3.2, 3.5, 3.8], air: true, lvl: 1 },
     { id: 'cannon', name: 'Kanone', color: '#6d6f73', cost: 100, up: [90, 160, 300, 500], dmg: [24, 40, 64, 100, 150], rate: [0.9, 1, 1.1, 1.2, 1.3], range: [2.4, 2.6, 2.9, 3.1, 3.4], splash: [0.9, 1.05, 1.2, 1.35, 1.5], air: false, lvl: 1 },
-    { id: 'archer', name: 'Bogen', color: '#8d6e3f', cost: 45, up: [50, 90, 180, 320], dmg: [9, 14, 22, 34, 52], rate: [1.6, 1.8, 2, 2.2, 2.5], range: [3, 3.3, 3.6, 3.9, 4.2], air: true, lvl: 1 },
+    { id: 'archer', name: 'Bunker', color: '#8d6e3f', cost: 45, up: [50, 90, 180, 320], dmg: [9, 14, 22, 34, 52], rate: [1.6, 1.8, 2, 2.2, 2.5], range: [3, 3.3, 3.6, 3.9, 4.2], air: true, lvl: 1 },
     { id: 'frost', name: 'Frost', color: '#14b8d6', cost: 90, up: [80, 140, 260, 420], dmg: [2, 4, 6, 9, 13], rate: [2, 2.3, 2.6, 2.9, 3.2], range: [2.2, 2.5, 2.8, 3.1, 3.4], slow: [0.4, 0.5, 0.6, 0.65, 0.7], air: true, lvl: 3 },
     { id: 'fire', name: 'Feuer', color: '#f58a1f', cost: 110, up: [100, 170, 300, 480], dmg: [8, 14, 22, 34, 50], rate: [1.5, 1.7, 2, 2.2, 2.5], range: [1.8, 2.0, 2.3, 2.5, 2.8], air: false, lvl: 5 },
     { id: 'sniper', name: 'Sniper', color: '#9a5cf0', cost: 150, up: [130, 220, 400, 650], dmg: [60, 100, 170, 280, 420], rate: [0.45, 0.5, 0.6, 0.65, 0.7], range: [5.5, 6.5, 8, 9, 10], air: true, lvl: 8 },
-    { id: 'tesla', name: 'Tesla', color: '#29b6f6', cost: 160, up: [140, 240, 420, 650], dmg: [18, 28, 42, 64, 95], rate: [0.9, 1, 1.1, 1.25, 1.4], range: [2.6, 2.8, 3.1, 3.4, 3.7], chain: [3, 4, 5, 6, 7], air: true, lvl: 6, wave: 10 },
+    { id: 'tesla', name: 'EMP', color: '#29b6f6', cost: 160, up: [140, 240, 420, 650], dmg: [18, 28, 42, 64, 95], rate: [0.9, 1, 1.1, 1.25, 1.4], range: [2.6, 2.8, 3.1, 3.4, 3.7], chain: [3, 4, 5, 6, 7], air: true, lvl: 6, wave: 10 },
     { id: 'flak', name: 'Flak', color: '#546e7a', cost: 220, up: [200, 340, 560, 850], dmg: [90, 150, 230, 340, 500], rate: [2, 2.3, 2.6, 3, 3.5], range: [4.5, 5, 5.5, 6, 6.5], splash: [0.6, 0.7, 0.8, 0.9, 1.0], airOnly: true, air: true, lvl: 1, wave: 35 },
     { id: 'mortar', name: 'Mörser', color: '#6d4c41', cost: 180, up: [160, 260, 450, 700], dmg: [50, 80, 120, 180, 260], rate: [0.35, 0.4, 0.45, 0.5, 0.55], range: [6, 6.5, 7, 7.5, 8], minR: 1.5, splash: [1.3, 1.4, 1.5, 1.6, 1.8], air: false, lvl: 9, wave: 15 },
-    // Neue Türme: Gift (Schaden pro Sekunde in der Wolke), Stampfer, Werkstatt (Unterstützung), Laser (pro Sekunde), Harpune, Bienen
-    { id: 'poison', name: 'Gift', color: '#7cb342', cost: 130, up: [110, 190, 330, 520], dmg: [7, 12, 19, 30, 45], rate: [0.5, 0.55, 0.6, 0.65, 0.7], range: [2.6, 2.8, 3.1, 3.4, 3.7], splash: [0.8, 0.9, 1.0, 1.1, 1.2], air: false, lvl: 7, wave: 14 },
+    // Neue Türme: Gaswerfer (Schaden pro Sekunde in der Gaswolke), Stampfer, Werkstatt (Unterstützung), Laser (pro Sekunde), Harpune, Drohnen
+    { id: 'poison', name: 'Gaswerfer', color: '#7cb342', cost: 130, up: [110, 190, 330, 520], dmg: [7, 12, 19, 30, 45], rate: [0.5, 0.55, 0.6, 0.65, 0.7], range: [2.6, 2.8, 3.1, 3.4, 3.7], splash: [0.8, 0.9, 1.0, 1.1, 1.2], air: false, lvl: 7, wave: 14 },
     { id: 'stomp', name: 'Stampfer', color: '#8d6e63', cost: 150, up: [130, 220, 380, 600], dmg: [22, 36, 58, 90, 135], rate: [0.6, 0.65, 0.7, 0.75, 0.8], range: [1.4, 1.5, 1.6, 1.75, 1.9], air: false, lvl: 7, wave: 20 },
     { id: 'repair', name: 'Werkstatt', color: '#ffb300', cost: 100, up: [90, 150, 250, 400], dmg: [3, 5, 7, 10, 14], rate: [1, 1, 1, 1, 1], range: [2, 2.3, 2.6, 3, 3.4], boost: [1.08, 1.1, 1.12, 1.15, 1.2], air: false, support: true, lvl: 8, wave: 22 },
     { id: 'laser', name: 'Laser', color: '#e53935', cost: 240, up: [200, 340, 560, 850], dmg: [40, 64, 100, 150, 225], rate: [10, 10, 10, 10, 10], range: [3, 3.2, 3.5, 3.8, 4.1], air: true, lvl: 10, wave: 30 },
     { id: 'harpoon', name: 'Harpune', color: '#5d7b8a', cost: 170, up: [140, 240, 400, 620], dmg: [30, 50, 80, 120, 180], rate: [0.5, 0.55, 0.6, 0.65, 0.7], range: [3.2, 3.5, 3.8, 4.1, 4.4], pull: [0.8, 1, 1.2, 1.4, 1.6], air: false, lvl: 9, wave: 26 },
-    { id: 'hive', name: 'Bienen', color: '#fbc02d', cost: 110, up: [90, 160, 280, 450], dmg: [8, 12, 18, 27, 40], rate: [1.1, 1.2, 1.3, 1.4, 1.5], range: [2.8, 3.1, 3.4, 3.7, 4], bees: [1, 1, 2, 2, 3], air: true, lvl: 8, wave: 18 },
+    { id: 'hive', name: 'Drohnen', color: '#fbc02d', cost: 110, up: [90, 160, 280, 450], dmg: [8, 12, 18, 27, 40], rate: [1.1, 1.2, 1.3, 1.4, 1.5], range: [2.8, 3.1, 3.4, 3.7, 4], bees: [1, 1, 2, 2, 3], air: true, lvl: 8, wave: 18 },
     // Goldmine: schießt nicht, bringt nach jeder Welle feste Coins (ohne Multiplikator), höchstens 3 Stück
     { id: 'gold', name: 'Goldmine', color: '#f2c14e', cost: 200, up: [150, 250, 400, 600], dmg: [25, 45, 70, 100, 140], rate: [1, 1, 1, 1, 1], range: [0, 0, 0, 0, 0], air: false, support: true, eco: true, lvl: 2, wave: 5 },
   ];
@@ -244,7 +244,7 @@
   // ---------- Fortschritt (eigene XP) ----------
   const lvlXp = (L) => 60 * L * (L - 1);
   const levelOf = (xp) => { let L = 1; while (lvlXp(L + 1) <= xp) L++; return L; };
-  const UNLOCKS = [[2, 'Luftschlag, Goldmine (ab Welle 5)'], [3, 'Frost-Turm'], [4, 'Mine'], [5, 'Feuer-Turm'], [6, 'Tesla-Turm (ab Welle 10)'], [7, 'Gift (ab Welle 14), Stampfer (ab Welle 20)'], [8, 'Sniper, Bienen (ab Welle 18), Werkstatt (ab Welle 22)'], [9, 'Mörser (ab Welle 15), Harpune (ab Welle 26)'], [10, 'Laser (ab Welle 30)']];
+  const UNLOCKS = [[2, 'Luftschlag, Goldmine (ab Welle 5)'], [3, 'Frost-Turm'], [4, 'Mine'], [5, 'Feuer-Turm'], [6, 'EMP-Turm (ab Welle 10)'], [7, 'Gaswerfer (ab Welle 14), Stampfer (ab Welle 20)'], [8, 'Sniper, Drohnen (ab Welle 18), Werkstatt (ab Welle 22)'], [9, 'Mörser (ab Welle 15), Harpune (ab Welle 26)'], [10, 'Laser (ab Welle 30)']];
   // Flak (nur gegen Fledermäuse) kommt ohne Level-Sperre ab Welle 35
 
   // ---------- Einstellungen ----------
@@ -410,19 +410,19 @@
   const SPEC = {
     mg: [['Panzerbrecher', 'ignoriert Rüstung, +50 % gegen Panzer/Boss'], ['Dauerfeuer', '+60 % Feuerrate']],
     cannon: [['Splitter', '+40 % Flächenradius'], ['Schwerkaliber', '×1,6 Schaden, starker Rückstoß']],
-    archer: [['Feuerpfeile', 'Pfeile setzen in Brand'], ['Mehrfachschuss', '3 Pfeile auf 3 Ziele']],
+    archer: [['Brandmunition', 'Kugeln setzen in Brand'], ['Salvenfeuer', '3 Schüsse auf 3 Ziele']],
     frost: [['Tiefkühlen', '20 % Chance auf 1 s Einfrieren'], ['Eissturm', 'verlangsamt alle in Reichweite']],
     fire: [['Napalm', 'Brand doppelt so lang, springt über'], ['Weitwurf', '+40 % Reichweite']],
     sniper: [['Durchschuss', 'trifft alle auf der Linie'], ['Kopfschuss', '25 % Chance auf ×3 Schaden']],
-    tesla: [['Überladung', '+2 Sprünge'], ['Lähmung', 'Treffer betäuben kurz']],
+    tesla: [['Überladung', '+2 Sprünge'], ['Lähmimpuls', 'Treffer betäuben kurz']],
     flak: [['Splitterflak', '+50 % Radius'], ['Schnellfeuer', '+50 % Feuerrate']],
     mortar: [['Brandgranate', 'Getroffene brennen'], ['Erdbeben', 'verlangsamt alle Getroffenen 2 s']],
-    poison: [['Säure', 'doppelter Giftschaden, ignoriert Rüstung'], ['Großwolke', '+50 % Größe, bleibt länger']],
+    poison: [['Ätzgas', 'doppelter Gasschaden, ignoriert Rüstung'], ['Rauchwand', '+50 % Wolke, hält länger']],
     stomp: [['Beben', 'betäubt fast 1 s'], ['Schockwelle', '+40 % Reichweite']],
     repair: [['Bollwerk', 'Barrikaden in Reichweite: −50 % Schaden'], ['Überholung', 'Türme in Reichweite +35 % Feuerrate']],
     laser: [['Fokus', 'Aufladung bis ×6 statt ×4'], ['Prisma', 'zweiter Strahl auf ein weiteres Ziel']],
     harpoon: [['Doppelharpune', 'trifft 2 Ziele'], ['Widerhaken', 'Gezogene bluten und sind 2 s langsam']],
-    hive: [['Killerbienen', '+60 % Schaden, Stich vergiftet'], ['Schwarm', '+2 Bienen pro Ausflug']],
+    hive: [['Sprengdrohnen', '+60 % Schaden, Treffer brennen'], ['Schwarm', '+2 Drohnen pro Start']],
   };
   const isSpec = (tw, id, w) => TOWERS[tw.type].id === id && tw.spec === w;
   const rangeOf = (tw) => TOWERS[tw.type].range[tw.lv] * (isSpec(tw, 'fire', 'B') || isSpec(tw, 'stomp', 'B') ? 1.4 : 1);
@@ -450,7 +450,7 @@
     sfx(T.id); tw.recoil = 1; tw.flash = 1; tw.shotIdx = (tw.shotIdx || 0) + 1; tw.tgt = z; if (T.id === 'fire') tw.firing = 0.6;
     const d = T.dmg[tw.lv], sx = tw.x + 0.5, sy2 = tw.y + 0.5, A = tw.spec === 'A', B = tw.spec === 'B';
     if (T.id === 'poison') {
-      // Giftwurf: Wolke am Ziel, Schaden pro Sekunde, verhindert Heilung
+      // Gasgranate: Wolke am Ziel, Schaden pro Sekunde, verhindert Heilung
       shots.push({ kind: 'glob', x: sx, y: sy2, tx: z.x, ty: z.y, sp: 4.5, dmg: d * (A ? 2 : 1), splash: T.splash[tw.lv] * (B ? 1.5 : 1), dur: B ? 4.5 : 3, acid: A });
     } else if (T.id === 'stomp') {
       // Stampfer: Schlag in den Boden, alle am Boden im Umkreis, holt Gräber hoch
@@ -474,12 +474,12 @@
         fx.push({ kind: 'tracer', x: sx, y: sy2, tx: o.x, ty: o.y, life: 0.3, c: '#d7c49e' });
       }
     } else if (T.id === 'hive') {
-      // Bienenstock: Bienen fliegen los und suchen sich ihr Ziel selbst
+      // Drohnen-Station: Kamikaze-Drohnen starten und suchen sich ihr Ziel selbst
       const n = T.bees[tw.lv] + (B ? 2 : 0), list = tw._list || [z];
       for (let i = 0; i < n; i++) { const o = list[i % list.length]; shots.push({ kind: 'bee', x: sx + (Math.random() - 0.5) * 0.3, y: sy2 + (Math.random() - 0.5) * 0.3, tx: o.x, ty: o.y, z: o, sp: 3.6 + Math.random(), dmg: d * (A ? 1.6 : 1), poison: A, life: 5, ph: Math.random() * 6, hx: sx, hy: sy2, hr: rangeOf(tw) + 1 }); }
     } else if (T.id === 'cannon') shots.push({ x: sx, y: sy2, tx: z.x, ty: z.y, sp: 7, dmg: d * (B ? 1.6 : 1), splash: T.splash[tw.lv] * (A ? 1.4 : 1), kb: B ? 0.6 : 0.35 });
     else if (T.id === 'mortar') shots.push({ kind: 'mortar', x: sx, y: sy2, tx: z.x, ty: z.y, sp: 3.6, dmg: d, splash: T.splash[tw.lv], burn: A ? d * 0.15 : 0, quake: B });
-    else if (T.id === 'archer') { const tg = B ? (tw._list || [z]).slice(0, 3) : [z]; for (const o of tg) shots.push({ kind: 'arrow', x: sx, y: sy2, tx: o.x, ty: o.y, sp: 12, dmg: d, z: o, burn: A ? d * 0.4 : 0 }); }
+    else if (T.id === 'archer') { const tg = B ? (tw._list || [z]).slice(0, 3) : [z]; for (const o of tg) shots.push({ kind: 'arrow', x: sx, y: sy2, tx: o.x, ty: o.y, sp: 20, dmg: d, z: o, burn: A ? d * 0.4 : 0 }); }
     else if (T.id === 'flak') {
       // Flak: Granate platzt in der Luft, trifft nur Fliegende in der Nähe
       const rad = T.splash[tw.lv] * (A ? 1.5 : 1);
@@ -495,7 +495,7 @@
         const nx = zombies.filter((o) => !o.dead && !hit.includes(o) && Math.hypot(o.x - cur.x, o.y - cur.y) < 1.7).sort((a2, b2) => Math.hypot(a2.x - cur.x, a2.y - cur.y) - Math.hypot(b2.x - cur.x, b2.y - cur.y))[0];
         if (!nx) break; dd *= 0.8; zap(nx, dd); hit.push(nx); pts.push([nx.x, nx.y]); cur = nx;
       }
-      fx.push({ kind: 'zap', pts, life: 0.18 });
+      fx.push({ kind: 'zap', pts, life: 0.18 }); fx.push({ kind: 'emp', x: sx, y: sy2, life: 0.35 });
     }
     else if (T.id === 'fire') {
       const rad = A ? 1.2 : 0.8;
@@ -739,10 +739,10 @@
   function statTxt(T, lv) {
     if (T.id === 'gold') return `Ertrag <b>+${T.dmg[lv]} Coins</b> nach jeder Welle (ohne Multiplikator) · jetzt bis zu ${goldMax()} Goldminen (alle 10 Wellen +1)`;
     if (T.id === 'repair') return `Repariert Barrikaden in Reichweite um ${T.dmg[lv]} % pro Sekunde · Türme in Reichweite: +${Math.round((T.boost[lv] - 1) * 100)} % Feuerrate und vor Säure geschützt · Reichweite ${T.range[lv]}`;
-    if (T.id === 'poison') return `Gift ${T.dmg[lv]}/s · Wolke ${T.splash[lv]} · Reichweite ${T.range[lv]} · verhindert Heilung`;
+    if (T.id === 'poison') return `Gas ${T.dmg[lv]}/s · Wolke ${T.splash[lv]} · Reichweite ${T.range[lv]} · verhindert Heilung`;
     if (T.id === 'laser') return `Strahl ${T.dmg[lv]}/s, lädt sich auf bis ×4 · Reichweite ${T.range[lv]} · trifft Fledermäuse`;
     if (T.id === 'harpoon') return `Schaden ${T.dmg[lv]} · zieht ${T.pull[lv]} Felder zurück · Reichweite ${T.range[lv]}`;
-    if (T.id === 'hive') return `${T.bees[lv]} Biene(n) je ${T.dmg[lv]} Schaden · ${T.rate[lv]}/s · Reichweite ${T.range[lv]} · trifft Fledermäuse`;
+    if (T.id === 'hive') return `${T.bees[lv]} Drohne(n) je ${T.dmg[lv]} Schaden · ${T.rate[lv]}/s · Reichweite ${T.range[lv]} · trifft Fledermäuse`;
     if (T.id === 'stomp') return `Schaden ${T.dmg[lv]} an alle im Umkreis ${T.range[lv]} · ${T.rate[lv]}/s · holt Gräber hoch`;
     return `Schaden ${T.dmg[lv]} · Reichweite ${T.range[lv]} · ${T.rate[lv]}/s${T.air ? ' · trifft Fledermäuse' : ''}${T.chain ? ' · springt auf ' + T.chain[lv] : ''}`;
   }
@@ -900,11 +900,16 @@
   // ---------- Symbole (selbst gezeichnet) ----------
   function badgeTex(kind) {
     const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d');
-    x.fillStyle = kind === 'ice' ? '#2f7fbf' : kind === 'tox' ? '#4a2a6a' : '#c0392b'; x.beginPath(); x.arc(64, 64, 60, 0, Math.PI * 2); x.fill();
+    x.fillStyle = kind === 'ice' ? '#2f7fbf' : kind === 'tox' || kind === 'emp' ? '#1b1b1b' : '#c0392b'; x.beginPath(); x.arc(64, 64, 60, 0, Math.PI * 2); x.fill();
     x.strokeStyle = '#fff'; x.fillStyle = '#fff'; x.lineCap = 'round'; x.lineWidth = 9;
-    if (kind === 'tox') {
-      x.fillStyle = '#9ccc65'; x.beginPath(); x.moveTo(64, 16); x.bezierCurveTo(84, 50, 96, 66, 96, 80); x.bezierCurveTo(96, 100, 80, 112, 64, 112); x.bezierCurveTo(48, 112, 32, 100, 32, 80); x.bezierCurveTo(32, 66, 44, 50, 64, 16); x.fill();
-      x.fillStyle = '#e8f5e9'; x.beginPath(); x.ellipse(52, 82, 7, 12, -0.4, 0, Math.PI * 2); x.fill();
+    if (kind === 'tox') { // Warnschild Gas: gelber Grund, schwarze Gasmaske
+      x.fillStyle = '#ffca28'; x.beginPath(); x.arc(64, 64, 60, 0, Math.PI * 2); x.fill(); x.fillStyle = '#1b1b1b';
+      x.beginPath(); x.ellipse(64, 60, 34, 38, 0, 0, Math.PI * 2); x.fill(); x.fillStyle = '#ffca28';
+      x.beginPath(); x.arc(50, 52, 10, 0, Math.PI * 2); x.arc(78, 52, 10, 0, Math.PI * 2); x.fill();
+      x.fillStyle = '#1b1b1b'; x.beginPath(); x.arc(64, 98, 16, 0, Math.PI * 2); x.fill(); x.fillStyle = '#ffca28'; x.fillRect(56, 94, 16, 3); x.fillRect(56, 100, 16, 3);
+    } else if (kind === 'emp') { // Warnschild EMP: gelb mit schwarzem Blitz
+      x.fillStyle = '#ffca28'; x.beginPath(); x.arc(64, 64, 60, 0, Math.PI * 2); x.fill(); x.fillStyle = '#1b1b1b';
+      x.beginPath(); x.moveTo(72, 14); x.lineTo(36, 72); x.lineTo(60, 72); x.lineTo(52, 114); x.lineTo(92, 52); x.lineTo(66, 52); x.closePath(); x.fill();
     } else if (kind === 'ice') {
       for (let i = 0; i < 6; i++) { const a = (i * Math.PI) / 3; x.save(); x.translate(64, 64); x.rotate(a);
         x.beginPath(); x.moveTo(0, 0); x.lineTo(0, -40); x.moveTo(0, -24); x.lineTo(-11, -34); x.moveTo(0, -24); x.lineTo(11, -34); x.stroke(); x.restore(); }
@@ -914,7 +919,7 @@
     }
     const t = new T3.CanvasTexture(c); return t;
   }
-  const BADGE = { ice: new T3.MeshBasicMaterial({ map: badgeTex('ice') }), fire: new T3.MeshBasicMaterial({ map: badgeTex('fire') }), tox: new T3.MeshBasicMaterial({ map: badgeTex('tox') }) }; markShared(BADGE.ice, BADGE.fire, BADGE.tox, BADGE.ice.map, BADGE.fire.map, BADGE.tox.map);
+  const BADGE = { ice: new T3.MeshBasicMaterial({ map: badgeTex('ice') }), fire: new T3.MeshBasicMaterial({ map: badgeTex('fire') }), tox: new T3.MeshBasicMaterial({ map: badgeTex('tox') }), emp: new T3.MeshBasicMaterial({ map: badgeTex('emp') }) }; markShared(BADGE.ice, BADGE.fire, BADGE.tox, BADGE.emp, BADGE.ice.map, BADGE.fire.map, BADGE.tox.map, BADGE.emp.map);
   function badge(kind, size) { const g = new T3.Group(); const ring = plain(G.disc, OUT, size * 1.15, size * 1.15, 1, false); ring.position.z = -0.002; g.add(ring, plain(G.disc, BADGE[kind], size, size, 1, false)); return g; }
 
   // ---------- Partikel (Flammen, Nebel, Rauch, Staub) ----------
@@ -1201,28 +1206,40 @@
       }
       if (lv >= 2) for (const sz of [-1, 1]) { const pl = part(G.rbox2, lam(0x585e66), 0.34, 0.14, 0.04, 0.02); pl.position.set(-0.02, 0.06, sz * 0.29); turret.add(pl); }
     } else if (T.id === 'archer') {
-      // Bogenschützen-Turm: Holzplattform mit großer Armbrust (Ballista)
-      const deck = part(G.rbox2, WOOD, 0.34 * s, 0.06, 0.34 * s, 0.025); deck.position.y = -0.04; turret.add(deck);
+      // Sturmgewehr-Bunker: Betonkuppel mit Tarnflecken, Schießscharte, Gewehre, Sandsäcke rundherum
+      const conc = lam(0x9a9b88), conc2 = lam(0x82836f);
+      for (let k = 0; k < 9; k++) { const a = (k / 9) * Math.PI * 2, bag = part(G.rbox, lam(k % 2 ? 0xc8b38a : 0xb9a47c), 0.15, 0.08, 0.1, 0.02); bag.position.set(Math.cos(a) * 0.29 * s, 0.39, Math.sin(a) * 0.29 * s); bag.rotation.y = -a + Math.PI / 2; g.add(bag); }
+      const ring = part(G.cyl, conc2, 0.25 * s, 0.1, 0.25 * s, 0.02); turret.add(ring);
+      const dome = part(G.hemi, conc, 0.24 * s, 0.2 * s, 0.24 * s, 0.025); dome.position.y = 0.05; turret.add(dome);
+      for (const [a, r, c] of [[0.6, 0.12, 0x5f6b3a], [2.2, 0.1, 0x6e5a3a], [3.6, 0.13, 0x4f5a32], [5, 0.09, 0x6e5a3a]]) { const sp2 = plain(G.sph, lam(c), r * s, 0.02, r * 0.8 * s, false); sp2.position.set(Math.cos(a) * 0.12 * s, 0.05 + 0.15 * s, Math.sin(a) * 0.12 * s); sp2.rotation.set(0.4 * Math.sin(a), a, 0.4 * Math.cos(a)); turret.add(sp2); }
+      const slit = plain(G.box, new T3.MeshBasicMaterial({ color: 0x1a1c18 }), 0.06, 0.05, 0.3 * s, false); slit.position.set(0.2 * s, 0.1, 0); turret.add(slit);
+      const lip = part(G.rbox2, conc2, 0.08, 0.025, 0.34 * s, 0.01); lip.position.set(0.21 * s, 0.14, 0); turret.add(lip);
       const nb = lv >= 4 ? 3 : lv >= 2 ? 2 : 1;
       for (let i = 0; i < nb; i++) {
-        const z = nb === 1 ? 0 : (i - (nb - 1) / 2) * 0.16;
-        const stockM = part(G.rbox2, WOOD2, 0.36, 0.05, 0.05, 0.015); stockM.position.set(0.04, 0.07, z); turret.add(stockM);
-        const b = addBarrel(0.3, 0.012, z, 0.1, lam(0xd7c49e), turret, 0.0); // Pfeil
-        const head = part(G.cone8, METAL2, 0.025, 0.06, 0.025, 0.01); head.rotation.z = -Math.PI / 2; head.position.x = 0.31; b.add(head);
-        for (const sz of [-1, 1]) { const limb = part(G.rbox2, WOOD, 0.04, 0.04, 0.2, 0.012); limb.position.set(0.18, 0.08, z + sz * 0.1); limb.rotation.y = sz * 0.5; turret.add(limb); }
-        const str = new T3.Line(new T3.BufferGeometry().setFromPoints([new T3.Vector3(0.1, 0.08, z - 0.18), new T3.Vector3(0.0, 0.08, z), new T3.Vector3(0.1, 0.08, z + 0.18)]), new T3.LineBasicMaterial({ color: 0xf3ecdc })); turret.add(str);
+        const z = nb === 1 ? 0 : (i - (nb - 1) / 2) * 0.1;
+        const b = addBarrel(0.24, 0.016, z, 0.1, GUN, turret, 0.17);
+        const hand = part(G.rbox2, lam(0x3a3f36), 0.1, 0.03, 0.035, 0.01); hand.position.x = 0.1; b.add(hand);
+        const fs = plain(G.box, GUN, 0.012, 0.03, 0.008); fs.position.set(0.22, 0.025, 0); b.add(fs);
+        const mag = part(G.rbox2, GUN, 0.03, 0.07, 0.025, 0.008); mag.position.set(0.17, 0.05, z); mag.rotation.z = -0.25; turret.add(mag);
       }
-      const quiver = part(G.cyl, lam(0x8d5a3a), 0.05, 0.16, 0.05, 0.015); quiver.position.set(-0.16, 0.06, 0.12); turret.add(quiver);
-      for (let k = 0; k < 3; k++) { const ar = plain(G.cyl, lam(0xd7c49e), 0.008, 0.12, 0.008); ar.position.set(-0.16 + (k - 1) * 0.02, 0.18, 0.12); turret.add(ar); }
+      if (lv >= 1) { const ant = plain(G.cyl, GUN, 0.006, 0.3, 0.006); ant.position.set(-0.12 * s, 0.32, 0.08); turret.add(ant); const tip2 = plain(G.sph, new T3.MeshBasicMaterial({ color: 0xff5252 }), 0.015, 0.015, 0.015, false); tip2.position.set(-0.12 * s, 0.47, 0.08); turret.add(tip2); }
+      if (lv >= 3) { const peri = part(G.rbox2, GUN, 0.04, 0.12, 0.04, 0.01); peri.position.set(0, 0.32, -0.06); turret.add(peri); const lens2 = plain(G.box, new T3.MeshBasicMaterial({ color: 0x7fd6ff }), 0.005, 0.025, 0.03, false); lens2.position.set(0.022, 0.36, -0.06); turret.add(lens2); }
+      const helm = part(G.hemi, OLIVE, 0.07, 0.05, 0.07, 0.012); helm.position.set(-0.08, 0.05 + 0.2 * s, -0.04); turret.add(helm);
     } else if (T.id === 'tesla') {
-      // Tesla-Spule: Säule mit Kupferwicklungen und leuchtender Kugel
-      const col = part(G.cyl, lam(0x546e7a), 0.08, 0.5, 0.08, 0.02); col.position.y = 0.2; turret.add(col);
-      const coils = 4 + Math.min(lv, 3);
-      for (let k = 0; k < coils; k++) { const c = plain(G.torus, lam(0xc77d3a), 0.11 - k * 0.006, 0.11 - k * 0.006, 0.5); c.rotation.x = Math.PI / 2; c.position.y = 0.02 + k * 0.075; turret.add(c); }
-      const orb = plain(G.sph, new T3.MeshBasicMaterial({ color: 0x9be7ff }), 0.1 + lv * 0.01, 0.1 + lv * 0.01, 0.1 + lv * 0.01, false); orb.position.y = 0.52; turret.add(orb); u.orb = orb;
-      const halo = plain(G.sph, new T3.MeshBasicMaterial({ color: 0x29b6f6, transparent: true, opacity: 0.25, depthWrite: false }), 0.17, 0.17, 0.17, false); halo.position.y = 0.52; turret.add(halo); u.halo = halo;
+      // EMP-Turm: Kondensator-Säule mit leuchtenden Ringen, Emitter-Kugel im Käfig, Warnschild
+      const glowM = new T3.MeshBasicMaterial({ color: 0x4dd0e1 });
+      const ped = part(G.cyl, METAL, 0.17 * s, 0.08, 0.17 * s, 0.02); turret.add(ped);
+      for (let k = 0; k < 3; k++) { const cap = part(G.cyl, k % 2 ? lam(0x37474f) : GUN, 0.1 - k * 0.012, 0.11, 0.1 - k * 0.012, 0.015); cap.position.y = 0.1 + k * 0.12; turret.add(cap);
+        const band = plain(G.torus, glowM, 0.1 - k * 0.012, 0.1 - k * 0.012, 0.25); band.rotation.x = Math.PI / 2; band.position.y = 0.16 + k * 0.12; turret.add(band); }
+      const orb = plain(G.sph, new T3.MeshBasicMaterial({ color: 0x9be7ff }), 0.07 + lv * 0.008, 0.07 + lv * 0.008, 0.07 + lv * 0.008, false); orb.position.y = 0.52; turret.add(orb); u.orb = orb;
+      const halo = plain(G.sph, new T3.MeshBasicMaterial({ color: 0x29b6f6, transparent: true, opacity: 0.22, depthWrite: false }), 0.17, 0.17, 0.17, false); halo.position.y = 0.52; turret.add(halo); u.halo = halo;
+      for (let k = 0; k < 4; k++) { const a = (k / 4) * Math.PI * 2 + Math.PI / 4, prong = part(G.cyl, METAL2, 0.012, 0.22, 0.012, 0.008); prong.position.set(Math.cos(a) * 0.1, 0.52, Math.sin(a) * 0.1); turret.add(prong); }
+      const capTop = plain(G.torus, METAL, 0.1, 0.1, 0.4); capTop.rotation.x = Math.PI / 2; capTop.position.y = 0.63; turret.add(capTop);
       const tip = new T3.Object3D(); tip.position.y = 0.52; turret.add(tip); tips.push(tip);
-      if (lv >= 2) for (let k = 0; k < 3; k++) { const a = (k / 3) * Math.PI * 2, rod = part(G.cyl, lam(0x90a4ae), 0.02, 0.3, 0.02, 0.01); rod.position.set(Math.cos(a) * 0.2, 0.1, Math.sin(a) * 0.2); turret.add(rod); const ball = plain(G.sph, new T3.MeshBasicMaterial({ color: 0x9be7ff }), 0.035, 0.035, 0.035, false); ball.position.set(Math.cos(a) * 0.2, 0.26, Math.sin(a) * 0.2); turret.add(ball); }
+      const box2 = part(G.rbox2, OLIVE, 0.12, 0.12, 0.08, 0.015); box2.position.set(-0.17, 0.07, 0.1); turret.add(box2);
+      const bd = badge('emp', 0.045); bd.position.set(-0.17, 0.08, 0.142); turret.add(bd);
+      const cable = plain(G.cyl, GUN, 0.012, 0.12, 0.012); cable.rotation.z = Math.PI / 2; cable.position.set(-0.1, 0.05, 0.1); turret.add(cable);
+      if (lv >= 2) for (let k = 0; k < 3; k++) { const a = (k / 3) * Math.PI * 2 + 0.5, rod = part(G.cyl, lam(0x546e7a), 0.03, 0.24, 0.03, 0.01); rod.position.set(Math.cos(a) * 0.22, 0.09, Math.sin(a) * 0.22); turret.add(rod); const ball = plain(G.torus, glowM, 0.03, 0.03, 0.4); ball.rotation.x = Math.PI / 2; ball.position.set(Math.cos(a) * 0.22, 0.22, Math.sin(a) * 0.22); turret.add(ball); }
     } else if (T.id === 'flak') {
       // Flak: Drehlafette mit schräg nach oben zeigenden Läufen, Schild und Radar
       const cab = part(G.rbox2, lam(0x5f6f5a), 0.3 * s, 0.14, 0.26 * s, 0.02); cab.position.y = 0.02; turret.add(cab);
@@ -1250,15 +1267,20 @@
       }
       const crate = part(G.rbox2, lam(0x6d5a3a), 0.12, 0.08, 0.1, 0.02); crate.position.set(-0.18, 0.02, 0.14); turret.add(crate);
     } else if (T.id === 'poison') {
-      // Giftwerfer: Glasbehälter mit blubberndem Gift, Wurfrohr, Tropfen-Symbol
-      const vatM = new T3.MeshLambertMaterial({ color: 0x9ccc65, emissive: 0x2e5a10 });
-      const ring1 = part(G.cyl, METAL, 0.17 * s, 0.05, 0.17 * s, 0.02); ring1.position.y = -0.02; turret.add(ring1);
-      const glass = plain(G.cyl, new T3.MeshLambertMaterial({ color: 0xdcedc8, transparent: true, opacity: 0.45 }), 0.15 * s, 0.28, 0.15 * s, false); glass.position.y = 0.13; turret.add(glass);
-      const goo = plain(G.cyl, vatM, 0.13 * s, 0.2, 0.13 * s, false); goo.position.y = 0.1; turret.add(goo);
-      const lid = part(G.cyl, METAL, 0.17 * s, 0.05, 0.17 * s, 0.02); lid.position.y = 0.29; turret.add(lid);
-      u.bubbles = []; for (let i = 0; i < 3; i++) { const b2 = plain(G.sph, new T3.MeshBasicMaterial({ color: 0xc5e1a5 }), 0.025, 0.025, 0.025, false); b2.position.set((i - 1) * 0.05, 0.05, 0.03); turret.add(b2); u.bubbles.push(b2); }
-      const nn = lv >= 2 ? 2 : 1; for (let i = 0; i < nn; i++) { const b = addBarrel(0.22 + Math.min(lv, 2) * 0.03, 0.05, nn === 1 ? 0 : (i - 0.5) * 0.14, 0.2, lam(0x6d7a4a), turret, 0.12); const lip = part(G.cyl, lam(0x8bc34a), 0.065, 0.05, 0.065, 0.015); lip.rotation.z = Math.PI / 2; lip.position.x = 0.36; b.add(lip); }
-      const bd = badge('tox', 0.08); bd.position.set(-0.17 * s, 0.13, 0); bd.rotation.y = -Math.PI / 2; turret.add(bd);
+      // Gasgranatwerfer: Lafette mit Trommel-Werfer, Gaskanister mit gelben Streifen, Warnschild
+      const mount = part(G.rbox2, OLIVE, 0.3 * s, 0.1, 0.26 * s, 0.02); turret.add(mount);
+      const nn = lv >= 2 ? 2 : 1;
+      for (let i = 0; i < nn; i++) {
+        const z = nn === 1 ? 0 : (i - 0.5) * 0.17;
+        const drum = part(G.cyl, GUN, 0.08, 0.15, 0.08, 0.015); drum.rotation.z = Math.PI / 2; drum.position.set(0.0, 0.14, z); turret.add(drum);
+        for (let k = 0; k < 6; k++) { const a = (k / 6) * Math.PI * 2, hole = plain(G.cyl, lam(0x15171a), 0.018, 0.155, 0.018, false); hole.rotation.z = Math.PI / 2; hole.position.set(0.0, 0.14 + Math.sin(a) * 0.05, z + Math.cos(a) * 0.05); turret.add(hole); }
+        const b = addBarrel(0.22 + Math.min(lv, 2) * 0.03, 0.04, z, 0.14, lam(0x4a5038), turret, 0.06);
+        const muz = part(G.cyl, GUN, 0.05, 0.05, 0.05, 0.012); muz.rotation.z = Math.PI / 2; muz.position.x = 0.3 + Math.min(lv, 2) * 0.03; b.add(muz);
+        const grip = part(G.rbox2, GUN, 0.08, 0.05, 0.04, 0.01); grip.position.set(-0.12, 0.1, z); turret.add(grip);
+      }
+      const canM = lam(0x6b7a3a), bandM = lam(0xf2c14e);
+      for (let k = 0; k < 3 + Math.min(lv, 2); k++) { const cn = part(G.cyl, canM, 0.035, 0.12, 0.035, 0.01); cn.position.set(-0.16, 0.08, -0.12 + k * 0.06); turret.add(cn); const bb = plain(G.cyl, bandM, 0.037, 0.02, 0.037, false); bb.position.set(-0.16, 0.1, cn.position.z); turret.add(bb); const cap2 = plain(G.cyl, GUN, 0.02, 0.02, 0.02); cap2.position.set(-0.16, 0.15, cn.position.z); turret.add(cap2); }
+      const bd = badge('tox', 0.06); bd.position.set(0.0, 0.05, 0.135 * s); turret.add(bd);
     } else if (T.id === 'stomp') {
       // Stampfer: Gerüst mit schwerem Hydraulik-Hammer
       for (const sz of [-1, 1]) { const pil = part(G.rbox2, lam(0xffb300), 0.08, 0.6, 0.08, 0.02); pil.position.set(0, 0.25, sz * 0.2 * s); turret.add(pil); }
@@ -1302,14 +1324,19 @@
       const hubR = part(G.cyl, METAL2, 0.03, 0.06, 0.03, 0.01); hubR.rotation.x = Math.PI / 2; hubR.position.set(-0.14, 0.12, 0.1); turret.add(hubR);
       if (lv >= 2) { const shield = part(G.rbox2, METAL2, 0.03, 0.14, 0.3 * s, 0.02); shield.position.set(0.16, 0.06, 0); turret.add(shield); }
     } else if (T.id === 'hive') {
-      // Bienenstock: gestapelte Strohringe mit Flugloch und Honigtropfen
-      const straw = lam(0xf6c453), straw2 = lam(0xe5a92e);
-      [[0.2, 0.0], [0.22, 0.09], [0.2, 0.18], [0.16, 0.26], [0.1, 0.33]].forEach(([r, y], k) => { const ring = part(G.sph, k % 2 ? straw2 : straw, r * s, 0.07, r * s, 0.02); ring.position.y = y; turret.add(ring); });
-      const hole = plain(G.disc, new T3.MeshBasicMaterial({ color: 0x3e2723 }), 0.05, 0.04, 1, false); hole.rotation.y = Math.PI / 2; hole.position.set(0.2 * s + 0.025, 0.05, 0); turret.add(hole);
-      const tip = new T3.Object3D(); tip.position.set(0.24 * s, 0.05, 0); turret.add(tip); tips.push(tip);
-      const drip = plain(G.sph, new T3.MeshLambertMaterial({ color: 0xffa000, emissive: 0x552800 }), 0.03, 0.05, 0.03, false); drip.position.set(-0.12, 0.2, 0.12); turret.add(drip);
-      if (lv >= 2) { const cap = part(G.cone8, lam(0x8d6e63), 0.24 * s, 0.1, 0.24 * s, 0.02); cap.position.y = 0.42; turret.add(cap); }
-      u.idleBees = []; for (let k = 0; k < Math.min(4, 1 + lv); k++) { const b2 = makeBee(); b2.scale.setScalar(0.8); turret.add(b2); u.idleBees.push(b2); }
+      // Drohnen-Station: Landeplatz mit H-Markierung, Steuerkasten mit Antenne und Schüssel, Drohnen kreisen darüber
+      const pad = part(G.cyl, lam(0x3c4148), 0.3 * s, 0.05, 0.3 * s, 0.02); pad.position.y = -0.02; turret.add(pad);
+      const ringM = new T3.MeshBasicMaterial({ color: 0xffca28 }), whiteM = new T3.MeshBasicMaterial({ color: 0xf5f5f5 });
+      const ring = plain(G.torus, ringM, 0.24 * s, 0.24 * s, 0.25); ring.rotation.x = Math.PI / 2; ring.position.y = 0.01; turret.add(ring);
+      for (const zz of [-0.06, 0.06]) { const bar = plain(G.box, whiteM, 0.16, 0.012, 0.025, false); bar.position.set(0, 0.012, zz); turret.add(bar); }
+      const cross = plain(G.box, whiteM, 0.025, 0.012, 0.12, false); cross.position.y = 0.012; turret.add(cross);
+      for (let k = 0; k < 4; k++) { const a = (k / 4) * Math.PI * 2 + Math.PI / 4, lamp = plain(G.sph, new T3.MeshBasicMaterial({ color: k % 2 ? 0x69f0ae : 0xff5252 }), 0.015, 0.015, 0.015, false); lamp.position.set(Math.cos(a) * 0.27 * s, 0.015, Math.sin(a) * 0.27 * s); turret.add(lamp); }
+      const ctrl = part(G.rbox2, OLIVE, 0.12, 0.14, 0.1, 0.015); ctrl.position.set(-0.24 * s, 0.07, 0.18 * s); turret.add(ctrl);
+      const scr = plain(G.box, new T3.MeshBasicMaterial({ color: 0x4dd0e1 }), 0.005, 0.05, 0.06, false); scr.position.set(-0.24 * s + 0.062, 0.09, 0.18 * s); turret.add(scr);
+      const mast = plain(G.cyl, METAL2, 0.01, 0.3, 0.01); mast.position.set(-0.24 * s, 0.28, 0.18 * s); turret.add(mast);
+      const dish = part(G.hemi, lam(0xcfd8dc, { side: T3.DoubleSide }), 0.06, 0.03, 0.06, 0.01); dish.rotation.z = Math.PI / 2 + 0.4; dish.position.set(-0.22 * s, 0.4, 0.18 * s); turret.add(dish);
+      const tip = new T3.Object3D(); tip.position.set(0, 0.2, 0); turret.add(tip); tips.push(tip);
+      u.idleBees = []; for (let k = 0; k < Math.min(3, 2 + Math.floor(lv / 2)); k++) { const d2 = makeDrone(); d2.scale.setScalar(1.1); turret.add(d2); u.idleBees.push(d2); }
     } else if (T.id === 'gold') {
       // Goldmine: Steinhaus mit Holz-Eingang, Lore voller leuchtendem Gold auf Schienen, Goldbrocken am Boden
       const gm = new T3.Group(); g.add(gm); u.mine = gm;
@@ -1385,14 +1412,24 @@
     g.position.set(WX(tw.x) + 0.5, 0, WZ(tw.y) + 0.5); if (!noScene) scene.add(g); return g;
   }
   function removeTower(g) { drop(g); if (g.userData.laser) drop(g.userData.laser); if (g.userData.beam) { drop(g.userData.beam); drop(g.userData.beam2); } }
-  // Biene: gelber Körper mit Streifen und Flügeln
-  const BEEY = lam(0xffca28), BEEK = lam(0x212121), BEEW = new T3.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.75 }); markShared(BEEY, BEEK, BEEW);
-  function makeBee() {
-    const g = new T3.Group(); g.add(plain(G.sph, BEEY, 0.05, 0.04, 0.04, false));
-    const band = plain(G.cyl, BEEK, 0.042, 0.02, 0.042, false); band.rotation.z = Math.PI / 2; g.add(band);
-    const st = plain(G.cone8, BEEK, 0.015, 0.03, 0.015, false); st.rotation.z = Math.PI / 2; st.position.x = -0.055; g.add(st);
-    for (const sz of [-1, 1]) { const w = plain(G.sph, BEEW, 0.03, 0.006, 0.02, false); w.position.set(0, 0.035, sz * 0.025); g.add(w); }
-    return g;
+  const BULLETM = new T3.MeshBasicMaterial({ color: 0xffe082, transparent: true, opacity: 0.85 }), BULLETM2 = new T3.MeshBasicMaterial({ color: 0xffffff }); markShared(BULLETM, BULLETM2);
+  // Drohne: Quadrocopter mit vier Armen, drehenden Rotoren, Kamera und roter LED
+  const DRM = { body: lam(0x2f343a), arm: lam(0x454b52), motor: lam(0x1d2024), top: lam(0xf2c14e), rotor: new T3.MeshBasicMaterial({ color: 0xdde3e8, transparent: true, opacity: 0.45, side: T3.DoubleSide, depthWrite: false }), led: new T3.MeshBasicMaterial({ color: 0xff3d3d }), cam: lam(0x111111) };
+  markShared(...Object.values(DRM));
+  function makeDrone() {
+    const g = new T3.Group(), rotors = [];
+    const body = part(G.rbox2, DRM.body, 0.1, 0.035, 0.08, 0.012); g.add(body);
+    const top = plain(G.rbox2, DRM.top, 0.05, 0.012, 0.04, false); top.position.y = 0.022; g.add(top);
+    for (let k = 0; k < 4; k++) {
+      const a = (k / 4) * Math.PI * 2 + Math.PI / 4, ax = Math.cos(a) * 0.085, az = Math.sin(a) * 0.085;
+      const arm = plain(G.box, DRM.arm, 0.1, 0.012, 0.014, false); arm.position.set(ax / 2, 0.005, az / 2); arm.rotation.y = -a; g.add(arm);
+      const mot = plain(G.cyl, DRM.motor, 0.014, 0.025, 0.014, false); mot.position.set(ax, 0.015, az); g.add(mot);
+      const rot = plain(G.disc, DRM.rotor, 0.045, 0.045, 1, false); rot.rotation.x = -Math.PI / 2; rot.position.set(ax, 0.03, az); g.add(rot);
+      const blade = new T3.Group(); blade.position.set(ax, 0.031, az); blade.add(plain(G.box, DRM.arm, 0.085, 0.003, 0.01, false)); g.add(blade); rotors.push(blade);
+    }
+    const cam = plain(G.sph, DRM.cam, 0.018, 0.018, 0.018, false); cam.position.set(0.04, -0.022, 0); g.add(cam);
+    const led = plain(G.sph, DRM.led, 0.009, 0.009, 0.009, false); led.position.set(0.052, 0.0, 0); g.add(led);
+    g.userData.rotors = rotors; return g;
   }
 
   // ---------- Zombies: knuffige Blockfiguren mit Kontur, ohne Gesicht ----------
@@ -1471,6 +1508,9 @@
       for (let i = 0; i < 6; i++) PN.emit({ x: hx + rnd(-0.1, 0.1), y: 1.15 + rnd(-0.1, 0.1), z: hz + rnd(-0.1, 0.1), vx: rnd(-0.3, 0.3), vy: rnd(0, 0.3), vz: rnd(-0.3, 0.3), life: rnd(0.8, 1.3), s0: 0.2, s1: 0.6, c0: C('#3b3b3b'), c1: C('#7a7a7a'), a: 0.6, drag: 0.95 });
       const o = new T3.Line(new T3.BufferGeometry().setFromPoints([new T3.Vector3(WX(f.x), 0.7, WZ(f.y)), new T3.Vector3(hx, 1.15, hz)]), new T3.LineBasicMaterial({ color: 0xffe082, transparent: true })); scene.add(o); return o;
     }
+    if (f.kind === 'emp') { // EMP: sich ausbreitender Ring am Turm
+      const o = plain(G.ring, new T3.MeshBasicMaterial({ color: 0x80deea, transparent: true, side: T3.DoubleSide, depthWrite: false, blending: T3.AdditiveBlending }), 0.3, 0.3, 1, false); o.rotation.x = -Math.PI / 2; o.position.set(WX(f.x), 0.55, WZ(f.y)); o.userData.emp = true; scene.add(o); return o;
+    }
     if (f.kind === 'zap') {
       // gezackter Blitz zwischen allen Punkten
       const pts = [];
@@ -1512,7 +1552,7 @@
       let d = -tw.ang - u.turret.rotation.y; d = Math.atan2(Math.sin(d), Math.cos(d)); u.turret.rotation.y += d * Math.min(1, dt * 16);
       tw.recoil = Math.max(0, (tw.recoil || 0) - gdt * 7); tw.flash = Math.max(0, (tw.flash || 0) - gdt * 14); tw.firing = Math.max(0, (tw.firing || 0) - gdt);
       const T = TOWERS[tw.type], kick = Math.sin(Math.min(1, tw.recoil) * Math.PI / 2) * (T.id === 'cannon' ? 0.16 : 0.09);
-      u.barrels.forEach((b, i) => { const active = (T.id !== 'mg' && T.id !== 'flak') || u.spin || i === (tw.shotIdx || 0) % u.barrels.length; b.position.x = active ? -kick : 0; b.userData.fl.visible = active && tw.flash > 0 && !['fire', 'frost', 'archer', 'poison', 'harpoon'].includes(T.id); b.userData.fl.scale.setScalar(0.06 + tw.flash * 0.1); });
+      u.barrels.forEach((b, i) => { const active = (T.id !== 'mg' && T.id !== 'flak') || u.spin || i === (tw.shotIdx || 0) % u.barrels.length; b.position.x = active ? -kick : 0; b.userData.fl.visible = active && tw.flash > 0 && !['fire', 'frost', 'harpoon'].includes(T.id); b.userData.fl.scale.setScalar(0.06 + tw.flash * 0.1); });
       if (u.spin) u.spin.rotation.x += gdt * (tw.recoil > 0 ? 28 : 2);
       if (u.flake) u.flake.rotation.y += dt * 1.2;
       if (u.hammer) { const k2 = Math.min(1, tw.recoil || 0); u.hammer.position.y = 0.08 + (1 - k2) * 0.2; u.piston.position.y = 0.4 + (1 - k2) * 0.08; }
@@ -1520,7 +1560,7 @@
       if (u.reel) u.reel.rotation.z += gdt * (tw.recoil > 0 ? -25 : 0);
       if (u.crystal) { u.crystal.rotation.y += dt * 3; const cs2 = 1 + (tw.ramp || 1) * 0.08 * (tw.beamT > 0 ? 1 : 0); u.crystal.scale.set(0.05 * cs2, 0.07 * cs2, 0.05 * cs2); }
       if (u.bubbles) u.bubbles.forEach((b2, i) => { b2.position.y = 0.04 + ((t * 0.4 + i * 0.33) % 1) * 0.2; });
-      if (u.idleBees) u.idleBees.forEach((b2, i) => { const a = t * 2.4 + (i / u.idleBees.length) * Math.PI * 2; b2.position.set(Math.cos(a) * 0.3, 0.2 + Math.sin(t * 5 + i) * 0.05, Math.sin(a) * 0.3); b2.rotation.y = -a - Math.PI / 2; });
+      if (u.idleBees) u.idleBees.forEach((b2, i) => { const a = t * 1.3 + (i / u.idleBees.length) * Math.PI * 2; b2.position.set(Math.cos(a) * 0.22, 0.32 + Math.sin(t * 3 + i) * 0.04, Math.sin(a) * 0.22); b2.rotation.y = -a - Math.PI / 2; b2.rotation.z = -0.15; b2.userData.rotors.forEach((r2, k) => (r2.rotation.y = t * 50 + k)); });
       if (u.coin) { tw.payT = Math.max(0, (tw.payT || 0) - dt); const k3 = 1 - tw.payT; u.coin.visible = tw.payT > 0; u.coin.rotation.y += dt * 14; u.coin.position.set(-0.04, 0.3 + Math.sin(k3 * Math.PI) * 0.55, 0.24);
         u.goldM.emissive.setHex(tw.payT > 0 ? 0xc98a00 : 0x5a3800); u.cart.position.z = 0.24 + Math.sin(t * 0.8) * 0.015;
         if (tw.payT > 0.5 || Math.random() < 0.02) { u.cart.getWorldPosition(tmpV); tmpV.y += 0.25; PA.emit({ x: tmpV.x + rnd(-0.1, 0.1), y: tmpV.y, z: tmpV.z + rnd(-0.1, 0.1), vx: rnd(-0.3, 0.3), vy: rnd(0.4, 1), vz: rnd(-0.3, 0.3), life: 0.5, s0: 0.06, s1: 0.02, c0: C('#fff8e1'), c1: C('#ffb300'), a: 1 }); } }
@@ -1607,15 +1647,15 @@
     for (const s of shots) {
       let o = R3.shots.get(s);
       if (!o) {
-        if (s.kind === 'bee') { o = makeBee(); o.scale.setScalar(1.7); }
-        else if (s.kind === 'glob') o = part(G.sph, lam(0x8bc34a, { emissive: 0x1f3a08 }), 0.09, 0.09, 0.09, 0.02);
-        else if (s.kind === 'arrow') { o = new T3.Group(); const shaft = plain(G.cyl, lam(0xd7c49e), 0.012, 0.32, 0.012); shaft.rotation.z = Math.PI / 2; o.add(shaft); const hd = plain(G.cone8, METAL2, 0.025, 0.06, 0.025); hd.rotation.z = -Math.PI / 2; hd.position.x = 0.18; o.add(hd); for (const r of [0, Math.PI / 2]) { const fe = plain(G.box, lam(0xe53935), 0.06, 0.004, 0.04, false); fe.position.x = -0.14; fe.rotation.x = r; o.add(fe); } }
+        if (s.kind === 'bee') { o = makeDrone(); o.scale.setScalar(1.6); }
+        else if (s.kind === 'glob') { o = new T3.Group(); const cn = part(G.cyl, lam(0x6b7a3a), 0.045, 0.14, 0.045, 0.012); o.add(cn); const bb = plain(G.cyl, lam(0xf2c14e), 0.047, 0.025, 0.047, false); o.add(bb); const cp = plain(G.cyl, GUN, 0.03, 0.03, 0.03); cp.position.y = 0.08; o.add(cp); }
+        else if (s.kind === 'arrow') { o = new T3.Group(); const tr = plain(G.cyl, BULLETM, 0.014, 0.22, 0.014, false); tr.rotation.z = Math.PI / 2; o.add(tr); const hd = plain(G.sph, BULLETM2, 0.02, 0.02, 0.02, false); hd.position.x = 0.11; o.add(hd); }
         else o = part(G.sph, s.kind === 'mortar' ? lam(0x4e5a3a) : METAL, s.kind === 'mortar' ? 0.11 : 0.08, s.kind === 'mortar' ? 0.11 : 0.08, s.kind === 'mortar' ? 0.11 : 0.08, 0.02);
         scene.add(o); R3.shots.set(s, o); s.total = Math.hypot(s.tx - s.x, s.ty - s.y) || 1;
       }
       const k = Math.max(0, Math.min(1, 1 - Math.hypot(s.tx - s.x, s.ty - s.y) / s.total));
-      if (s.kind === 'bee') { o.position.set(WX(s.x), 0.55 + Math.sin(t * 12 + s.ph) * 0.06, WZ(s.y)); o.rotation.y = -Math.atan2(s.ty - s.y, s.tx - s.x); continue; }
-      if (s.kind === 'glob') { o.position.set(WX(s.x), 0.6 + Math.sin(k * Math.PI) * 1.3, WZ(s.y)); if (Math.random() < 0.5) PN.emit({ x: o.position.x, y: o.position.y, z: o.position.z, vx: 0, vy: -0.4, vz: 0, life: 0.4, s0: 0.06, s1: 0.03, c0: C('#9ccc65'), a: 0.8 }); continue; }
+      if (s.kind === 'bee') { o.position.set(WX(s.x), 0.6 + Math.sin(t * 6 + s.ph) * 0.05, WZ(s.y)); o.rotation.y = -Math.atan2(s.ty - s.y, s.tx - s.x); o.rotation.z = -0.3; o.userData.rotors.forEach((r2, k) => (r2.rotation.y = t * 60 + k)); continue; }
+      if (s.kind === 'glob') { o.position.set(WX(s.x), 0.6 + Math.sin(k * Math.PI) * 1.3, WZ(s.y)); o.rotation.x += dt * 9; o.rotation.y = -Math.atan2(s.ty - s.y, s.tx - s.x); if (Math.random() < 0.6) PN.emit({ x: o.position.x, y: o.position.y, z: o.position.z, vx: 0, vy: 0.1, vz: 0, life: 0.6, s0: 0.06, s1: 0.18, c0: C('#d4d8b0'), c1: C('#9ea38a'), a: 0.5 }); continue; }
       if (s.kind === 'arrow') { o.position.set(WX(s.x), 0.5 + Math.sin(k * Math.PI) * 0.15, WZ(s.y)); o.rotation.y = -Math.atan2(s.ty - s.y, s.tx - s.x); continue; }
       o.position.set(WX(s.x), 0.5 + Math.sin(k * Math.PI) * (s.kind === 'mortar' ? 2.6 : 0.9), WZ(s.y));
       if (Math.random() < 0.5) PN.emit({ x: o.position.x, y: o.position.y, z: o.position.z, vx: 0, vy: 0.1, vz: 0, life: 0.4, s0: 0.06, s1: 0.15, c0: SMOKE1, a: 0.4 });
@@ -1625,7 +1665,7 @@
     for (const f of fx) {
       if (f.kind === 'text' || f.kind === 'flame' || f.done3d) continue;
       if (!R3.fx.has(f)) { const o = makeFx(f); f.max = f.life; if (o) R3.fx.set(f, o); else f.done3d = true; continue; }
-      R3.fx.get(f).material.opacity = Math.max(0, f.life / f.max);
+      const fo = R3.fx.get(f); fo.material.opacity = Math.max(0, f.life / f.max); if (fo.userData.emp) fo.scale.setScalar(0.3 + (1 - f.life / f.max) * 2.4);
     }
     for (const [f, o] of R3.fx) if (!fx.includes(f)) { drop(o); R3.fx.delete(f); }
     // Gesprengte Felsen und Bäume verschwinden mit Trümmern
@@ -1678,7 +1718,7 @@
     if (R3.chimney && Math.random() < 0.08) { R3.chimney.getWorldPosition(tmpV); PN.emit({ x: tmpV.x, y: tmpV.y + 0.2, z: tmpV.z, vx: 0.15, vy: 0.35, vz: 0, life: 2.2, s0: 0.1, s1: 0.4, c0: C('#c9c3bb'), a: 0.4, drag: 0.98 }); }
     // Giftwolken
     for (const c of clouds) for (let i = 0; i < 2; i++) if (Math.random() < 0.5 + c.r * 0.2) { const a = Math.random() * Math.PI * 2, rr2 = Math.sqrt(Math.random()) * c.r;
-      PN.emit({ x: WX(c.x) + Math.cos(a) * rr2, y: 0.08, z: WZ(c.y) + Math.sin(a) * rr2, vx: rnd(-0.1, 0.1), vy: rnd(0.08, 0.3), vz: rnd(-0.1, 0.1), life: rnd(0.9, 1.4), s0: 0.3, s1: 0.75, c0: C(c.acid ? '#d4e157' : '#9ccc65'), c1: C(c.acid ? '#827717' : '#7b1fa2'), a: 0.55, drag: 0.96 }); }
+      PN.emit({ x: WX(c.x) + Math.cos(a) * rr2, y: 0.08, z: WZ(c.y) + Math.sin(a) * rr2, vx: rnd(-0.1, 0.1), vy: rnd(0.08, 0.3), vz: rnd(-0.1, 0.1), life: rnd(0.9, 1.4), s0: 0.3, s1: 0.75, c0: C(c.acid ? '#eeff41' : '#cddc39'), c1: C(c.acid ? '#827717' : '#7c8562'), a: 0.5, drag: 0.96 }); }
     for (const w of walls) if (w.fixing && Math.random() < 0.12) PA.emit({ x: WX(w.x) + 0.5 + rnd(-0.25, 0.25), y: rnd(0.15, 0.5), z: WZ(w.y) + 0.5 + rnd(-0.2, 0.2), vx: rnd(-0.8, 0.8), vy: rnd(0.5, 1.5), vz: rnd(-0.8, 0.8), life: 0.3, s0: 0.05, s1: 0.01, c0: C('#fff8e1'), c1: C('#ffb300'), a: 1, grav: 5 });
     PA.update(gdt); PN.update(gdt);
     // Minen und Barrikaden
@@ -2028,19 +2068,19 @@
         case 'lose': tone('sawtooth', 220, 55, 1.2, 0.12); noise(1, 0.15, 'lowpass', 600, 80, 0.7); break;
         case 'plane': noise(1.4, 0.18, 'bandpass', 300, 1400, 3); tone('sawtooth', 70, 95, 1.3, 0.05); noise(0.5, 0.12, 'highpass', 2000, 800, 1, 0.75); break;
         case 'flak': tone('sine', 120, 50, 0.18, 0.25); noise(0.22, 0.3, 'lowpass', 1200, 200, 0.8); noise(0.35, 0.15, 'bandpass', 600, 250, 1, 0.12); break;
-        case 'archer': tone('triangle', 520, 180, 0.12, 0.08); noise(0.1, 0.12, 'bandpass', 1500, 600, 3); break;
-        case 'tesla': tone('sawtooth', 90, 1400, 0.12, 0.06); noise(0.2, 0.15, 'highpass', 4000, 1500, 2); tone('square', 60, 55, 0.2, 0.05); break;
+        case 'archer': noise(0.05, 0.24, 'bandpass', 2600, 1100, 1.3); tone('square', 240, 80, 0.035, 0.05); noise(0.05, 0.16, 'bandpass', 2400, 1000, 1.3, 0.07); break;
+        case 'tesla': tone('sine', 1800, 120, 0.25, 0.07); noise(0.2, 0.15, 'highpass', 4000, 1500, 2); tone('square', 60, 55, 0.2, 0.05); break;
         case 'mortar': tone('sine', 150, 60, 0.25, 0.3); noise(0.3, 0.3, 'lowpass', 500, 120, 0.8); break;
         case 'wallbreak': noise(0.5, 0.4, 'bandpass', 900, 200, 1); tone('square', 120, 50, 0.3, 0.08); break;
         case 'spit': noise(0.25, 0.15, 'bandpass', 500, 1500, 4); tone('sine', 300, 120, 0.2, 0.06); break;
         case 'summon': tone('triangle', 200, 800, 0.4, 0.08); noise(0.4, 0.1, 'highpass', 2000, 5000, 2); break;
         case 'fuse': noise(0.85, 0.12, 'highpass', 3500, 6000, 1.5); break;
-        case 'poison': tone('sine', 300, 180, 0.15, 0.08); noise(0.15, 0.08, 'bandpass', 800, 400, 2); break;
-        case 'splat': noise(0.3, 0.18, 'lowpass', 900, 200, 2); tone('sine', 220, 90, 0.2, 0.08); break;
+        case 'poison': tone('sine', 170, 55, 0.2, 0.25); noise(0.15, 0.2, 'lowpass', 900, 200, 1); break;
+        case 'splat': noise(0.25, 0.2, 'lowpass', 1200, 300, 1); noise(1.1, 0.1, 'bandpass', 3000, 1200, 0.8, 0.05); break;
         case 'stomp': tone('sine', 80, 30, 0.35, 0.4); noise(0.35, 0.35, 'lowpass', 500, 60, 0.8); noise(0.1, 0.12, 'bandpass', 2000, 800, 2); break;
         case 'laser': tone('sawtooth', 880, 860, 0.26, 0.025); tone('sine', 1760, 1700, 0.26, 0.02); break;
         case 'harpoon': noise(0.12, 0.2, 'bandpass', 1800, 700, 2); tone('triangle', 420, 140, 0.25, 0.08); noise(0.4, 0.06, 'highpass', 3000, 1500, 3, 0.1); break;
-        case 'hive': noise(0.4, 0.06, 'bandpass', 250, 280, 8); tone('sawtooth', 230, 250, 0.35, 0.02); break;
+        case 'hive': noise(0.5, 0.06, 'bandpass', 1100, 1500, 5); tone('sawtooth', 190, 260, 0.45, 0.025); break;
         case 'chest': [784, 988, 1175, 1568].forEach((f, i) => tone('sine', f, f, 0.18, 0.07, i * 0.06)); noise(0.3, 0.05, 'highpass', 6000, 9000, 1, 0.1); break;
         case 'coins': [1319, 1568, 2093].forEach((f, i) => tone('triangle', f, f, 0.12, 0.06, i * 0.07)); break;
       }
