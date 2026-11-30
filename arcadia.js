@@ -164,7 +164,7 @@
       return o;
     }
     if (k === 'zombie.stars') { const o = { ...a }; for (const x in b) o[x] = Math.max(o[x] || 0, b[x] || 0); return o; }
-    if (k === 'zombie.research') return ((b && b._t) || 0) > ((a && a._t) || 0) ? b : a;
+    if (k === 'zombie.research') { const n = ((b && b._t) || 0) > ((a && a._t) || 0) ? { ...b } : { ...a }; if (a && b && a.e && a.e === b.e) n.b = Math.max(a.b || 0, b.b || 0); return n; }
     if (k === 'sol.rec') return Math.min(+a || Infinity, +b || Infinity) === Infinity ? 0 : Math.min(+a || Infinity, +b || Infinity);
     return Math.max(+a || 0, +b || 0);
   }

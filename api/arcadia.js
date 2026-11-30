@@ -45,7 +45,7 @@ function mergeVal(k, a, b) {
     return o;
   }
   if (k === 'zombie.stars') { const o = { ...a }; for (const x in b) o[x] = Math.max(o[x] || 0, b[x] || 0); return o; }
-  if (k === 'zombie.research') return (b._t || 0) > (a._t || 0) ? b : a;
+  if (k === 'zombie.research') { const n = (b._t || 0) > (a._t || 0) ? { ...b } : { ...a }; if (a.e === b.e && a.e) n.b = Math.max(a.b || 0, b.b || 0); return n; } // Startpunkt der FP: immer der höhere
   if (k === 'sol.rec') return a && b ? Math.min(a, b) : a || b;
   return Math.max(a, b);
 }
@@ -56,7 +56,7 @@ function clean(k, v) {
     return o;
   }
   if (k === 'zombie.stars') { const o = {}; if (v && typeof v === 'object') for (const x of Object.keys(v).slice(0, 10)) if (/^\d$/.test(x)) o[x] = Math.min(3, num(v[x])); return o; }
-  if (k === 'zombie.research') { const o = { _t: num(v && v._t) }; if (v && typeof v === 'object') for (const x of Object.keys(v).slice(0, 60)) if (/^[a-z]_[a-z]{2,8}$/.test(x)) o[x] = Math.min(3, Math.floor(num(v[x]))); return o; }
+  if (k === 'zombie.research') { const o = { _t: num(v && v._t) }; if (v && v.e) o.e = Math.floor(num(v.e)); if (v && v.b) o.b = Math.floor(num(v.b)); if (v && typeof v === 'object') for (const x of Object.keys(v).slice(0, 80)) if (/^[a-z]_[a-z]{2,8}$/.test(x)) o[x] = Math.min(3, Math.floor(num(v[x]))); return o; }
   if (k === 'sol.stats') return { wins: num(v && v.wins), best1: num(v && v.best1), best3: num(v && v.best3) };
   if (k === 'vier.stats' || k === 'ttt.stats') {
     const o = {}; if (v && typeof v === 'object') for (const x of Object.keys(v).slice(0, 30)) if (/^k\d(s\d)?$/.test(x) && v[x]) o[x] = { w: num(v[x].w), l: num(v[x].l), d: num(v[x].d) };

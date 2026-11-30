@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#4a752c">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>Zombie Defense – Arcadia</title>
-<script src="/arcadia.js?v=20"></script>
+<script src="/arcadia.js?v=21"></script>
 <link rel="icon" type="image/png" sizes="64x64" href="/icons/favicon-64.png">
 <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png">
 <link rel="manifest" href="/manifest.webmanifest">
@@ -147,7 +147,7 @@
 </div>
 <div id="tpanel" class="hidden"></div>
 <div id="research" class="hidden">
-  <div class="rhead"><b>🔬 Forschung</b><span class="fp" id="r-fp"></span><span class="grow"></span><button type="button" id="r-reset">Zurücksetzen</button><button type="button" id="r-close">✕</button></div>
+  <div class="rhead"><b>🔬 Forschung</b><span class="fp" id="r-fp"></span><span class="grow"></span><button type="button" id="r-close">✕</button></div>
   <p class="rnote" id="r-note"></p>
   <svg id="r-svg"></svg>
   <div class="rcard" id="r-card"></div>
@@ -305,7 +305,7 @@
     mk($('devwave'), DEVW.map((w) => (w === 1 ? 'Start-Welle ' : '') + w), devWave, (i) => { devWave = i; try { sessionStorage.setItem('zombie.devw', i); } catch (e) {} buildMenu(); newGame(); openMenu(); });
   }
   function buildMenu() {
-    buildDev();
+    buildDev(); researchEpoch();
     $('research-btn').textContent = '🔬 Forschung (' + fpFree() + ' FP frei)' + (rec() ? ' · im Rekord-Modus aus' : '');
     $('modeinfo').textContent = rec() ? 'Feste Einstellungen, nur hier zählen Rekorde: Karte Brezel (groß, 6 Portale) · Endlos · Normal · 250 Coins · alle Türme und Fähigkeiten frei. Gewertet wird die erreichte Welle.' : 'Eigene Einstellungen, hier werden keine Rekorde gespeichert.';
     document.querySelectorAll('.seg[data-s]').forEach((seg) => {
@@ -454,7 +454,12 @@
   const rDesc = (id, r) => (RDESC[id] ? RDESC[id](r) : id[0] === 's' ? `+${3 * r} % Feuerrate ${tName(id)}` : id[0] === 'g' ? `+${3 * r} % Reichweite ${tName(id)}` : `+${3 * r} % Schaden ${tName(id)}`);
   const research = () => get('zombie.research', {}) || {};
   const RS = (id) => (rec() ? 0 : Math.max(0, Math.min(RMAX, research()[id] | 0)));
-  const fpEarned = () => 2 * (level() - 1);
+  // Einmaliger Neustart der Forschung für alle (Epoche): Baum leer, FP nur noch für Level ab jetzt (b = Level beim Neustart)
+  const REPOCH = 1;
+  const rFresh = () => ({ _t: Date.now(), e: REPOCH, b: research().e === REPOCH ? research().b || level() : level() });
+  function researchEpoch() { const r = research(); if (r.e !== REPOCH) put('zombie.research', { _t: Date.now(), e: REPOCH, b: level() }); }
+  const fpEarned = () => 2 * Math.max(0, level() - (research().b || level()));
+  researchEpoch();
   const fpSpent = () => { const r = research(); let n = 0; for (const id in RNODES) n += (r[id] | 0) * RNODES[id].cost; return n; };
   const fpFree = () => fpEarned() - fpSpent();
   const dmgMul = (T) => 1 + 0.03 * RS('d_' + T.id) + 0.03 * RS('t_dmg');
@@ -2159,11 +2164,11 @@
     r[id] = cur + 1; r._t = Date.now(); put('zombie.research', r); sfx('upgrade'); drawResearch();
   }
   function drawResearch() {
-    if (fpFree() < 0) put('zombie.research', { _t: Date.now() }); // Kosten haben sich geändert: Punkte zurückgeben
+    researchEpoch(); if (fpFree() < 0) put('zombie.research', rFresh()); // Kosten haben sich geändert: Punkte zurückgeben
     if (!ICONS) ICONS = makeIcons();
     const r = research(), svg = $('r-svg'), NS = 'http://www.w3.org/2000/svg';
     $('r-fp').textContent = fpFree() + ' FP frei'; $('research-btn').textContent = '🔬 Forschung (' + fpFree() + ' FP frei)';
-    $('r-note').textContent = (rec() ? 'Im Rekord-Modus ist Forschung aus, damit es für alle fair bleibt. ' : '') + 'Pro Spiel-Level bekommst du 2 Forschungspunkte (FP). Tippe ein Modul an. Ziehen verschiebt, Mausrad oder zwei Finger zoomen.';
+    $('r-note').textContent = (rec() ? 'Im Rekord-Modus ist Forschung aus, damit es für alle fair bleibt. ' : '') + 'Für jedes neue Spiel-Level bekommst du 2 Forschungspunkte (FP). Tippe ein Modul an. Ziehen verschiebt, Mausrad oder zwei Finger zoomen.';
     let h = '';
     // Linien: HQ → erste Ebene, Vorgänger → Nachfolger
     for (const id in RNODES) { const n = RNODES[id], [x, y] = rLay[id], [px, py] = n.par ? rLay[n.par] : [0, 0], on = n.par ? (r[n.par] | 0) > 0 : true;
@@ -2212,8 +2217,7 @@
   })();
   $('research-btn').onclick = () => { rSel = null; $('research').classList.remove('hidden'); drawResearch(); };
   $('r-close').onclick = () => { $('research').classList.add('hidden'); buildMenu(); };
-  $('r-reset').onclick = () => { if (!fpSpent()) return; if (!confirm('Alle Forschung zurücksetzen? Du bekommst alle FP zurück.')) return; put('zombie.research', { _t: Date.now() }); sfx('sell'); drawResearch(); };
-  addEventListener('arcadia:save', () => { if (!$('research').classList.contains('hidden')) drawResearch(); });
+  addEventListener('arcadia:save', () => { researchEpoch(); if (!$('research').classList.contains('hidden')) drawResearch(); });
 
   // ---------- Menü ----------
   const menuOpen = () => !$('menu').classList.contains('hidden');
