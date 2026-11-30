@@ -89,6 +89,10 @@
   #tpanel .acts { display: flex; gap: 6px; margin-top: 8px; }
   #tpanel .acts button { flex: 1; border: 0; border-radius: 10px; padding: 9px 4px; font: 700 14px 'Fredoka', sans-serif; cursor: pointer; background: #e3efd3; color: #203018; }
   #tpanel .acts button.up { background: #3f6ff0; color: #fff; } #tpanel .acts button:disabled { opacity: .45; cursor: default; }
+  .chipm { padding: 4px 10px; border-radius: 99px; background: #ffd54f; color: #5d4300; font-weight: 700; font-size: 14px; }
+  .ztab { margin: 8px 0 4px; font-size: 13px; } .ztab summary { cursor: pointer; font-weight: 700; color: var(--hud); padding: 6px 2px; }
+  .ztab table { width: 100%; border-collapse: collapse; margin: 4px 0 8px; } .ztab th { text-align: left; color: var(--muted); font-weight: 600; padding: 4px 3px; }
+  .ztab td { padding: 5px 3px; border-top: 1px solid var(--soft-2); } .ztab td.n { text-align: right; font-weight: 700; }
   .prog { margin: 6px 0 4px; padding: 10px 12px; border-radius: 14px; background: var(--soft); }
   .prog .t { display: flex; justify-content: space-between; font-weight: 600; font-size: 15px; }
   .prog .b { height: 8px; border-radius: 8px; background: #d5e6c3; margin: 6px 0 4px; overflow: hidden; } .prog .b i { display: block; height: 100%; background: #43a047; border-radius: 8px; }
@@ -101,6 +105,7 @@
     <div class="stat" title="Coins"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="#ffca28"/><circle cx="12" cy="12" r="6" fill="none" stroke="#e0a800" stroke-width="2"/></svg><span id="coins">0</span></div>
     <div class="stat" title="Leben des Hauses"><svg viewBox="0 0 24 24"><path d="M12 21s-8-5.3-8-11a4.5 4.5 0 0 1 8-2.8A4.5 4.5 0 0 1 20 10c0 5.7-8 11-8 11z" fill="#ef5350"/></svg><span id="lives">20</span></div>
     <div class="stat" title="Welle"><svg viewBox="0 0 24 24"><path d="M3 15c3 0 3-4 6-4s3 4 6 4 3-4 6-4" fill="none" stroke="#80deea" stroke-width="3" stroke-linecap="round"/></svg><span id="wave">0</span></div>
+    <div class="chipm" id="mult" title="Coins pro Kill ab Welle 30" style="display:none"></div>
     <div class="grow"></div>
     <button class="hbtn" id="speed" type="button" title="Tempo (F)">1×</button>
     <button class="hbtn go" id="next" type="button" title="Nächste Welle (Leertaste)">Welle starten</button>
@@ -118,6 +123,7 @@
     <h1>Zombie Defense</h1>
     <p class="result" id="result"></p>
     <div class="prog" id="prog"></div>
+    <details class="ztab" id="ztab"><summary>Zombies &amp; Belohnungen</summary><div id="ztab-in"></div></details>
     <div class="row"><label>Modus</label><div class="seg" data-s="mode"></div><p class="modeinfo" id="modeinfo"></p></div>
     <div class="row"><label>Karte</label><div class="seg" data-s="map"></div></div>
     <div class="row"><label>Spielart</label><div class="seg" data-s="art"></div></div>
@@ -224,6 +230,15 @@
       });
     });
     const xp = get('zombie.xp', 0), L = levelOf(xp), a = lvlXp(L), b = lvlXp(L + 1), nx = UNLOCKS.find(([l]) => l > L);
+    const ZN = { normal: ['Normal', '–'], runner: ['Läufer', 'sehr schnell'], tank: ['Panzer', 'Rüstung, langsam'], bat: ['Fledermaus', 'fliegt übers Feld'], boss: ['Boss', 'jede 10. Welle, zerfällt in Läufer'] };
+    $('ztab-in').innerHTML = `<table><tr><th>Zombie</th><th>Leben</th><th>Besonderheit</th><th>Coins</th><th>XP</th><th>ab</th></tr>${Object.entries(ZT).map(([k, Z]) => `<tr><td>${ZN[k][0]}</td><td class="n">${Z.hp}</td><td>${ZN[k][1]}</td><td class="n">${Z.coin}</td><td class="n">${Z.xp}</td><td class="n">${k === 'boss' ? '10' : Z.from}</td></tr>`).join('')}</table>
+      <table><tr><th>Bonus</th><th>Coins</th></tr>
+        <tr><td>Welle geschafft</td><td class="n">20 + 2 × Welle</td></tr>
+        <tr><td>Welle früher starten</td><td class="n">+1 pro übrige Sekunde (max. 15)</td></tr>
+        <tr><td>Ab Welle 30: Kills</td><td class="n">× (1 + 0,12 pro Welle über 29), max. ×4</td></tr>
+        <tr><td>Ab Welle 30: Welle geschafft</td><td class="n">+10 pro Welle über 29</td></tr>
+        <tr><td>Boss-Welle ab 40</td><td class="n">+100</td></tr>
+        <tr><td>Zombie-Leben</td><td class="n">+12 % pro Welle</td></tr></table>`;
     $('prog').innerHTML = `<div class="t"><span>Spiel-Level ${L}</span><span>${xp - a} / ${b - a} XP</span></div><div class="b"><i style="width:${Math.round(((xp - a) / (b - a)) * 100)}%"></i></div>
       <div class="n">${nx ? 'Nächste Freischaltung: <b>' + nx[1] + '</b> ab Level ' + nx[0] : 'Alles freigeschaltet!'} · Neue Karten: Kampagne der vorigen Karte schaffen.</div>`;
   }
@@ -254,6 +269,10 @@
   }
   const isPath = (x, y) => pathCells.has(y * COLS + x);
   const canBuild = (x, y) => x >= 1 && y >= 0 && x < COLS && y < ROWS && !isPath(x, y) && !deco.has(y * COLS + x) && !(x === HOUSE[0] && y === HOUSE[1]) && !towers.some((tw) => tw.x === x && tw.y === y);
+
+  // ---------- Belohnungen: ab Welle 30 mehr Geld, damit es schaffbar bleibt ----------
+  const coinMult = () => (wave >= 30 ? Math.min(4, 1 + 0.12 * (wave - 29)) : 1);
+  const waveBonus = (w) => 20 + w * 2 + (w >= 30 ? 10 * (w - 29) : 0) + (w >= 40 && w % 10 === 0 ? 100 : 0);
 
   // ---------- Wellen ----------
   function makeWave(n) {
@@ -292,7 +311,8 @@
   }
   function kill(z) {
     z.dead = true; const Z = ZT[z.type];
-    coins += Z.coin; earnedXp += Z.xp; addXp(Z.xp);
+    const gain = Math.round(Z.coin * coinMult()); coins += gain; earnedXp += Z.xp; addXp(Z.xp);
+    if (wave >= 30 || z.type === 'boss') floatText('+' + gain, z.x, z.y - 0.3, '#ffd54f');
     for (let i = 0; i < 8; i++) fx.push({ kind: 'bit', x: z.x, y: z.y, vx: (Math.random() - 0.5) * 3, vy: (Math.random() - 0.5) * 3, life: 0.5, c: Z.col });
     if (z.type === 'boss') { sfx('bossdie'); for (let i = 0; i < 4; i++) { spawnZombie('runner'); const r = zombies[zombies.length - 1]; Object.assign(r, { path: z.path, seg: z.seg, x: z.x + (Math.random() - 0.5) * 0.4, y: z.y + (Math.random() - 0.5) * 0.4, dist: z.dist }); } }
     else sfx('die');
@@ -347,7 +367,7 @@
       spawnT -= dt;
       if (spawnQ.length && spawnT <= 0) { spawnZombie(spawnQ.shift()); spawnT = Math.max(0.3, 0.85 - wave * 0.015); }
       if (!spawnQ.length && !zombies.length) {
-        between = true; wavesCleared = wave; betweenT = 15; coins += 20 + wave * 2; floatText('Welle ' + wave + ' geschafft', COLS / 2, ROWS / 2, '#fff');
+        between = true; wavesCleared = wave; betweenT = 15; const wb = waveBonus(wave); coins += wb; floatText('+' + wb + ' Coins', COLS / 2, ROWS / 2 + 0.9, '#ffd54f'); floatText('Welle ' + wave + ' geschafft', COLS / 2, ROWS / 2, '#fff');
         if (v('art') === 'camp' && wave >= 30) return win();
         hud();
       }
@@ -451,6 +471,8 @@
     nb.textContent = state === 'ready' || wave === 0 ? 'Welle starten' : between ? 'Nächste Welle (' + Math.ceil(betweenT) + ')' : 'Welle ' + wave + ' läuft';
     nb.disabled = !between && state === 'play';
     $('speed').textContent = speed + '×';
+    $('wave').title = wave >= 30 ? 'Coins ×' + coinMult().toFixed(2).replace('.', ',') : '';
+    $('mult').textContent = wave >= 30 ? '×' + coinMult().toFixed(1).replace('.', ',') : ''; $('mult').style.display = wave >= 30 ? '' : 'none';
     document.querySelectorAll('#bar .tb[data-t]').forEach((b) => b.classList.toggle('poor', coins < TOWERS[+b.dataset.t].cost));
   }
   function buildBar() {
