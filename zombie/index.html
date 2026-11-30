@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#4a752c">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>Zombie Defense – Arcadia</title>
-<script src="/arcadia.js?v=18"></script>
+<script src="/arcadia.js?v=19"></script>
 <link rel="icon" type="image/png" sizes="64x64" href="/icons/favicon-64.png">
 <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png">
 <link rel="manifest" href="/manifest.webmanifest">
@@ -138,6 +138,7 @@
     <div class="row"><label>Start-Coins</label><div class="seg" data-s="start"></div></div>
     <div class="row"><label>Grafik</label><div class="seg" data-s="gfx"></div></div>
     <div class="row"><label>Musik</label><div class="seg" data-s="mus"></div></div>
+    <div class="row" id="devrow" style="display:none"><label>🛠 Dev-Modus</label><div class="seg" id="devseg"></div><div class="seg" id="devwave" style="margin-top:6px;flex-wrap:wrap"></div><p class="modeinfo">Alle Karten, alle Türme bis Stufe 5, unendlich Coins und Leben, Tempo bis 5×. Zählt nicht für Rekorde, XP oder Spielstand.</p></div>
     <button class="btn primary" id="resume" type="button" style="display:none;width:100%;margin-top:12px"></button>
     <div class="actions">
       <button class="btn" id="restart" type="button">Neu starten</button>
@@ -204,8 +205,11 @@
   // Reparieren: kostet je nach fehlender Haltbarkeit, höchstens 60 % des Neupreises
   const wallRepair = (w) => Math.ceil(((w.max - w.hp) / w.max) * WALLC.cost[w.lv] * 0.6);
   const wallUp = (lv) => WALLC.cost[lv + 1] - WALLC.cost[lv] + 10;
-  const maxSpeed = () => (wave >= 60 ? 5 : wave >= 50 ? 4 : 3);
-  const maxLv = () => (wave >= 25 ? 4 : wave >= 15 ? 3 : 2);
+  // Entwickler-Modus: nur für das Entwickler-Konto (Server prüft), gilt nur in diesem Tab
+  let devOk = false, dev = false, devWave = 0; const DEVW = [1, 10, 20, 30, 40, 50, 60];
+  try { dev = sessionStorage.getItem('zombie.dev') === '1'; devWave = +sessionStorage.getItem('zombie.devw') || 0; } catch (e) {}
+  const maxSpeed = () => (dev || wave >= 60 ? 5 : wave >= 50 ? 4 : 3);
+  const maxLv = () => (dev || wave >= 25 ? 4 : wave >= 15 ? 3 : 2);
   const LVWAVE = [0, 0, 0, 15, 25];
   const TARGETS = ['Erster', 'Stärkster', 'Nächster', 'Letzter'];
   const ABIL = [
@@ -246,19 +250,27 @@
   const set = {};
   const saved = get('zombie.settings', {});
   for (const k in OPTS) set[k] = Number.isInteger(saved[k]) && saved[k] < OPTS[k].val.length ? saved[k] : OPTS[k].def;
-  const rec = () => set.mode === 0;
+  const rec = () => set.mode === 0 && !dev;
   const idx = (k) => (rec() && k in REC ? REC[k] : set[k]);
   const v = (k) => OPTS[k].val[idx(k)];
   const save = () => put('zombie.settings', set);
   const stars = () => get('zombie.stars', {});
-  const mapOpen = (i) => i === 0 || (stars()[i - 1] || 0) > 0;
+  const mapOpen = (i) => dev || i === 0 || (stars()[i - 1] || 0) > 0;
   const level = () => levelOf(get('zombie.xp', 0));
   // Im Rekord-Modus ist alles freigeschaltet, damit alle gleiche Chancen haben
-  const towerOpen = (t) => (rec() || level() >= t.lvl) && wave >= (t.wave || 0);
+  const towerOpen = (t) => dev || ((rec() || level() >= t.lvl) && wave >= (t.wave || 0));
   const towerLockTxt = (t) => (!rec() && level() < t.lvl ? '🔒 Lv ' + t.lvl : 'ab Welle ' + t.wave);
-  const abilOpen = (a) => rec() || level() >= a.lvl;
+  const abilOpen = (a) => dev || rec() || level() >= a.lvl;
 
+  function buildDev() {
+    $('devrow').style.display = devOk ? '' : 'none'; if (!devOk) return;
+    const mk = (el, labels, cur, fn) => { el.innerHTML = ''; labels.forEach((l, i) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = l; b.className = i === cur ? 'on' : ''; b.onclick = () => fn(i); el.appendChild(b); }); };
+    mk($('devseg'), ['Aus', 'An'], dev ? 1 : 0, (i) => { dev = i === 1; try { sessionStorage.setItem('zombie.dev', dev ? '1' : '0'); } catch (e) {} buildMenu(); newGame(); openMenu(); });
+    $('devwave').style.display = dev ? '' : 'none';
+    mk($('devwave'), DEVW.map((w) => (w === 1 ? 'Start-Welle ' : '') + w), devWave, (i) => { devWave = i; try { sessionStorage.setItem('zombie.devw', i); } catch (e) {} buildMenu(); newGame(); openMenu(); });
+  }
   function buildMenu() {
+    buildDev();
     $('modeinfo').textContent = rec() ? 'Feste Einstellungen, nur hier zählen Rekorde: Karte Brezel (groß, 6 Portale) · Endlos · Normal · 250 Coins · alle Türme und Fähigkeiten frei. Gewertet wird die erreichte Welle.' : 'Eigene Einstellungen, hier werden keine Rekorde gespeichert.';
     document.querySelectorAll('.seg[data-s]').forEach((seg) => {
       const k = seg.dataset.s; seg.innerHTML = '';
@@ -311,11 +323,13 @@
     towers = []; zombies = []; shots = []; fx = []; mines = []; walls = []; strikes = []; blasts = []; clouds = []; chests = [];
     speed = Math.min(speed, 3); coins = v('start'); lives = 20; wave = 0; wavesCleared = 0; spawnQ = []; between = true; betweenT = 0; earnedXp = 0;
     abilCd = [0, 0, 0]; sel = null; armed = -1; buildType = -1; state = 'ready';
+    if (dev) { coins = DEVINF; lives = 20; wave = DEVW[devWave] - 1; wavesCleared = Math.max(0, wave); }
     hideTPanel(); hud(); buildBar(); resize(); buildMap3D();
   }
   const isPath = (x, y) => pathCells.has(y * COLS + x);
   const canBuild = (x, y) => x >= 1 && y >= 0 && x < COLS && y < ROWS && !isPath(x, y) && !deco.has(y * COLS + x) && !(x === HOUSE[0] && y === HOUSE[1]) && !towers.some((tw) => tw.x === x && tw.y === y) && !chests.some((c) => c.x === x && c.y === y);
 
+  const DEVINF = 1e9;
   // ---------- Belohnungen: ab Welle 30 mehr Geld, damit es schaffbar bleibt ----------
   const coinMult = () => (wave >= 30 ? Math.min(4, 1 + 0.12 * (wave - 29)) : 1);
   const waveBonus = (w) => 20 + w * 2 + (w >= 30 ? 10 * (w - 29) : 0) + (w >= 40 && w % 10 === 0 ? 100 : 0);
@@ -377,6 +391,7 @@
     hud();
   }
   function addXp(n) {
+    if (dev) return;
     const before = level(); put('zombie.xp', get('zombie.xp', 0) + n); const after = level();
     if (after > before) { const u = UNLOCKS.filter(([l]) => l === after).map(([, n2]) => n2); toastMsg = { text: 'Spiel-Level ' + after + (u.length ? ' · Neu: ' + u.join(', ') : ''), t: 3 }; sfx('level'); buildBar(); }
   }
@@ -601,13 +616,13 @@
     fx.push({ kind: 'boom', x, y, r, life: 0.35 }); sfx(big ? 'bigboom' : 'boom');
   }
   function reach(z) {
-    z.dead = true; lives -= z.type === 'boss' ? 5 : 1; shake = 0.25; sfx('house'); hud();
+    z.dead = true; if (!dev) lives -= z.type === 'boss' ? 5 : 1; shake = 0.25; sfx('house'); hud();
     if (lives <= 0) { lives = 0; gameOver(); }
   }
   let shake = 0;
   function floatText(text, x, y, c) { fx.push({ kind: 'text', text, x, y, c, life: 1.6 }); }
 
-  function endXp() { window.Arcadia && Arcadia.xp(Math.min(120, 5 + wavesCleared * 3), 'Zombie Defense'); }
+  function endXp() { if (dev) return; window.Arcadia && Arcadia.xp(Math.min(120, 5 + wavesCleared * 3), 'Zombie Defense'); }
   function gameOver() {
     clearSave(); state = 'over'; sfx('lose'); endXp();
     if (rec()) { const r = get('zombie.rec', 0); if (wavesCleared > r) put('zombie.rec', wavesCleared); }
@@ -616,7 +631,7 @@
   function win() {
     clearSave(); state = 'won'; endXp();
     const st = lives >= 18 ? 3 : lives >= 10 ? 2 : 1, all = stars(), i = v('map');
-    all[i] = Math.max(all[i] || 0, st); put('zombie.stars', all);
+    if (!dev) { all[i] = Math.max(all[i] || 0, st); put('zombie.stars', all); }
     sfx('win');
     toastMsg = { text: 'Gewonnen! ' + '★'.repeat(st), t: 4 };
     setTimeout(() => { if (state === 'won' && !menuOpen()) openMenu(); }, 1800);
@@ -624,11 +639,12 @@
 
   // ---------- Spielstand: nach jeder Welle speichern, im Menü fortsetzen ----------
   function saveGame() {
+    if (dev) return;
     put('zombie.save', { v: 1, set: { mode: set.mode, map: set.map, art: set.art, diff: set.diff, start: set.start }, wave, wavesCleared, coins, lives,
       towers: towers.map((o) => [o.type, o.x, o.y, o.lv, o.target, o.spent, o.spec || '']), walls: walls.map((w) => [w.x, w.y, w.lv, Math.round(w.hp), w.spent]),
       mines: mines.map((m) => [m.x, m.y]), chests: chests.filter((c) => !c.open).map((c) => [c.x, c.y]), deco: [...deco.keys()], t: Date.now() });
   }
-  function clearSave() { try { localStorage.removeItem('zombie.save'); } catch (e) {} }
+  function clearSave() { if (dev) return; try { localStorage.removeItem('zombie.save'); } catch (e) {} }
   function loadGame() {
     const sv = get('zombie.save', null); if (!sv) return;
     Object.assign(set, sv.set); save(); newGame();
@@ -672,7 +688,7 @@
       coins -= a.cost; blasts.push({ x, y, k, kind: deco.get(k), t: 0 }); sfx('fuse'); hud();
     }
     else if (a.id === 'mine') { if (!isPath(x, y)) return floatText('Nur auf den Weg', x + 0.5, y + 0.5, '#ff8a80'); mines.push({ x, y }); sfx('build'); }
-    abilCd[i] = a.cd; armed = -1; buildBar();
+    abilCd[i] = dev ? Math.min(a.cd, 2) : a.cd; armed = -1; buildBar();
   }
   function placePanel(o) {
     const p = $('tpanel'), r = cv.getBoundingClientRect(), [qx, qy] = toScreen(o.x + 0.5, o.y + 0.5, 0.5), px = r.left + qx + cell * 0.5, py = r.top + qy - cell;
@@ -742,7 +758,8 @@
 
   // ---------- Anzeige ----------
   function hud() {
-    $('coins').textContent = Math.floor(coins); $('lives').textContent = lives; $('wave').textContent = wave + (v('art') === 'camp' ? '/30' : '');
+    if (dev) { coins = DEVINF; lives = 20; }
+    $('coins').textContent = dev ? '∞' : Math.floor(coins); $('lives').textContent = dev ? '∞' : lives; $('wave').textContent = wave + (v('art') === 'camp' ? '/30' : '');
     const nb = $('next');
     nb.textContent = state === 'ready' || wave === 0 ? 'Welle starten' : between ? 'Nächste Welle (' + Math.ceil(betweenT) + ')' : 'Welle ' + wave + ' läuft';
     nb.disabled = !between && state === 'play';
@@ -1861,7 +1878,7 @@
       : state === 'won' ? `<b>Gewonnen!</b> ${'★'.repeat(stars()[v('map')] || 0)} auf ${map.name}` : state === 'pause' ? 'Pause' : rec() ? `Rekord: <b>${r}</b> Wellen` : 'Freies Spiel';
     $('start').textContent = state === 'pause' ? 'Weiter' : state === 'over' || state === 'won' ? 'Nochmal' : 'Spielen';
     const sv = get('zombie.save', null), rb = $('resume');
-    rb.style.display = sv && state !== 'pause' ? '' : 'none';
+    rb.style.display = sv && state !== 'pause' && !dev ? '' : 'none';
     if (sv) rb.textContent = 'Fortsetzen – Welle ' + (sv.wave + 1) + ' · ' + MAPS[sv.set.map].name + (sv.set.mode === 0 ? ' · Rekord-Modus' : '');
     $('menu').classList.remove('hidden');
   }
@@ -2032,6 +2049,8 @@
   }
   addEventListener('resize', () => { resize(); hideTPanel(); });
   updSound(); newGame(); buildMenu(); openMenu();
+  // Entwickler-Konto? Dann Dev-Knopf im Menü zeigen
+  (async () => { try { devOk = !!(window.Arcadia && Arcadia.isDev && (await Arcadia.isDev())); } catch (e) {} if (!devOk && dev) { dev = false; newGame(); } if (menuOpen()) { buildMenu(); openMenu(); } })();
   requestAnimationFrame(frame);
 })();
 </script>

@@ -93,6 +93,7 @@ async function body(req) {
   return new Promise((ok) => { let s = ''; req.on('data', (d) => (s += d)); req.on('end', () => { try { ok(JSON.parse(s || '{}')); } catch (e) { ok({}); } }); });
 }
 
+const DEV_NAME = 'cyan032';
 module.exports = async (req, res) => {
   const send = (code, data, cache) => {
     res.statusCode = code;
@@ -128,6 +129,7 @@ module.exports = async (req, res) => {
     if (action === 'register') {
       const name = cleanName(b.name);
       if (!name) return send(400, { error: 'Dieser Name geht nicht.' });
+      if (name.toLowerCase() === DEV_NAME) return send(400, { error: 'Dieser Name ist vergeben.' });
       if (await limited('rlreg:' + ip(req), 5, 3600)) return send(429, { error: 'Zu viele neue Konten, später nochmal.' });
       let code = '';
       for (let i = 0; i < 12; i++) code += crypto.randomInt(10);
@@ -153,9 +155,12 @@ module.exports = async (req, res) => {
       const mine = {}; keys.forEach((k, i) => { if (scores[i] !== null) mine[k] = +scores[i]; });
       return send(200, { name, id: uid.slice(0, 6), scores: mine, xp: +scores[keys.length] || 0 });
     }
+    // Entwickler-Modus (Zombie Defense) nur für das Konto des Entwicklers
+    if (action === 'dev') return send(200, { dev: name.toLowerCase() === DEV_NAME });
     if (action === 'rename') {
       const n = cleanName(b.name);
       if (!n) return send(400, { error: 'Dieser Name geht nicht.' });
+      if (n.toLowerCase() === DEV_NAME && name.toLowerCase() !== DEV_NAME) return send(400, { error: 'Dieser Name ist vergeben.' });
       await redis([['HSET', 'u:' + uid, 'name', n], ['HSET', 'names', uid, n]]);
       return send(200, { name: n });
     }

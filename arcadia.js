@@ -50,6 +50,8 @@
       await A.sync(true);
       return j;
     },
+    // fragt den Server, ob dieses Konto der Entwickler ist (Name allein reicht nicht, der Code muss stimmen)
+    async isDev() { if (!A.code || A.name.toLowerCase() !== 'cyan032') return false; try { return !!(await api({ action: 'dev', code: A.code })).dev; } catch (e) { return false; } },
     async rename(name) {
       const j = await api({ action: 'rename', code: A.code, name });
       put('arcadia.name', j.name); return j;
