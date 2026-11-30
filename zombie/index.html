@@ -590,10 +590,26 @@
   // ================= 3D-Darstellung (three.js) =================
   // Spiel-Logik rechnet im Raster (x = Spalte, y = Zeile). In 3D: X = x − 8, Z = y − 5, Y = Höhe.
   const T3 = window.THREE;
+  // ---------- Speicher freigeben ----------
+  // Geteilte Geometrien und Materialien werden markiert und nie gelöscht; alles andere wird beim Entfernen freigegeben,
+  // sonst wächst der Grafikspeicher mit jedem Schuss und jedem Zombie, bis der Browser den Tab schließt.
+  const markShared = (...xs) => xs.forEach((x) => { if (x) { x.userData = x.userData || {}; x.userData.shared = true; } });
+  function disposeObj(o) {
+    o.traverse((c) => {
+      if (c.geometry && !c.geometry.userData.shared) c.geometry.dispose();
+      const ms = Array.isArray(c.material) ? c.material : c.material ? [c.material] : [];
+      for (const m of ms) if (!m.userData.shared) { if (m.map && !m.map.userData?.shared) m.map.dispose(); m.dispose(); }
+    });
+  }
+  function drop(o) { if (!o) return; if (o.parent) o.parent.remove(o); disposeObj(o); }
   const gl = $('gl');
   const renderer = new T3.WebGLRenderer({ canvas: gl, antialias: true });
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = T3.PCFSoftShadowMap;
   const scene = new T3.Scene();
+  // Falls der Browser die Grafik trotzdem zurücksetzt: pausieren und sauber neu aufbauen statt abzustürzen
+  gl.addEventListener('webglcontextlost', (e) => { e.preventDefault(); if (state === 'play') openMenu(); toastMsg = { text: 'Grafik wird neu geladen …', t: 3 }; });
+  gl.addEventListener('webglcontextrestored', () => { try { buildMap3D(); } catch (x) {} });
+  if (/zdebug/.test(location.search)) window.__zinfo = () => ({ geo: renderer.info.memory.geometries, tex: renderer.info.memory.textures, calls: renderer.info.render.calls, prog: renderer.info.programs.length });
   const camera = new T3.PerspectiveCamera(36, 1.6, 0.5, 200);
   // weiches, ruhiges Licht
   scene.add(new T3.HemisphereLight(0xfff3e0, 0x6f7d52, 0.72));
@@ -609,7 +625,7 @@
     night:  { grass: '#4f6b47', grass2: '#4a6542', dirt: '#7a644a', dirt2: '#715c43', edge: '#4d3d2b', bg: '#34482f', side: '#3f5639', bush: '#3d5a37' },
   };
   const lam = (c, o = {}) => new T3.MeshLambertMaterial(Object.assign({ color: c }, o));
-  const OUT = new T3.MeshBasicMaterial({ color: 0x3a2a1e, side: T3.BackSide });
+  const OUT = new T3.MeshBasicMaterial({ color: 0x3a2a1e, side: T3.BackSide }); OUT.userData.shared = true;
   // abgerundeter Würfel (Kanten weich): Eckpunkte eines unterteilten Würfels auf eine Kugelhülle ziehen
   function roundedBox(r = 0.2, seg = 5) {
     const g = new T3.BoxGeometry(1, 1, 1, seg, seg, seg), p = g.attributes.position, v = new T3.Vector3(), inner = new T3.Vector3();
@@ -624,6 +640,7 @@
     cone: new T3.ConeGeometry(1, 1, 4), cone8: new T3.ConeGeometry(1, 1, 14), oct: new T3.OctahedronGeometry(1, 0), ring: new T3.RingGeometry(0.96, 1, 64), disc: new T3.CircleGeometry(1, 40),
     hemi: new T3.SphereGeometry(1, 20, 12, 0, Math.PI * 2, 0, Math.PI / 2), torus: new T3.TorusGeometry(1, 0.18, 8, 24),
   };
+  for (const k in G) G[k].userData.shared = true;
   // Teil mit dunkler Kontur (wie im Comic-Stil)
   function part(geo, m, sx, sy, sz, outline = 0.05) {
     const g = new T3.Group(), o = new T3.Mesh(geo, m); o.scale.set(sx, sy, sz); o.castShadow = true; o.receiveShadow = true; g.add(o);
@@ -646,7 +663,7 @@
     }
     const t = new T3.CanvasTexture(c); return t;
   }
-  const BADGE = { ice: new T3.MeshBasicMaterial({ map: badgeTex('ice') }), fire: new T3.MeshBasicMaterial({ map: badgeTex('fire') }) };
+  const BADGE = { ice: new T3.MeshBasicMaterial({ map: badgeTex('ice') }), fire: new T3.MeshBasicMaterial({ map: badgeTex('fire') }) }; markShared(BADGE.ice, BADGE.fire, BADGE.ice.map, BADGE.fire.map);
   function badge(kind, size) { const g = new T3.Group(); const ring = plain(G.disc, OUT, size * 1.15, size * 1.15, 1, false); ring.position.z = -0.002; g.add(ring, plain(G.disc, BADGE[kind], size, size, 1, false)); return g; }
 
   // ---------- Partikel (Flammen, Nebel, Rauch, Staub) ----------
@@ -690,10 +707,10 @@
 
   // ---------- Karte: ein Boden mit runden Erdwegen, Raster nur beim Bauen ----------
   function buildMap3D() {
-    if (mapGroup) scene.remove(mapGroup);
-    for (const k of ['towers', 'zombies', 'shots', 'fx', 'mines', 'walls', 'blasts']) { for (const o of R3[k].values()) { scene.remove(o); if (o.userData && o.userData.bar) scene.remove(o.userData.bar); if (o.userData && o.userData.laser) scene.remove(o.userData.laser); } R3[k].clear(); }
-    for (const o of R3.strikes.values()) { scene.remove(o.pl); o.bombs.forEach((bb) => scene.remove(bb.b)); } R3.strikes.clear();
-    R3.dying.forEach((d) => scene.remove(d.obj)); R3.dying = []; PA.clear(); PN.clear();
+    if (mapGroup) drop(mapGroup);
+    for (const k of ['towers', 'zombies', 'shots', 'fx', 'mines', 'walls', 'blasts']) { for (const o of R3[k].values()) { drop(o); if (o.userData && o.userData.bar) drop(o.userData.bar); if (o.userData && o.userData.laser) drop(o.userData.laser); } R3[k].clear(); }
+    for (const o of R3.strikes.values()) { drop(o.pl); o.bombs.forEach((bb) => drop(bb.b)); } R3.strikes.clear();
+    R3.dying.forEach((d) => drop(d.obj)); R3.dying = []; PA.clear(); PN.clear();
     const P = PAL[map.world]; mapGroup = new T3.Group(); scene.add(mapGroup);
     scene.background = new T3.Color(P.bg);
     // Bodentextur zeichnen
@@ -761,7 +778,7 @@
     for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); const key = v.x.toFixed(3) + v.y.toFixed(3) + v.z.toFixed(3); if (!seen.has(key)) seen.set(key, 0.78 + r() * 0.36); const f = seen.get(key); p.setXYZ(i, v.x * f, v.y * f * (v.y > 0 ? 0.85 : 0.6), v.z * f); }
     g.computeVertexNormals(); return g;
   }
-  const ROCKM = [lam(0x9c9a92, { flatShading: true }), lam(0x8a887f, { flatShading: true }), lam(0xb3afa5, { flatShading: true })];
+  const ROCKM = [0x9c9a92, 0x8a887f, 0xb3afa5].map((c) => new T3.MeshPhongMaterial({ color: c, flatShading: true, shininess: 4 })); markShared(...ROCKM);
   function makeDeco(d, k, P) {
     const g = new T3.Group(); g.userData.kind = d;
     if (d === 'rock') {
@@ -846,7 +863,7 @@
     return o;
   }
   // Fledermaus: runder Körper, Ohren, gezackte Flügel
-  const WINGGEO = (() => { const sh = new T3.Shape(); sh.moveTo(0, 0); sh.lineTo(0.38, 0.1); sh.lineTo(0.34, -0.02); sh.lineTo(0.27, 0.03); sh.lineTo(0.22, -0.06); sh.lineTo(0.15, -0.01); sh.lineTo(0.09, -0.08); sh.lineTo(0, -0.05); sh.lineTo(0, 0); const g = new T3.ShapeGeometry(sh); g.rotateX(-Math.PI / 2); return g; })();
+  const WINGGEO = (() => { const sh = new T3.Shape(); sh.moveTo(0, 0); sh.lineTo(0.38, 0.1); sh.lineTo(0.34, -0.02); sh.lineTo(0.27, 0.03); sh.lineTo(0.22, -0.06); sh.lineTo(0.15, -0.01); sh.lineTo(0.09, -0.08); sh.lineTo(0, -0.05); sh.lineTo(0, 0); const g = new T3.ShapeGeometry(sh); g.rotateX(-Math.PI / 2); g.userData.shared = true; return g; })();
   function makeBat() {
     const g = new T3.Group(), bm = lam(0x5e4b7e), wm = lam(0x7a64a3, { side: T3.DoubleSide });
     const body = part(G.sph, bm, 0.13, 0.12, 0.13); g.add(body);
@@ -862,6 +879,7 @@
   // ---------- Geschütztürme: eigene Form je Art, wachsen mit jeder Stufe ----------
   const STONE = lam(0xd9d0c1), STONE2 = lam(0xbdb3a3), METAL = lam(0x3d434a), METAL2 = lam(0x5d656e), GUN = lam(0x2e3338), GOLD = lam(0xf2c14e), OLIVE = lam(0x5f6b3a), WOOD = lam(0x8a6a48), WOOD2 = lam(0x6e5236);
   const FLASH = new T3.MeshBasicMaterial({ color: 0xfff1a8, transparent: true, opacity: 0.95 });
+  markShared(STONE, STONE2, METAL, METAL2, GUN, GOLD, OLIVE, WOOD, WOOD2, FLASH);
   // 3D-Schneeflocke aus feinen Stäben
   function snowflake(size, m) {
     const g = new T3.Group();
@@ -1019,7 +1037,7 @@
     g.userData = u; g.scale.setScalar(towerScale(lv));
     g.position.set(WX(tw.x) + 0.5, 0, WZ(tw.y) + 0.5); if (!noScene) scene.add(g); return g;
   }
-  function removeTower(g) { scene.remove(g); if (g.userData.laser) scene.remove(g.userData.laser); }
+  function removeTower(g) { drop(g); if (g.userData.laser) drop(g.userData.laser); }
 
   // ---------- Zombies: knuffige Blockfiguren mit Kontur, ohne Gesicht ----------
   const ZSTYLE = {
@@ -1149,15 +1167,15 @@
       const k = Math.max(0, z.hp / z.max); u.barFg.scale.x = 0.4 * k; u.barFg.position.x = -0.2 * (1 - k);
     }
     for (const [z, g] of R3.zombies) if (!zombies.includes(z)) {
-      R3.zombies.delete(z); if (g.userData.bar) scene.remove(g.userData.bar);
+      R3.zombies.delete(z); if (g.userData.bar) drop(g.userData.bar);
       if (z.hp <= 0) { R3.dying.push({ obj: g, t: 0, fly: !!g.userData.fly }); for (let i = 0; i < 10; i++) PN.emit({ x: g.position.x, y: 0.2, z: g.position.z, vx: rnd(-0.8, 0.8), vy: rnd(0.2, 1), vz: rnd(-0.8, 0.8), life: rnd(0.5, 0.9), s0: 0.12, s1: 0.4, c0: DUST, a: 0.6, drag: 0.93 }); }
-      else scene.remove(g);
+      else drop(g);
     }
     // Tod: umfallen, dann in einer Staubwolke kleiner werden
     R3.dying = R3.dying.filter((d) => {
       d.t += dt; const g = d.obj;
       if (d.fly) g.position.y -= dt * 3; else { g.rotation.z = -Math.min(Math.PI / 2, d.t * 7); if (d.t > 0.35) g.scale.setScalar(Math.max(0.01, 1 - (d.t - 0.35) * 2)); }
-      if (d.t > 0.85) { scene.remove(g); return false; } return true;
+      if (d.t > 0.85) { drop(g); return false; } return true;
     });
     // Granaten fliegen im Bogen
     for (const s of shots) {
@@ -1172,17 +1190,17 @@
       o.position.set(WX(s.x), 0.5 + Math.sin(k * Math.PI) * (s.kind === 'mortar' ? 2.6 : 0.9), WZ(s.y));
       if (Math.random() < 0.5) PN.emit({ x: o.position.x, y: o.position.y, z: o.position.z, vx: 0, vy: 0.1, vz: 0, life: 0.4, s0: 0.06, s1: 0.15, c0: SMOKE1, a: 0.4 });
     }
-    for (const [s, o] of R3.shots) if (!shots.includes(s)) { scene.remove(o); R3.shots.delete(s); }
+    for (const [s, o] of R3.shots) if (!shots.includes(s)) { drop(o); R3.shots.delete(s); }
     // Effekte
     for (const f of fx) {
       if (f.kind === 'text' || f.kind === 'flame' || f.done3d) continue;
       if (!R3.fx.has(f)) { const o = makeFx(f); f.max = f.life; if (o) R3.fx.set(f, o); else f.done3d = true; continue; }
       R3.fx.get(f).material.opacity = Math.max(0, f.life / f.max);
     }
-    for (const [f, o] of R3.fx) if (!fx.includes(f)) { scene.remove(o); R3.fx.delete(f); }
+    for (const [f, o] of R3.fx) if (!fx.includes(f)) { drop(o); R3.fx.delete(f); }
     // Gesprengte Felsen und Bäume verschwinden mit Trümmern
     for (const [k, o] of R3.deco) if (!deco.has(k)) {
-      mapGroup.remove(o); R3.deco.delete(k);
+      drop(o); R3.deco.delete(k);
       const cx = WX(k % COLS) + 0.5, cz = WZ(Math.floor(k / COLS)) + 0.5;
       for (let i = 0; i < 26; i++) { const a = Math.random() * Math.PI * 2, sp = rnd(0.8, 2.6); PN.emit({ x: cx, y: 0.25, z: cz, vx: Math.cos(a) * sp, vy: rnd(1.5, 4), vz: Math.sin(a) * sp, life: rnd(0.6, 1.1), s0: rnd(0.07, 0.14), s1: 0.05, c0: C(o.userData.kind === 'tree' ? '#8a6a48' : '#9c9a92'), a: 1, grav: 9 }); }
       for (let i = 0; i < 12; i++) PN.emit({ x: cx + rnd(-0.3, 0.3), y: 0.2, z: cz + rnd(-0.3, 0.3), vx: rnd(-0.4, 0.4), vy: rnd(0.3, 0.9), vz: rnd(-0.4, 0.4), life: rnd(0.9, 1.4), s0: 0.3, s1: 0.9, c0: DUST, a: 0.5, drag: 0.94 });
@@ -1190,7 +1208,7 @@
     // Dynamit: Stange liegt am Ziel, Zündschnur sprüht Funken
     for (const bl of blasts) { let o = R3.blasts.get(bl); if (!o) { o = makeDynamite(); o.position.set(WX(bl.x) + 0.72, 0, WZ(bl.y) + 0.72); scene.add(o); R3.blasts.set(bl, o); }
       o.visible = !bl.done; if (!bl.done) { o.localToWorld(tmpV.copy(o.userData.spark)); for (let i = 0; i < 2; i++) PA.emit({ x: tmpV.x, y: tmpV.y, z: tmpV.z, vx: rnd(-0.8, 0.8), vy: rnd(0.4, 1.4), vz: rnd(-0.8, 0.8), life: 0.25, s0: 0.05, s1: 0.01, c0: FIRE0, c1: FIRE1, a: 1, grav: 3 }); } }
-    for (const [bl, o] of R3.blasts) if (!blasts.includes(bl)) { scene.remove(o); R3.blasts.delete(bl); }
+    for (const [bl, o] of R3.blasts) if (!blasts.includes(bl)) { drop(o); R3.blasts.delete(bl); }
     // Luftschlag: Flugzeug fliegt über das Ziel und wirft drei Bomben
     for (const st of strikes) {
       let o = R3.strikes.get(st);
@@ -1200,22 +1218,22 @@
       if (st.t > 0.7 && !o.bombs.length) for (const off of [-0.7, 0, 0.7]) { const b = part(G.cyl, METAL, 0.05, 0.18, 0.05, 0.02); b.rotation.z = Math.PI / 2; scene.add(b); o.bombs.push({ b, off }); }
       for (const bb of o.bombs) { const f = Math.min(1, (st.t - 0.7) / 0.35); bb.b.position.set(WX(st.x + bb.off), 3.1 * (1 - f * f), WZ(st.y)); bb.b.rotation.z = Math.PI / 2 - f * 1.3; bb.b.visible = f < 1; }
     }
-    for (const [st, o] of R3.strikes) if (!strikes.includes(st)) { scene.remove(o.pl); o.bombs.forEach((bb) => scene.remove(bb.b)); R3.strikes.delete(st); }
+    for (const [st, o] of R3.strikes) if (!strikes.includes(st)) { drop(o.pl); o.bombs.forEach((bb) => drop(bb.b)); R3.strikes.delete(st); }
     // Rauch aus dem Schornstein
     if (R3.chimney && Math.random() < 0.08) { R3.chimney.getWorldPosition(tmpV); PN.emit({ x: tmpV.x, y: tmpV.y + 0.2, z: tmpV.z, vx: 0.15, vy: 0.35, vz: 0, life: 2.2, s0: 0.1, s1: 0.4, c0: C('#c9c3bb'), a: 0.4, drag: 0.98 }); }
     PA.update(gdt); PN.update(gdt);
     // Minen und Barrikaden
     for (const m of mines) { let o = R3.mines.get(m); if (!o) { o = makeMine(); o.position.set(WX(m.x) + 0.5, 0, WZ(m.y) + 0.5); scene.add(o); R3.mines.set(m, o); } o.userData.l.visible = (t * 3) % 1 < 0.5; }
-    for (const [m, o] of R3.mines) if (!mines.includes(m)) { scene.remove(o); R3.mines.delete(m); }
+    for (const [m, o] of R3.mines) if (!mines.includes(m)) { drop(o); R3.mines.delete(m); }
     for (const w of walls) {
       let o = R3.walls.get(w);
-      if (o && o.userData.lv !== w.lv) { scene.remove(o); scene.remove(o.userData.bar); o = null; }
+      if (o && o.userData.lv !== w.lv) { drop(o); drop(o.userData.bar); o = null; }
       if (!o) { o = makeWall(w.lv); o.userData.lv = w.lv; o.position.set(WX(w.x) + 0.5, 0, WZ(w.y) + 0.5); const along = isPath(w.x - 1, w.y) || isPath(w.x + 1, w.y); o.rotation.y = along ? Math.PI / 2 : 0; scene.add(o); R3.walls.set(w, o);
         const bg = plain(G.rbox2, new T3.MeshBasicMaterial({ color: 0x3a2a1e }), 0.6, 0.05, 0.08, false), fg = plain(G.rbox2, new T3.MeshBasicMaterial({ color: 0xffca28 }), 0.56, 0.06, 0.05, false); o.userData.bar = new T3.Group(); o.userData.bar.add(bg, fg); o.userData.barFg = fg; o.userData.bar.position.set(o.position.x, 0.75, o.position.z - 0.2); scene.add(o.userData.bar); }
       const k = Math.max(0, w.hp / w.max); o.userData.bar.visible = k < 0.999; o.userData.barFg.scale.x = 0.56 * k; o.userData.barFg.position.x = -0.28 * (1 - k);
       o.position.x = WX(w.x) + 0.5 + (zombies.some((z) => z.hitting && Math.floor(z.x) === w.x && Math.floor(z.y) === w.y) ? Math.sin(t * 40) * 0.015 : 0); // wackelt bei Schlägen
     }
-    for (const [w, o] of R3.walls) if (!walls.includes(w)) { scene.remove(o); scene.remove(o.userData.bar); R3.walls.delete(w); for (let i = 0; i < 16; i++) PN.emit({ x: o.position.x, y: 0.3, z: o.position.z, vx: rnd(-1.5, 1.5), vy: rnd(1, 3), vz: rnd(-1.5, 1.5), life: 0.8, s0: 0.08, s1: 0.04, c0: C(o.userData.lv === 3 ? '#7f8a94' : o.userData.lv === 2 ? '#9e9a90' : '#a77b55'), a: 1, grav: 8 }); }
+    for (const [w, o] of R3.walls) if (!walls.includes(w)) { drop(o); drop(o.userData.bar); R3.walls.delete(w); for (let i = 0; i < 16; i++) PN.emit({ x: o.position.x, y: 0.3, z: o.position.z, vx: rnd(-1.5, 1.5), vy: rnd(1, 3), vz: rnd(-1.5, 1.5), life: 0.8, s0: 0.08, s1: 0.04, c0: C(o.userData.lv === 3 ? '#7f8a94' : o.userData.lv === 2 ? '#9e9a90' : '#a77b55'), a: 1, grav: 8 }); }
     // Raster nur im Bau-Modus, Vorschau und Reichweite
     R3.grid.visible = buildType >= 0;
     R3.hover.visible = false; R3.range.visible = R3.rangeFill.visible = false;
