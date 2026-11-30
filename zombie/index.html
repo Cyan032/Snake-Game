@@ -71,7 +71,7 @@
   .hbtn.go { background: #3f6ff0; box-shadow: 0 3px 0 #2b51c4; }
   #bar { display: flex; gap: 6px; padding: 8px; background: var(--hud); border-radius: 0 0 16px 16px; overflow-x: auto; }
   #frame { border-radius: 0; padding: 8px; }
-  .tb { flex: 1 0 auto; min-width: 66px; border: 0; border-radius: 12px; padding: 6px 8px 5px; background: rgba(255,255,255,.12); color: #fff; cursor: pointer;
+  .tb { flex: 1 0 auto; min-width: 54px; border: 0; border-radius: 12px; padding: 6px 8px 5px; background: rgba(255,255,255,.12); color: #fff; cursor: pointer;
     font: 600 13px 'Fredoka', sans-serif; display: flex; flex-direction: column; align-items: center; gap: 2px; position: relative; overflow: hidden; }
   .tb i { width: 22px; height: 22px; border-radius: 7px; box-shadow: inset 0 -3px 0 rgba(0,0,0,.25); }
   .wl { display: flex; flex-direction: column; gap: 3px; flex: none; }
@@ -80,6 +80,8 @@
   .tb img { width: 40px; height: 40px; margin: -4px 0 -2px; filter: drop-shadow(0 2px 2px rgba(0,0,0,.25)); }
   .tb:disabled img { filter: grayscale(1); }
   .tb small { font-size: 12px; color: #ffe082; }
+  .tb { padding: 5px 2px 4px; font-size: 11px; flex: 1 1 0; min-width: 50px; white-space: nowrap; }
+  .tb img { width: 34px; height: 34px; } .tb small { font-size: 11px; } #bar { gap: 4px; }
   .tb.on { background: #fff; color: #203018; } .tb.on small { color: #8a6d00; }
   .tb.poor small { color: #ff8a80; }
   .tb:disabled { opacity: .45; cursor: default; }
@@ -182,7 +184,18 @@
     { id: 'tesla', name: 'Tesla', color: '#29b6f6', cost: 160, up: [140, 240, 420, 650], dmg: [18, 28, 42, 64, 95], rate: [0.9, 1, 1.1, 1.25, 1.4], range: [2.6, 2.8, 3.1, 3.4, 3.7], chain: [3, 4, 5, 6, 7], air: true, lvl: 6, wave: 10 },
     { id: 'flak', name: 'Flak', color: '#546e7a', cost: 220, up: [200, 340, 560, 850], dmg: [90, 150, 230, 340, 500], rate: [2, 2.3, 2.6, 3, 3.5], range: [4.5, 5, 5.5, 6, 6.5], splash: [0.6, 0.7, 0.8, 0.9, 1.0], airOnly: true, air: true, lvl: 1, wave: 35 },
     { id: 'mortar', name: 'Mörser', color: '#6d4c41', cost: 180, up: [160, 260, 450, 700], dmg: [50, 80, 120, 180, 260], rate: [0.35, 0.4, 0.45, 0.5, 0.55], range: [6, 6.5, 7, 7.5, 8], minR: 1.5, splash: [1.3, 1.4, 1.5, 1.6, 1.8], air: false, lvl: 9, wave: 15 },
+    // Neue Türme: Gift (Schaden pro Sekunde in der Wolke), Stampfer, Werkstatt (Unterstützung), Laser (pro Sekunde), Harpune, Bienen
+    { id: 'poison', name: 'Gift', color: '#7cb342', cost: 130, up: [110, 190, 330, 520], dmg: [7, 12, 19, 30, 45], rate: [0.5, 0.55, 0.6, 0.65, 0.7], range: [2.6, 2.8, 3.1, 3.4, 3.7], splash: [0.8, 0.9, 1.0, 1.1, 1.2], air: false, lvl: 7, wave: 14 },
+    { id: 'stomp', name: 'Stampfer', color: '#8d6e63', cost: 150, up: [130, 220, 380, 600], dmg: [22, 36, 58, 90, 135], rate: [0.6, 0.65, 0.7, 0.75, 0.8], range: [1.4, 1.5, 1.6, 1.75, 1.9], air: false, lvl: 7, wave: 20 },
+    { id: 'repair', name: 'Werkstatt', color: '#ffb300', cost: 120, up: [100, 170, 290, 450], dmg: [1.5, 2.5, 3.5, 5, 7], rate: [1, 1, 1, 1, 1], range: [1.6, 1.9, 2.2, 2.5, 2.8], air: false, support: true, lvl: 8, wave: 22 },
+    { id: 'laser', name: 'Laser', color: '#e53935', cost: 240, up: [200, 340, 560, 850], dmg: [40, 64, 100, 150, 225], rate: [10, 10, 10, 10, 10], range: [3, 3.2, 3.5, 3.8, 4.1], air: true, lvl: 10, wave: 30 },
+    { id: 'harpoon', name: 'Harpune', color: '#5d7b8a', cost: 170, up: [140, 240, 400, 620], dmg: [30, 50, 80, 120, 180], rate: [0.5, 0.55, 0.6, 0.65, 0.7], range: [3.2, 3.5, 3.8, 4.1, 4.4], pull: [0.8, 1, 1.2, 1.4, 1.6], air: false, lvl: 9, wave: 26 },
+    { id: 'hive', name: 'Bienen', color: '#fbc02d', cost: 110, up: [90, 160, 280, 450], dmg: [8, 12, 18, 27, 40], rate: [1.1, 1.2, 1.3, 1.4, 1.5], range: [2.8, 3.1, 3.4, 3.7, 4], bees: [1, 1, 2, 2, 3], air: true, lvl: 8, wave: 18 },
+    // Goldmine: schießt nicht, bringt nach jeder Welle feste Coins (ohne Multiplikator), höchstens 3 Stück
+    { id: 'gold', name: 'Goldmine', color: '#f2c14e', cost: 200, up: [150, 250, 400, 600], dmg: [25, 45, 70, 100, 140], rate: [1, 1, 1, 1, 1], range: [0, 0, 0, 0, 0], air: false, support: true, eco: true, lvl: 2, wave: 5 },
   ];
+  const GOLDMAX = 3;
+  const goldIncome = () => towers.filter((o) => TOWERS[o.type].eco).reduce((a, o) => a + TOWERS[o.type].dmg[o.lv], 0);
   // Barrikaden: auf den Weg bauen, Zombies müssen sie erst zerschlagen
   const WALL = 100, WALLC = { cost: [40, 90, 160, 280], hp: [160, 420, 950, 1900], name: ['Holz', 'Verstärkt', 'Stein', 'Eisen'] }, WMAX = 3;
   // Reparieren: kostet je nach fehlender Haltbarkeit, höchstens 60 % des Neupreises
@@ -213,7 +226,7 @@
   // ---------- Fortschritt (eigene XP) ----------
   const lvlXp = (L) => 60 * L * (L - 1);
   const levelOf = (xp) => { let L = 1; while (lvlXp(L + 1) <= xp) L++; return L; };
-  const UNLOCKS = [[2, 'Luftschlag'], [3, 'Frost-Turm'], [4, 'Mine'], [5, 'Feuer-Turm'], [6, 'Tesla-Turm (ab Welle 10)'], [8, 'Sniper'], [9, 'Mörser (ab Welle 15)']];
+  const UNLOCKS = [[2, 'Luftschlag, Goldmine (ab Welle 5)'], [3, 'Frost-Turm'], [4, 'Mine'], [5, 'Feuer-Turm'], [6, 'Tesla-Turm (ab Welle 10)'], [7, 'Gift (ab Welle 14), Stampfer (ab Welle 20)'], [8, 'Sniper, Bienen (ab Welle 18), Werkstatt (ab Welle 22)'], [9, 'Mörser (ab Welle 15), Harpune (ab Welle 26)'], [10, 'Laser (ab Welle 30)']];
   // Flak (nur gegen Fledermäuse) kommt ohne Level-Sperre ab Welle 35
 
   // ---------- Einstellungen ----------
@@ -264,6 +277,7 @@
         <tr><td>Ab Welle 30: Kills</td><td class="n">× (1 + 0,12 pro Welle über 29), max. ×4</td></tr>
         <tr><td>Ab Welle 30: Welle geschafft</td><td class="n">+10 pro Welle über 29</td></tr>
         <tr><td>Boss-Welle ab 40</td><td class="n">+100</td></tr>
+        <tr><td>Goldmine (max. ${GOLDMAX}, ab Welle 5)</td><td class="n">+${TOWERS.find((T) => T.eco).dmg.join('/')} pro Welle je Stufe, ohne Multiplikator</td></tr>
         <tr><td>Zombie-Leben</td><td class="n">+12 % pro Welle</td></tr></table>`;
     $('prog').innerHTML = `<div class="t"><span>Spiel-Level ${L}</span><span>${xp - a} / ${b - a} XP</span></div><div class="b"><i style="width:${Math.round(((xp - a) / (b - a)) * 100)}%"></i></div>
       <div class="n">${nx ? 'Nächste Freischaltung: <b>' + nx[1] + '</b> ab Level ' + nx[0] : 'Alles freigeschaltet!'} · Neue Karten: Kampagne der vorigen Karte schaffen.</div>`;
@@ -271,7 +285,7 @@
 
   // ---------- Spielzustand ----------
   let map, world, pathCells, buildable, deco, towers, zombies, shots, fx, coins, lives, wave, spawnQ, spawnT, between, betweenT, state = 'ready', speed = 1, t = 0;
-  let wallLv = 0, sel = null, buildType = -1, armed = -1, abilCd = [0, 0, 0], mines, walls, strikes = [], blasts = [], wavesCleared = 0, earnedXp = 0, toastMsg = null;
+  let wallLv = 0, sel = null, buildType = -1, armed = -1, abilCd = [0, 0, 0], mines, walls, strikes = [], blasts = [], clouds = [], wavesCleared = 0, earnedXp = 0, toastMsg = null;
   function rasterize(path) {
     const cells = [];
     for (let i = 0; i < path.length - 1; i++) {
@@ -288,7 +302,7 @@
     deco = new Map(); let seed = v('map') * 97 + 13;
     const rnd = () => ((seed = (seed * 9301 + 49297) % 233280) / 233280);
     for (let i = 0; i < 16; i++) { const x = 1 + Math.floor(rnd() * (COLS - 2)), y = Math.floor(rnd() * ROWS), k = y * COLS + x, r = rnd(); if (!pathCells.has(k) && !(x === HOUSE[0] && y === HOUSE[1])) deco.set(k, r < 0.4 ? 'rock' : r < 0.8 ? 'tree' : 'bush'); }
-    towers = []; zombies = []; shots = []; fx = []; mines = []; walls = []; strikes = []; blasts = [];
+    towers = []; zombies = []; shots = []; fx = []; mines = []; walls = []; strikes = []; blasts = []; clouds = [];
     speed = Math.min(speed, 3); coins = v('start'); lives = 20; wave = 0; wavesCleared = 0; spawnQ = []; between = true; betweenT = 0; earnedXp = 0;
     abilCd = [0, 0, 0]; sel = null; armed = -1; buildType = -1; state = 'ready';
     hideTPanel(); hud(); buildBar(); resize(); buildMap3D();
@@ -368,10 +382,16 @@
     tesla: [['Überladung', '+2 Sprünge'], ['Lähmung', 'Treffer betäuben kurz']],
     flak: [['Splitterflak', '+50 % Radius'], ['Schnellfeuer', '+50 % Feuerrate']],
     mortar: [['Brandgranate', 'Getroffene brennen'], ['Erdbeben', 'verlangsamt alle Getroffenen 2 s']],
+    poison: [['Säure', 'doppelter Giftschaden, ignoriert Rüstung'], ['Großwolke', '+50 % Größe, bleibt länger']],
+    stomp: [['Beben', 'betäubt fast 1 s'], ['Schockwelle', '+40 % Reichweite']],
+    repair: [['Bollwerk', 'Barrikaden in Reichweite: −35 % Schaden'], ['Überholung', 'Türme in Reichweite +15 % Feuerrate']],
+    laser: [['Fokus', 'Aufladung bis ×6 statt ×4'], ['Prisma', 'zweiter Strahl auf ein weiteres Ziel']],
+    harpoon: [['Doppelharpune', 'trifft 2 Ziele'], ['Widerhaken', 'Gezogene bluten und sind 2 s langsam']],
+    hive: [['Killerbienen', '+60 % Schaden, Stich vergiftet'], ['Schwarm', '+2 Bienen pro Ausflug']],
   };
   const isSpec = (tw, id, w) => TOWERS[tw.type].id === id && tw.spec === w;
-  const rangeOf = (tw) => TOWERS[tw.type].range[tw.lv] * (isSpec(tw, 'fire', 'B') ? 1.4 : 1);
-  const rateOf = (tw) => TOWERS[tw.type].rate[tw.lv] * (isSpec(tw, 'mg', 'B') ? 1.6 : isSpec(tw, 'flak', 'B') ? 1.5 : 1);
+  const rangeOf = (tw) => TOWERS[tw.type].range[tw.lv] * (isSpec(tw, 'fire', 'B') || isSpec(tw, 'stomp', 'B') ? 1.4 : 1);
+  const rateOf = (tw) => TOWERS[tw.type].rate[tw.lv] * (isSpec(tw, 'mg', 'B') ? 1.6 : isSpec(tw, 'flak', 'B') ? 1.5 : 1) * (tw.boost || 1);
   const inRange = (tw, z, r) => Math.hypot(z.x - (tw.x + 0.5), z.y - (tw.y + 0.5)) <= r;
   function pickTarget(tw, T) {
     const r = rangeOf(tw);
@@ -380,12 +400,49 @@
     const by = [(a, b) => b.dist - a.dist, (a, b) => b.hp - a.hp, (a, b) => Math.hypot(a.x - tw.x - 0.5, a.y - tw.y - 0.5) - Math.hypot(b.x - tw.x - 0.5, b.y - tw.y - 0.5), (a, b) => a.dist - b.dist][tw.target];
     list.sort(by); tw._list = list; return list[0];
   }
+  // Harpune: Zombie auf seinem Weg zurückziehen
+  function pullBack(z, d) {
+    while (d > 0) {
+      const p = z.path[z.seg], tx = Math.max(0, Math.min(COLS - 1, p[0])) + 0.5, ty = Math.max(0, Math.min(ROWS - 1, p[1])) + 0.5, dx = tx - z.x, dy = ty - z.y, dist = Math.hypot(dx, dy);
+      if (dist >= d) { z.x += (dx / dist) * d; z.y += (dy / dist) * d; z.dist -= d; return; }
+      z.x = tx; z.y = ty; z.dist -= dist; d -= dist; if (z.seg === 0) return; z.seg--;
+    }
+  }
   function fire(tw) {
-    const T = TOWERS[tw.type], z = pickTarget(tw, T); if (!z) return false;
+    const T0 = TOWERS[tw.type]; if (T0.support) return false;
+    const T = T0, z = pickTarget(tw, T); if (!z) return false;
     tw.ang = Math.atan2(z.y - tw.y - 0.5, z.x - tw.x - 0.5);
     sfx(T.id); tw.recoil = 1; tw.flash = 1; tw.shotIdx = (tw.shotIdx || 0) + 1; tw.tgt = z; if (T.id === 'fire') tw.firing = 0.6;
     const d = T.dmg[tw.lv], sx = tw.x + 0.5, sy2 = tw.y + 0.5, A = tw.spec === 'A', B = tw.spec === 'B';
-    if (T.id === 'cannon') shots.push({ x: sx, y: sy2, tx: z.x, ty: z.y, sp: 7, dmg: d * (B ? 1.6 : 1), splash: T.splash[tw.lv] * (A ? 1.4 : 1), kb: B ? 0.6 : 0.35 });
+    if (T.id === 'poison') {
+      // Giftwurf: Wolke am Ziel, Schaden pro Sekunde, verhindert Heilung
+      shots.push({ kind: 'glob', x: sx, y: sy2, tx: z.x, ty: z.y, sp: 4.5, dmg: d * (A ? 2 : 1), splash: T.splash[tw.lv] * (B ? 1.5 : 1), dur: B ? 4.5 : 3, acid: A });
+    } else if (T.id === 'stomp') {
+      // Stampfer: Schlag in den Boden, alle am Boden im Umkreis, holt Gräber hoch
+      const r = rangeOf(tw);
+      for (const o of zombies) if (!o.dead && !o.fly && Math.hypot(o.x - sx, o.y - sy2) <= r) {
+        const dug = o.digging || o.digT > 0; if (dug) { o.digT = 0; o.digging = false; o.unDug = 0.6; }
+        hurt(o, d * (dug ? 2 : 1), false, 0.15); o.stun = Math.max(o.stun || 0, (A ? 0.9 : 0.3) * (o.type === 'boss' ? 0.4 : 1));
+      }
+      fx.push({ kind: 'quake', x: sx, y: sy2, r, life: 0.1 }); shake = Math.max(shake, 0.12);
+    } else if (T.id === 'laser') {
+      // Laser: Dauerstrahl, wird stärker, je länger er auf demselben Ziel bleibt
+      const same = tw.lastZ === z; tw.lastZ = z; tw.heat = same ? (tw.heat || 0) + 1 / rateOf(tw) : 0;
+      const ramp = 1 + Math.min(A ? 5 : 3, tw.heat * 0.75); tw.ramp = ramp; tw.beamT = 0.15;
+      hurt(z, (d / T.rate[tw.lv]) * ramp, false, 0, false);
+      tw.tgt2 = null; if (B) { const z2 = (tw._list || []).find((o) => o !== z); if (z2) { hurt(z2, d / T.rate[tw.lv], false, 0, false); tw.tgt2 = z2; } }
+    } else if (T.id === 'harpoon') {
+      for (const o of (A ? (tw._list || [z]).slice(0, 2) : [z])) {
+        hurt(o, d, true, 0.1, true); if (o.dead) continue;
+        pullBack(o, T.pull[tw.lv] * (o.type === 'boss' ? 0.3 : o.type === 'tank' ? 0.6 : 1)); o.stun = Math.max(o.stun || 0, 0.25);
+        if (B) { o.slow = 2; o.slowF = Math.max(o.slowF || 0, 0.35); o.burn = Math.max(o.burn || 0, 2); o.burnDps = Math.max(o.burnDps || 0, d * 0.15); o.bleed = 2; }
+        fx.push({ kind: 'tracer', x: sx, y: sy2, tx: o.x, ty: o.y, life: 0.3, c: '#d7c49e' });
+      }
+    } else if (T.id === 'hive') {
+      // Bienenstock: Bienen fliegen los und suchen sich ihr Ziel selbst
+      const n = T.bees[tw.lv] + (B ? 2 : 0), list = tw._list || [z];
+      for (let i = 0; i < n; i++) { const o = list[i % list.length]; shots.push({ kind: 'bee', x: sx + (Math.random() - 0.5) * 0.3, y: sy2 + (Math.random() - 0.5) * 0.3, tx: o.x, ty: o.y, z: o, sp: 3.6 + Math.random(), dmg: d * (A ? 1.6 : 1), poison: A, life: 5, ph: Math.random() * 6, hx: sx, hy: sy2, hr: rangeOf(tw) + 1 }); }
+    } else if (T.id === 'cannon') shots.push({ x: sx, y: sy2, tx: z.x, ty: z.y, sp: 7, dmg: d * (B ? 1.6 : 1), splash: T.splash[tw.lv] * (A ? 1.4 : 1), kb: B ? 0.6 : 0.35 });
     else if (T.id === 'mortar') shots.push({ kind: 'mortar', x: sx, y: sy2, tx: z.x, ty: z.y, sp: 3.6, dmg: d, splash: T.splash[tw.lv], burn: A ? d * 0.15 : 0, quake: B });
     else if (T.id === 'archer') { const tg = B ? (tw._list || [z]).slice(0, 3) : [z]; for (const o of tg) shots.push({ kind: 'arrow', x: sx, y: sy2, tx: o.x, ty: o.y, sp: 12, dmg: d, z: o, burn: A ? d * 0.4 : 0 }); }
     else if (T.id === 'flak') {
@@ -435,6 +492,9 @@
     t += dt;
     for (let i = 0; i < ABIL.length; i++) abilCd[i] = Math.max(0, abilCd[i] - dt);
     for (const f of fx) { f.life -= dt; if (f.kind === 'bit') { f.x += f.vx * dt; f.y += f.vy * dt; } }
+    // Giftwolken: Schaden pro Sekunde, Vergiftete können nicht geheilt werden
+    for (const c of clouds) { c.t -= dt; for (const o of zombies) if (!o.dead && !o.fly && Math.hypot(o.x - c.x, o.y - c.y) <= c.r) { o.poison = 0.6; hurt(o, c.dps * dt, c.acid); } }
+    clouds = clouds.filter((c) => c.t > 0);
     fx = fx.filter((f) => f.life > 0);
     for (const w of walls) if (w.hp <= 0 && !w.gone) { w.gone = true; fx.push({ kind: 'boom', x: w.x + 0.5, y: w.y + 0.5, r: 0.5, life: 0.3 }); sfx('wallbreak'); if (sel === w) hideTPanel(); }
     walls = walls.filter((w) => !w.gone);
@@ -446,12 +506,19 @@
     blasts = blasts.filter((bl) => bl.t < 1.2);
     if (toastMsg && (toastMsg.t -= dt) <= 0) toastMsg = null;
     if (state !== 'play') return;
+    // Werkstatt: repariert Barrikaden, schützt Türme vor Säure, Weg B macht Türme schneller
+    for (const o of towers) { o.prot = false; o.boost = 1; } for (const w of walls) { w.armor = 0; w.fixing = false; }
+    for (const r of towers) { const T = TOWERS[r.type]; if (T.id !== 'repair' || r.disabled > 0) continue; const rg = rangeOf(r), cx = r.x + 0.5, cy = r.y + 0.5;
+      for (const o of towers) if (o !== r && Math.hypot(o.x + 0.5 - cx, o.y + 0.5 - cy) <= rg) { o.prot = true; if (r.spec === 'B' && !TOWERS[o.type].support) o.boost = 1.15; }
+      for (const w of walls) if (Math.hypot(w.x + 0.5 - cx, w.y + 0.5 - cy) <= rg) { if (w.hp < w.max) { w.hp = Math.min(w.max, w.hp + w.max * (T.dmg[r.lv] / 100) * dt); w.fixing = true; } if (r.spec === 'A') w.armor = 0.35; } }
     // Wellen-Ablauf
     if (!between) {
       spawnT -= dt;
       if (spawnQ.length && spawnT <= 0) { spawnZombie(spawnQ.shift()); spawnT = Math.max(0.3, 0.85 - wave * 0.015); }
       if (!spawnQ.length && !zombies.length) {
-        between = true; wavesCleared = wave; betweenT = 15; const wb = waveBonus(wave); coins += wb; floatText('+' + wb + ' Coins', COLS / 2, ROWS / 2 + 0.9, '#ffd54f'); floatText('Welle ' + wave + ' geschafft', COLS / 2, ROWS / 2, '#fff');
+        between = true; wavesCleared = wave; betweenT = 15; const wb = waveBonus(wave); coins += wb; floatText('+' + wb + ' Coins', COLS / 2, ROWS / 2 + 0.9, '#ffd54f');
+        for (const o of towers) if (TOWERS[o.type].eco) { const g2 = TOWERS[o.type].dmg[o.lv]; coins += g2; o.payT = 1; floatText('+' + g2, o.x + 0.5, o.y + 0.2, '#ffe082'); }
+        if (towers.some((o) => TOWERS[o.type].eco)) sfx('coins'); floatText('Welle ' + wave + ' geschafft', COLS / 2, ROWS / 2, '#fff');
         if (v('art') === 'camp' && wave >= 30) return win();
         saveGame(); hud();
       }
@@ -462,12 +529,14 @@
       if (z.burn > 0) { z.burn -= dt; hurt(z, z.burnDps * dt, true); if (z.dead) continue; if (Math.random() < 0.3) fx.push({ kind: 'bit', x: z.x, y: z.y - 0.2, vx: (Math.random() - 0.5), vy: -1.2, life: 0.35, c: '#ff9a2e' }); }
       if (z.slow > 0) z.slow -= dt;
       if (z.frozen > 0) z.frozen -= dt;
+      if (z.poison > 0) z.poison -= dt;
+      if (z.unDug > 0) z.unDug -= dt;
       const ZZ = ZT[z.type];
       // Heiler: heilt Zombies in der Nähe
-      if (ZZ.heal) for (const o of zombies) if (o !== z && !o.dead && o.hp < o.max && Math.hypot(o.x - z.x, o.y - z.y) < 1.5) { o.hp = Math.min(o.max, o.hp + o.max * 0.04 * dt); o.healed = 0.3; }
+      if (ZZ.heal) for (const o of zombies) if (o !== z && !o.dead && !(o.poison > 0) && o.hp < o.max && Math.hypot(o.x - z.x, o.y - z.y) < 1.5) { o.hp = Math.min(o.max, o.hp + o.max * 0.04 * dt); o.healed = 0.3; }
       // Spucker: Säure auf den nächsten Turm, legt ihn 3 s lahm
       if (ZZ.spit && (z.spitCd -= dt) <= 0) {
-        const tw = towers.filter((o) => Math.hypot(o.x + 0.5 - z.x, o.y + 0.5 - z.y) < 2.2).sort((a2, b2) => Math.hypot(a2.x - z.x, a2.y - z.y) - Math.hypot(b2.x - z.x, b2.y - z.y))[0];
+        const tw = towers.filter((o) => !o.prot && Math.hypot(o.x + 0.5 - z.x, o.y + 0.5 - z.y) < 2.2).sort((a2, b2) => Math.hypot(a2.x - z.x, a2.y - z.y) - Math.hypot(b2.x - z.x, b2.y - z.y))[0];
         if (tw) { tw.disabled = 3; z.stun = 0.6; fx.push({ kind: 'spit', x: z.x, y: z.y, tx: tw.x + 0.5, ty: tw.y + 0.5, life: 0.4 }); sfx('spit'); }
         z.spitCd = tw ? 5 : 1;
       }
@@ -482,7 +551,7 @@
       }
       const wb = walls.find((w) => Math.floor(z.x) === w.x && Math.floor(z.y) === w.y && w !== z.passed);
       if (wb && ZZ.dig) { z.digT = (z.digT || 0) + dt; z.digging = true; if (z.digT > 1.5) { z.passed = wb; z.digT = 0; z.digging = false; } continue; } // Gräber: unter der Barrikade durch
-      if (wb) { wb.hp -= (ZT[z.type].atk || 12) * (1 + wave * 0.04) * dt; z.hitting = true; continue; } // Barrikade: stehen bleiben und draufhauen
+      if (wb) { wb.hp -= (ZT[z.type].atk || 12) * (1 + wave * 0.04) * (1 - (wb.armor || 0)) * dt; z.hitting = true; continue; } // Barrikade: stehen bleiben und draufhauen
       z.hitting = false;
       while (sp > 0) {
         const nx = z.path[z.seg + 1]; if (!nx) { reach(z); break; }
@@ -498,7 +567,17 @@
     // Granaten
     for (const s of shots) {
       if (s.kind === 'arrow' && s.z && !s.z.dead) { s.tx = s.z.x; s.ty = s.z.y; }
+      if (s.kind === 'bee') {
+        s.life -= dt; if (s.life <= 0) { s.done = true; continue; }
+        if (!s.z || s.z.dead) { s.z = zombies.filter((o) => !o.dead && Math.hypot(o.x - s.hx, o.y - s.hy) <= s.hr).sort((a2, b2) => Math.hypot(a2.x - s.x, a2.y - s.y) - Math.hypot(b2.x - s.x, b2.y - s.y))[0]; if (!s.z) { s.tx = s.hx; s.ty = s.hy; } }
+        if (s.z) { s.tx = s.z.x; s.ty = s.z.y; }
+        const dx = s.tx - s.x, dy = s.ty - s.y, d = Math.hypot(dx, dy), m = s.sp * dt;
+        if (d <= Math.max(m, 0.12)) { if (s.z) { s.done = true; hurt(s.z, s.dmg, false, 0.03, true); if (s.poison && !s.z.dead) { s.z.poison = 2; s.z.burn = Math.max(s.z.burn || 0, 1.5); s.z.burnDps = Math.max(s.z.burnDps || 0, s.dmg * 0.3); } } else if (d < 0.1) s.done = true; }
+        else { const wob = Math.sin(t * 9 + s.ph) * 0.5; s.x += (dx / d) * m - (dy / d) * m * wob; s.y += (dy / d) * m + (dx / d) * m * wob; }
+        continue;
+      }
       const dx = s.tx - s.x, dy = s.ty - s.y, d = Math.hypot(dx, dy), m = s.sp * dt;
+      if (d <= m && s.kind === 'glob') { s.done = true; clouds.push({ x: s.tx, y: s.ty, r: s.splash, t: s.dur, dps: s.dmg, acid: s.acid }); sfx('splat'); continue; }
       if (d <= m) { s.done = true; if (s.kind === 'arrow') { if (s.z && !s.z.dead) { hurt(s.z, s.dmg, false, 0.1, true); if (s.burn && !s.z.dead) { s.z.burn = 2; s.z.burnDps = Math.max(s.z.burnDps || 0, s.burn); } } } else { boom(s.tx, s.ty, s.splash, s.dmg, true, s.kind === 'mortar', s.kb); if (s.burn || s.quake) for (const o of zombies) if (!o.dead && !o.fly && Math.hypot(o.x - s.tx, o.y - s.ty) <= s.splash) { if (s.burn) { o.burn = 3; o.burnDps = Math.max(o.burnDps || 0, s.burn); } if (s.quake) { o.slow = 2; o.slowF = Math.max(o.slowF || 0, 0.5); } } } }
       else { s.x += (dx / d) * m; s.y += (dy / d) * m; }
     }
@@ -559,6 +638,7 @@
       coins -= c; walls.push({ isWall: true, x, y, lv: wallLv, hp: WALLC.hp[wallLv], max: WALLC.hp[wallLv], spent: c }); sfx('build'); hud(); return true;
     }
     const T = TOWERS[buildType]; if (!T || !towerOpen(T) || !canBuild(x, y)) return false;
+    if (T.eco && towers.filter((o) => TOWERS[o.type].eco).length >= GOLDMAX) { floatText('Höchstens ' + GOLDMAX + ' Goldminen', x + 0.5, y + 0.5, '#ff8a80'); sfx('no'); return true; }
     if (coins < T.cost) { floatText('Zu wenig Coins', x + 0.5, y + 0.5, '#ff8a80'); sfx('no'); return true; }
     coins -= T.cost; towers.push({ type: buildType, x, y, lv: 0, cd: 0, ang: 0, target: 0, spent: T.cost });
     sfx('build'); hud(); return true;
@@ -592,20 +672,36 @@
       $('tp-sell').onclick = () => { coins += Math.floor(tw.spent * 0.5); walls = walls.filter((o) => o !== tw); hideTPanel(); hud(); sfx('sell'); };
       return;
     }
-    const T = TOWERS[tw.type], up = T.up[tw.lv], cap = maxLv(), canUp = tw.lv < cap && tw.lv < 4;
+    const T = TOWERS[tw.type], up = T.up[tw.lv], cap = maxLv(), canUp = tw.lv < cap && tw.lv < 4, hasSpec = !!SPEC[T.id], specNow = tw.lv === 3 && canUp && hasSpec;
     const nextTxt = tw.lv >= 4 ? 'Max' : tw.lv >= cap ? 'Stufe ' + (tw.lv + 2) + ' ab Welle ' + LVWAVE[tw.lv + 1] : 'Upgrade ' + up;
     p.innerHTML = `<h3>${T.name} · Stufe ${tw.lv + 1}/5</h3>
-      <div class="st">Schaden ${T.dmg[tw.lv]} · Reichweite ${T.range[tw.lv]} · ${T.rate[tw.lv]}/s${T.air ? ' · trifft Fledermäuse' : ''}${T.chain ? ' · springt auf ' + T.chain[tw.lv] : ''}${tw.lv < 4 ? `<br>Nächste Stufe: Schaden ${T.dmg[tw.lv + 1]}, Reichweite ${T.range[tw.lv + 1]}` : ''}</div>
-      <div class="seg" id="tp-tg">${TARGETS.map((n, i) => `<button type="button" data-i="${i}" class="${i === tw.target ? 'on' : ''}">${n}</button>`).join('')}</div>
-      ${tw.lv === 3 && canUp ? `<div class="st" style="margin:8px 0 0"><b>Stufe 5 – wähle einen Weg (${up}):</b></div><div class="acts">${SPEC[T.id].map(([n2, d2], i) => `<button class="up spec" data-w="${'AB'[i]}" ${coins < up ? 'disabled' : ''} title="${d2}"><b>${n2}</b><br><small>${d2}</small></button>`).join('')}</div>` : ''}
+      <div class="st">${statTxt(T, tw.lv)}${tw.lv < 4 ? '<br>Nächste Stufe: ' + nextStat(T, tw.lv + 1) : ''}</div>
+      ${T.support ? '' : `<div class="seg" id="tp-tg">${TARGETS.map((n, i) => `<button type="button" data-i="${i}" class="${i === tw.target ? 'on' : ''}">${n}</button>`).join('')}</div>`}
+      ${specNow ? `<div class="st" style="margin:8px 0 0"><b>Stufe 5 – wähle einen Weg (${up}):</b></div><div class="acts">${SPEC[T.id].map(([n2, d2], i) => `<button class="up spec" data-w="${'AB'[i]}" ${coins < up ? 'disabled' : ''} title="${d2}"><b>${n2}</b><br><small>${d2}</small></button>`).join('')}</div>` : ''}
       ${tw.spec ? `<div class="st" style="margin:6px 0 0">Weg: <b>${SPEC[T.id][tw.spec === 'A' ? 0 : 1][0]}</b> – ${SPEC[T.id][tw.spec === 'A' ? 0 : 1][1]}</div>` : ''}
       ${tw.disabled > 0 ? '<div class="st" style="color:#558b2f"><b>Mit Säure bespuckt – kurz außer Gefecht</b></div>' : ''}
-      <div class="acts">${tw.lv === 3 && canUp ? '' : `<button class="up" id="tp-up" ${!canUp || coins < up ? 'disabled' : ''}>${nextTxt}</button>`}<button id="tp-sell">Verkaufen +${Math.floor(tw.spent * 0.7)}</button></div>`;
+      <div class="acts">${specNow ? '' : `<button class="up" id="tp-up" ${!canUp || coins < up ? 'disabled' : ''}>${nextTxt}</button>`}<button id="tp-sell">Verkaufen +${Math.floor(tw.spent * 0.7)}</button></div>`;
     p.classList.remove('hidden'); placePanel(tw);
     p.querySelectorAll('#tp-tg button').forEach((b) => (b.onclick = () => { tw.target = +b.dataset.i; showTPanel(tw); }));
     if ($('tp-up')) $('tp-up').onclick = () => { if (canUp && coins >= up) { coins -= up; tw.spent += up; tw.lv++; sfx('upgrade'); hud(); showTPanel(tw); } };
     p.querySelectorAll('button.spec').forEach((b2) => (b2.onclick = () => { if (canUp && coins >= up) { coins -= up; tw.spent += up; tw.lv++; tw.spec = b2.dataset.w; sfx('upgrade'); hud(); showTPanel(tw); } }));
     $('tp-sell').onclick = () => { coins += Math.floor(tw.spent * 0.7); towers = towers.filter((o) => o !== tw); hideTPanel(); hud(); sfx('sell'); };
+  }
+  // Werte-Text im Turm-Fenster
+  function statTxt(T, lv) {
+    if (T.id === 'gold') return `Ertrag <b>+${T.dmg[lv]} Coins</b> nach jeder Welle (ohne Multiplikator) · höchstens ${GOLDMAX} Goldminen`;
+    if (T.id === 'repair') return `Repariert Barrikaden in Reichweite um ${T.dmg[lv]} % pro Sekunde · Türme in Reichweite sind vor Säure geschützt · Reichweite ${T.range[lv]}`;
+    if (T.id === 'poison') return `Gift ${T.dmg[lv]}/s · Wolke ${T.splash[lv]} · Reichweite ${T.range[lv]} · verhindert Heilung`;
+    if (T.id === 'laser') return `Strahl ${T.dmg[lv]}/s, lädt sich auf bis ×4 · Reichweite ${T.range[lv]} · trifft Fledermäuse`;
+    if (T.id === 'harpoon') return `Schaden ${T.dmg[lv]} · zieht ${T.pull[lv]} Felder zurück · Reichweite ${T.range[lv]}`;
+    if (T.id === 'hive') return `${T.bees[lv]} Biene(n) je ${T.dmg[lv]} Schaden · ${T.rate[lv]}/s · Reichweite ${T.range[lv]} · trifft Fledermäuse`;
+    if (T.id === 'stomp') return `Schaden ${T.dmg[lv]} an alle im Umkreis ${T.range[lv]} · ${T.rate[lv]}/s · holt Gräber hoch`;
+    return `Schaden ${T.dmg[lv]} · Reichweite ${T.range[lv]} · ${T.rate[lv]}/s${T.air ? ' · trifft Fledermäuse' : ''}${T.chain ? ' · springt auf ' + T.chain[lv] : ''}`;
+  }
+  function nextStat(T, lv) {
+    if (T.id === 'gold') return '+' + T.dmg[lv] + ' Coins pro Welle';
+    if (T.id === 'repair') return T.dmg[lv] + ' % pro Sekunde, Reichweite ' + T.range[lv];
+    return (T.id === 'poison' || T.id === 'laser' ? 'Schaden ' + T.dmg[lv] + '/s' : 'Schaden ' + T.dmg[lv]) + ', Reichweite ' + T.range[lv];
   }
   // Knöpfe im offenen Panel an den aktuellen Geldstand anpassen
   function refreshPanel() {
@@ -738,9 +834,12 @@
   // ---------- Symbole (selbst gezeichnet) ----------
   function badgeTex(kind) {
     const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d');
-    x.fillStyle = kind === 'ice' ? '#2f7fbf' : '#c0392b'; x.beginPath(); x.arc(64, 64, 60, 0, Math.PI * 2); x.fill();
+    x.fillStyle = kind === 'ice' ? '#2f7fbf' : kind === 'tox' ? '#4a2a6a' : '#c0392b'; x.beginPath(); x.arc(64, 64, 60, 0, Math.PI * 2); x.fill();
     x.strokeStyle = '#fff'; x.fillStyle = '#fff'; x.lineCap = 'round'; x.lineWidth = 9;
-    if (kind === 'ice') {
+    if (kind === 'tox') {
+      x.fillStyle = '#9ccc65'; x.beginPath(); x.moveTo(64, 16); x.bezierCurveTo(84, 50, 96, 66, 96, 80); x.bezierCurveTo(96, 100, 80, 112, 64, 112); x.bezierCurveTo(48, 112, 32, 100, 32, 80); x.bezierCurveTo(32, 66, 44, 50, 64, 16); x.fill();
+      x.fillStyle = '#e8f5e9'; x.beginPath(); x.ellipse(52, 82, 7, 12, -0.4, 0, Math.PI * 2); x.fill();
+    } else if (kind === 'ice') {
       for (let i = 0; i < 6; i++) { const a = (i * Math.PI) / 3; x.save(); x.translate(64, 64); x.rotate(a);
         x.beginPath(); x.moveTo(0, 0); x.lineTo(0, -40); x.moveTo(0, -24); x.lineTo(-11, -34); x.moveTo(0, -24); x.lineTo(11, -34); x.stroke(); x.restore(); }
     } else {
@@ -749,7 +848,7 @@
     }
     const t = new T3.CanvasTexture(c); return t;
   }
-  const BADGE = { ice: new T3.MeshBasicMaterial({ map: badgeTex('ice') }), fire: new T3.MeshBasicMaterial({ map: badgeTex('fire') }) }; markShared(BADGE.ice, BADGE.fire, BADGE.ice.map, BADGE.fire.map);
+  const BADGE = { ice: new T3.MeshBasicMaterial({ map: badgeTex('ice') }), fire: new T3.MeshBasicMaterial({ map: badgeTex('fire') }), tox: new T3.MeshBasicMaterial({ map: badgeTex('tox') }) }; markShared(BADGE.ice, BADGE.fire, BADGE.tox, BADGE.ice.map, BADGE.fire.map, BADGE.tox.map);
   function badge(kind, size) { const g = new T3.Group(); const ring = plain(G.disc, OUT, size * 1.15, size * 1.15, 1, false); ring.position.z = -0.002; g.add(ring, plain(G.disc, BADGE[kind], size, size, 1, false)); return g; }
 
   // ---------- Partikel (Flammen, Nebel, Rauch, Staub) ----------
@@ -1082,6 +1181,81 @@
         const lip = part(G.cyl, METAL2, 0.09, 0.04, 0.09, 0.015); lip.rotation.z = Math.PI / 2; lip.position.x = 0.26; b.add(lip);
       }
       const crate = part(G.rbox2, lam(0x6d5a3a), 0.12, 0.08, 0.1, 0.02); crate.position.set(-0.18, 0.02, 0.14); turret.add(crate);
+    } else if (T.id === 'poison') {
+      // Giftwerfer: Glasbehälter mit blubberndem Gift, Wurfrohr, Tropfen-Symbol
+      const vatM = new T3.MeshLambertMaterial({ color: 0x9ccc65, emissive: 0x2e5a10 });
+      const ring1 = part(G.cyl, METAL, 0.17 * s, 0.05, 0.17 * s, 0.02); ring1.position.y = -0.02; turret.add(ring1);
+      const glass = plain(G.cyl, new T3.MeshLambertMaterial({ color: 0xdcedc8, transparent: true, opacity: 0.45 }), 0.15 * s, 0.28, 0.15 * s, false); glass.position.y = 0.13; turret.add(glass);
+      const goo = plain(G.cyl, vatM, 0.13 * s, 0.2, 0.13 * s, false); goo.position.y = 0.1; turret.add(goo);
+      const lid = part(G.cyl, METAL, 0.17 * s, 0.05, 0.17 * s, 0.02); lid.position.y = 0.29; turret.add(lid);
+      u.bubbles = []; for (let i = 0; i < 3; i++) { const b2 = plain(G.sph, new T3.MeshBasicMaterial({ color: 0xc5e1a5 }), 0.025, 0.025, 0.025, false); b2.position.set((i - 1) * 0.05, 0.05, 0.03); turret.add(b2); u.bubbles.push(b2); }
+      const nn = lv >= 2 ? 2 : 1; for (let i = 0; i < nn; i++) { const b = addBarrel(0.22 + Math.min(lv, 2) * 0.03, 0.05, nn === 1 ? 0 : (i - 0.5) * 0.14, 0.2, lam(0x6d7a4a), turret, 0.12); const lip = part(G.cyl, lam(0x8bc34a), 0.065, 0.05, 0.065, 0.015); lip.rotation.z = Math.PI / 2; lip.position.x = 0.36; b.add(lip); }
+      const bd = badge('tox', 0.08); bd.position.set(-0.17 * s, 0.13, 0); bd.rotation.y = -Math.PI / 2; turret.add(bd);
+    } else if (T.id === 'stomp') {
+      // Stampfer: Gerüst mit schwerem Hydraulik-Hammer
+      for (const sz of [-1, 1]) { const pil = part(G.rbox2, lam(0xffb300), 0.08, 0.6, 0.08, 0.02); pil.position.set(0, 0.25, sz * 0.2 * s); turret.add(pil); }
+      const beam = part(G.rbox2, lam(0xffb300), 0.12, 0.08, 0.52 * s, 0.02); beam.position.y = 0.58; turret.add(beam);
+      for (let k = 0; k < 4; k++) { const st2 = plain(G.box, GUN, 0.125, 0.081, 0.04, false); st2.position.set(0, 0.58, (k - 1.5) * 0.12 * s); st2.rotation.x = 0.7; turret.add(st2); }
+      const piston = part(G.cyl, METAL2, 0.035, 0.3, 0.035, 0.012); piston.position.y = 0.42; turret.add(piston); u.piston = piston;
+      const ham = part(G.rbox, lam(0x5d4037), 0.3 * s, 0.16, 0.3 * s, 0.03); ham.position.y = 0.26; turret.add(ham); u.hammer = ham;
+      const plate2 = part(G.cyl, METAL, 0.17 * s, 0.03, 0.17 * s, 0.02); plate2.position.y = 0.17; ham.add(plate2); plate2.position.y = -0.09;
+      if (lv >= 2) for (let k = 0; k < 4; k++) { const a = (k / 4) * Math.PI * 2 + Math.PI / 4, sp2 = part(G.cone8, METAL2, 0.03, 0.08, 0.03, 0.01); sp2.rotation.x = Math.PI; sp2.position.set(Math.cos(a) * 0.1 * s, -0.12, Math.sin(a) * 0.1 * s); ham.add(sp2); }
+    } else if (T.id === 'repair') {
+      // Werkstatt: kleine Hütte mit Zahnrad, Schraubenschlüssel und Schutzkuppel
+      const hut = part(G.rbox, lam(0xe0c48a), 0.36 * s, 0.24, 0.32 * s, 0.03); hut.position.y = 0.08; turret.add(hut);
+      const roof = part(G.rbox2, lam(0x1e88e5), 0.42 * s, 0.06, 0.38 * s, 0.02); roof.position.y = 0.23; roof.rotation.z = 0.08; turret.add(roof);
+      const door = plain(G.box, WOOD2, 0.005, 0.14, 0.09, false); door.position.set(0.18 * s + 0.003, 0.04, 0); turret.add(door);
+      const gear = new T3.Group(); gear.position.set(0, 0.42, 0); turret.add(gear); u.gear = gear;
+      const gm = lam(0xffb300); const hubG = part(G.cyl, gm, 0.1, 0.05, 0.1, 0.015); hubG.rotation.x = Math.PI / 2; gear.add(hubG);
+      for (let k = 0; k < 8; k++) { const a = (k / 8) * Math.PI * 2, tooth = part(G.rbox2, gm, 0.05, 0.05, 0.05, 0.01); tooth.position.set(Math.cos(a) * 0.12, Math.sin(a) * 0.12, 0); gear.add(tooth); }
+      const hole = plain(G.cyl, GUN, 0.035, 0.06, 0.035, false); hole.rotation.x = Math.PI / 2; gear.add(hole);
+      const post = plain(G.cyl, METAL2, 0.015, 0.16, 0.015); post.position.y = 0.3; turret.add(post);
+      const wr = part(G.rbox2, METAL2, 0.26, 0.035, 0.05, 0.012); wr.position.set(0.12, 0.27, 0.16); wr.rotation.y = 0.6; turret.add(wr);
+      const dome = plain(G.hemi, new T3.MeshBasicMaterial({ color: 0x80d8ff, transparent: true, opacity: 0.12, depthWrite: false }), 0.42 * s, 0.42 * s, 0.42 * s, false); dome.position.y = -0.14; g.add(dome); u.dome = dome;
+    } else if (T.id === 'laser') {
+      // Laser: Säule mit Kühlrippen und rotem Kristall-Emitter
+      const col = part(G.cyl, lam(0xeceff1), 0.1, 0.34, 0.1, 0.02); col.position.y = 0.12; turret.add(col);
+      for (let k = 0; k < 3 + Math.min(lv, 2); k++) { const fin = plain(G.cyl, METAL2, 0.14, 0.02, 0.14); fin.position.y = 0.02 + k * 0.06; turret.add(fin); }
+      const head = part(G.rbox2, lam(0x37474f), 0.26, 0.12, 0.16, 0.02); head.position.set(0.04, 0.34, 0); turret.add(head);
+      const emi = part(G.cyl, METAL, 0.04, 0.16, 0.04, 0.012); emi.rotation.z = Math.PI / 2; emi.position.set(0.22, 0.34, 0); turret.add(emi);
+      const crystal = plain(G.oct, new T3.MeshBasicMaterial({ color: 0xff5252 }), 0.05, 0.07, 0.05, false); crystal.position.set(-0.02, 0.45, 0); turret.add(crystal); u.crystal = crystal;
+      const tip = new T3.Object3D(); tip.position.set(0.32, 0.34, 0); turret.add(tip); tips.push(tip);
+      if (!noScene) { const bm = new T3.MeshBasicMaterial({ color: 0xff3d3d, transparent: true, opacity: 0.85, blending: T3.AdditiveBlending, depthWrite: false });
+        u.beam = new T3.Mesh(G.cyl, bm); u.beam.visible = false; scene.add(u.beam); u.beam2 = new T3.Mesh(G.cyl, bm.clone()); u.beam2.visible = false; scene.add(u.beam2); }
+    } else if (T.id === 'harpoon') {
+      // Harpune: schwere Abschussvorrichtung mit Seilrolle
+      const deck = part(G.cyl, METAL, 0.16 * s, 0.06, 0.16 * s, 0.02); deck.position.y = -0.02; turret.add(deck);
+      const body = part(G.rbox2, lam(0x5d7b8a), 0.34, 0.1, 0.12, 0.02); body.position.set(0.02, 0.1, 0); turret.add(body);
+      const nb = lv >= 4 ? 2 : 1;
+      for (let i = 0; i < nb; i++) { const z = nb === 1 ? 0 : (i - 0.5) * 0.14; const b = addBarrel(0.32, 0.018, z, 0.17, lam(0xbcaaa4), turret, 0.05);
+        const hd = part(G.cone8, METAL2, 0.045, 0.1, 0.045, 0.012); hd.rotation.z = -Math.PI / 2; hd.position.x = 0.42; b.add(hd);
+        for (const sz of [-1, 1]) { const barb = plain(G.box, METAL2, 0.06, 0.012, 0.012); barb.position.set(0.37, 0, sz * 0.03); barb.rotation.y = sz * 0.6; b.add(barb); } }
+      const reel = plain(G.torus, lam(0xd7c49e), 0.08, 0.08, 0.9); reel.position.set(-0.14, 0.12, 0.1); turret.add(reel); u.reel = reel;
+      const hubR = part(G.cyl, METAL2, 0.03, 0.06, 0.03, 0.01); hubR.rotation.x = Math.PI / 2; hubR.position.set(-0.14, 0.12, 0.1); turret.add(hubR);
+      if (lv >= 2) { const shield = part(G.rbox2, METAL2, 0.03, 0.14, 0.3 * s, 0.02); shield.position.set(0.16, 0.06, 0); turret.add(shield); }
+    } else if (T.id === 'hive') {
+      // Bienenstock: gestapelte Strohringe mit Flugloch und Honigtropfen
+      const straw = lam(0xf6c453), straw2 = lam(0xe5a92e);
+      [[0.2, 0.0], [0.22, 0.09], [0.2, 0.18], [0.16, 0.26], [0.1, 0.33]].forEach(([r, y], k) => { const ring = part(G.sph, k % 2 ? straw2 : straw, r * s, 0.07, r * s, 0.02); ring.position.y = y; turret.add(ring); });
+      const hole = plain(G.disc, new T3.MeshBasicMaterial({ color: 0x3e2723 }), 0.05, 0.04, 1, false); hole.rotation.y = Math.PI / 2; hole.position.set(0.2 * s + 0.025, 0.05, 0); turret.add(hole);
+      const tip = new T3.Object3D(); tip.position.set(0.24 * s, 0.05, 0); turret.add(tip); tips.push(tip);
+      const drip = plain(G.sph, new T3.MeshLambertMaterial({ color: 0xffa000, emissive: 0x552800 }), 0.03, 0.05, 0.03, false); drip.position.set(-0.12, 0.2, 0.12); turret.add(drip);
+      if (lv >= 2) { const cap = part(G.cone8, lam(0x8d6e63), 0.24 * s, 0.1, 0.24 * s, 0.02); cap.position.y = 0.42; turret.add(cap); }
+      u.idleBees = []; for (let k = 0; k < Math.min(4, 1 + lv); k++) { const b2 = makeBee(); b2.scale.setScalar(0.8); turret.add(b2); u.idleBees.push(b2); }
+    } else if (T.id === 'gold') {
+      // Goldmine: Felshügel mit Stolleneingang, Lore voll Gold, drehende Münze
+      const hill = part(G.hemi, ROCKM[0], 0.34 * s, 0.3, 0.32 * s, 0.03); hill.position.set(-0.04, -0.15, 0); turret.add(hill);
+      const frameM = WOOD2; for (const sz of [-1, 1]) { const post = part(G.rbox2, frameM, 0.05, 0.22, 0.05, 0.015); post.position.set(0.24, -0.04, sz * 0.09); turret.add(post); }
+      const lint = part(G.rbox2, frameM, 0.06, 0.05, 0.26, 0.015); lint.position.set(0.24, 0.08, 0); turret.add(lint);
+      const dark = plain(G.box, new T3.MeshBasicMaterial({ color: 0x1b120c }), 0.01, 0.17, 0.13, false); dark.position.set(0.23, -0.05, 0); turret.add(dark);
+      const cart = part(G.rbox2, lam(0x6d4c41), 0.16, 0.08, 0.12, 0.015); cart.position.set(0.28, -0.08, 0.24); turret.add(cart);
+      for (const [wx, wz] of [[-0.05, -0.065], [0.05, -0.065], [-0.05, 0.065], [0.05, 0.065]]) { const wh = plain(G.cyl, GUN, 0.025, 0.015, 0.025); wh.rotation.x = Math.PI / 2; wh.position.set(0.28 + wx, -0.12, 0.24 + wz); turret.add(wh); }
+      for (let k = 0; k < 3 + lv; k++) { const nug = plain(G.oct, GOLD, 0.035, 0.035, 0.035, false); nug.position.set(0.28 + ((k % 3) - 1) * 0.04, -0.03 + Math.floor(k / 3) * 0.02, 0.24 + ((k * 7) % 3 - 1) * 0.03); nug.rotation.set(k, k * 2, 0); turret.add(nug); }
+      const pick = part(G.rbox2, WOOD, 0.02, 0.22, 0.02, 0.008); pick.position.set(0.05, 0.08, -0.22); pick.rotation.x = 0.4; turret.add(pick);
+      const pickH = part(G.rbox2, METAL2, 0.02, 0.03, 0.14, 0.008); pickH.position.set(0.05, 0.18, -0.18); turret.add(pickH);
+      const coin = new T3.Group(); coin.position.set(-0.02, 0.38, 0); turret.add(coin); u.coin = coin;
+      const cd = part(G.cyl, GOLD, 0.1, 0.025, 0.1, 0.015); cd.rotation.x = Math.PI / 2; coin.add(cd);
+      const cs = plain(G.cyl, lam(0xffe082), 0.06, 0.03, 0.06, false); cs.rotation.x = Math.PI / 2; coin.add(cs);
     } else if (T.id === 'frost') {
       // Eis-Kanone: weiße Kuppel, Frost-Düsen, große Schneeflocke als Symbol
       turret.add(part(G.sph, lam(0xe6f6ff), 0.2 * s, 0.18 * s, 0.2 * s));
@@ -1124,7 +1298,16 @@
     g.userData = u; g.scale.setScalar(towerScale(lv));
     g.position.set(WX(tw.x) + 0.5, 0, WZ(tw.y) + 0.5); if (!noScene) scene.add(g); return g;
   }
-  function removeTower(g) { drop(g); if (g.userData.laser) drop(g.userData.laser); }
+  function removeTower(g) { drop(g); if (g.userData.laser) drop(g.userData.laser); if (g.userData.beam) { drop(g.userData.beam); drop(g.userData.beam2); } }
+  // Biene: gelber Körper mit Streifen und Flügeln
+  const BEEY = lam(0xffca28), BEEK = lam(0x212121), BEEW = new T3.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.75 }); markShared(BEEY, BEEK, BEEW);
+  function makeBee() {
+    const g = new T3.Group(); g.add(plain(G.sph, BEEY, 0.05, 0.04, 0.04, false));
+    const band = plain(G.cyl, BEEK, 0.042, 0.02, 0.042, false); band.rotation.z = Math.PI / 2; g.add(band);
+    const st = plain(G.cone8, BEEK, 0.015, 0.03, 0.015, false); st.rotation.z = Math.PI / 2; st.position.x = -0.055; g.add(st);
+    for (const sz of [-1, 1]) { const w = plain(G.sph, BEEW, 0.03, 0.006, 0.02, false); w.position.set(0, 0.035, sz * 0.025); g.add(w); }
+    return g;
+  }
 
   // ---------- Zombies: knuffige Blockfiguren mit Kontur, ohne Gesicht ----------
   const ZSTYLE = {
@@ -1221,12 +1404,17 @@
       for (let i = 0; i < 14; i++) { const a = Math.random() * Math.PI * 2, sp = rnd(0.3, 1.2) * f.r; PN.emit({ x: WX(f.x), y: 0.15, z: WZ(f.y), vx: Math.cos(a) * sp, vy: rnd(0.3, 1), vz: Math.sin(a) * sp, life: rnd(0.6, 1.1), s0: 0.25, s1: 0.8 * f.r, c0: SMOKE0, c1: SMOKE1, a: 0.55, drag: 0.92 }); }
       return null;
     }
+    if (f.kind === 'quake') {
+      for (let i = 0; i < 36; i++) { const a = (i / 36) * Math.PI * 2, sp = f.r * rnd(1.6, 2.4); PN.emit({ x: WX(f.x), y: 0.08, z: WZ(f.y), vx: Math.cos(a) * sp, vy: rnd(0.2, 0.6), vz: Math.sin(a) * sp, life: rnd(0.4, 0.6), s0: 0.15, s1: 0.4, c0: DUST, a: 0.7, drag: 0.9 }); }
+      for (let i = 0; i < 10; i++) PN.emit({ x: WX(f.x) + rnd(-0.3, 0.3), y: 0.1, z: WZ(f.y) + rnd(-0.3, 0.3), vx: rnd(-1, 1), vy: rnd(1.5, 3), vz: rnd(-1, 1), life: 0.6, s0: 0.06, s1: 0.04, c0: C('#8d6e4a'), a: 1, grav: 8 });
+      return null;
+    }
     if (f.kind === 'bit') { PN.emit({ x: WX(f.x), y: 0.3, z: WZ(f.y), vx: f.vx * 0.6, vy: rnd(1, 2.5), vz: f.vy * 0.6, life: 0.5, s0: 0.1, s1: 0.05, c0: C(f.c), a: 0.9, grav: 7 }); return null; }
     return null;
   }
 
   // ---------- Abgleich Spiel → 3D, jedes Bild ----------
-  const tmpV = new T3.Vector3(), tmpV2 = new T3.Vector3();
+  const tmpV = new T3.Vector3(), tmpV2 = new T3.Vector3(), UPV = new T3.Vector3(0, 1, 0);
   function sync3D(dt, gdt) {
     // Türme
     for (const tw of towers) {
@@ -1238,9 +1426,28 @@
       let d = -tw.ang - u.turret.rotation.y; d = Math.atan2(Math.sin(d), Math.cos(d)); u.turret.rotation.y += d * Math.min(1, dt * 16);
       tw.recoil = Math.max(0, (tw.recoil || 0) - gdt * 7); tw.flash = Math.max(0, (tw.flash || 0) - gdt * 14); tw.firing = Math.max(0, (tw.firing || 0) - gdt);
       const T = TOWERS[tw.type], kick = Math.sin(Math.min(1, tw.recoil) * Math.PI / 2) * (T.id === 'cannon' ? 0.16 : 0.09);
-      u.barrels.forEach((b, i) => { const active = (T.id !== 'mg' && T.id !== 'flak') || u.spin || i === (tw.shotIdx || 0) % u.barrels.length; b.position.x = active ? -kick : 0; b.userData.fl.visible = active && tw.flash > 0 && T.id !== 'fire' && T.id !== 'frost' && T.id !== 'archer'; b.userData.fl.scale.setScalar(0.06 + tw.flash * 0.1); });
+      u.barrels.forEach((b, i) => { const active = (T.id !== 'mg' && T.id !== 'flak') || u.spin || i === (tw.shotIdx || 0) % u.barrels.length; b.position.x = active ? -kick : 0; b.userData.fl.visible = active && tw.flash > 0 && !['fire', 'frost', 'archer', 'poison', 'harpoon'].includes(T.id); b.userData.fl.scale.setScalar(0.06 + tw.flash * 0.1); });
       if (u.spin) u.spin.rotation.x += gdt * (tw.recoil > 0 ? 28 : 2);
       if (u.flake) u.flake.rotation.y += dt * 1.2;
+      if (u.hammer) { const k2 = Math.min(1, tw.recoil || 0); u.hammer.position.y = 0.08 + (1 - k2) * 0.2; u.piston.position.y = 0.4 + (1 - k2) * 0.08; }
+      if (u.gear) u.gear.rotation.z += dt * (tw.disabled > 0 ? 0 : 2);
+      if (u.reel) u.reel.rotation.z += gdt * (tw.recoil > 0 ? -25 : 0);
+      if (u.crystal) { u.crystal.rotation.y += dt * 3; const cs2 = 1 + (tw.ramp || 1) * 0.08 * (tw.beamT > 0 ? 1 : 0); u.crystal.scale.set(0.05 * cs2, 0.07 * cs2, 0.05 * cs2); }
+      if (u.bubbles) u.bubbles.forEach((b2, i) => { b2.position.y = 0.04 + ((t * 0.4 + i * 0.33) % 1) * 0.2; });
+      if (u.idleBees) u.idleBees.forEach((b2, i) => { const a = t * 2.4 + (i / u.idleBees.length) * Math.PI * 2; b2.position.set(Math.cos(a) * 0.3, 0.2 + Math.sin(t * 5 + i) * 0.05, Math.sin(a) * 0.3); b2.rotation.y = -a - Math.PI / 2; });
+      if (u.coin) { tw.payT = Math.max(0, (tw.payT || 0) - dt); u.coin.rotation.y += dt * (2 + tw.payT * 14); u.coin.scale.setScalar(1 + tw.payT * 0.6); u.coin.position.y = 0.38 + Math.sin(t * 2) * 0.03 + tw.payT * 0.25;
+        if (tw.payT > 0 || Math.random() < 0.03) { u.coin.getWorldPosition(tmpV); PA.emit({ x: tmpV.x + rnd(-0.1, 0.1), y: tmpV.y, z: tmpV.z + rnd(-0.1, 0.1), vx: rnd(-0.3, 0.3), vy: rnd(0.4, 1), vz: rnd(-0.3, 0.3), life: 0.5, s0: 0.06, s1: 0.02, c0: C('#fff8e1'), c1: C('#ffb300'), a: 1 }); } }
+      if (u.beam) {
+        tw.beamT = Math.max(0, (tw.beamT || 0) - gdt);
+        const pairs = [[u.beam, tw.lastZ], [u.beam2, tw.tgt2]];
+        for (const [bm, tg] of pairs) {
+          const on = tw.beamT > 0 && tg && !tg.dead && zombies.includes(tg); bm.visible = !!on; if (!on) continue;
+          u.tips[0].getWorldPosition(tmpV); tmpV2.set(WX(tg.x), tg.fly ? 1.1 : 0.42, WZ(tg.y));
+          const len = tmpV.distanceTo(tmpV2), rad = (bm === u.beam ? 0.018 + (tw.ramp || 1) * 0.008 : 0.016) * (0.85 + Math.random() * 0.3);
+          bm.position.copy(tmpV).add(tmpV2).multiplyScalar(0.5); bm.scale.set(rad, len, rad); bm.quaternion.setFromUnitVectors(UPV, tmpV2.sub(tmpV).normalize());
+          if (Math.random() < 0.5) PA.emit({ x: WX(tg.x), y: tg.fly ? 1.1 : 0.42, z: WZ(tg.y), vx: rnd(-0.6, 0.6), vy: rnd(0.2, 1), vz: rnd(-0.6, 0.6), life: 0.2, s0: 0.07, s1: 0.02, c0: C('#ffebee'), c1: C('#ff1744'), a: 1 });
+        }
+      }
       if (u.radar) u.radar.rotation.y += dt * 3;
       if (tw.disabled > 0 && Math.random() < 0.35) PN.emit({ x: g.position.x + rnd(-0.25, 0.25), y: 0.6, z: g.position.z + rnd(-0.25, 0.25), vx: 0, vy: -0.3, vz: 0, life: 0.6, s0: 0.1, s1: 0.05, c0: C('#9ccc65'), c1: C('#558b2f'), a: 0.9, grav: 2 });
       if (tw.spec && u.gem && !u.specSet) { u.specSet = true; u.gem.material.color.setHex(tw.spec === 'A' ? 0xff5252 : 0x448aff); }
@@ -1286,7 +1493,7 @@
         u.rig.rotation.z = -z.kb * 0.7;                                  // Treffer: nach hinten kippen
       }
       const tint = z.slow > 0 || z.frozen > 0;
-      u.mats.forEach((m, i) => { m.color.setHex(u.base[i]); if (tint) m.color.lerp(new T3.Color(0xbfe8ff), 0.6); m.emissive.setHex(z.burn > 0 ? 0x5a1d00 : 0x000000); });
+      u.mats.forEach((m, i) => { m.color.setHex(u.base[i]); if (tint) m.color.lerp(new T3.Color(0xbfe8ff), 0.6); m.emissive.setHex(z.burn > 0 ? 0x5a1d00 : z.poison > 0 ? 0x143300 : 0x000000); });
       if (z.healed > 0) { z.healed -= dt; if (Math.random() < 0.15) PA.emit({ x: g.position.x + rnd(-0.12, 0.12), y: 0.5, z: g.position.z + rnd(-0.12, 0.12), vx: 0, vy: 0.8, vz: 0, life: 0.5, s0: 0.08, s1: 0.03, c0: C('#b9f6ca'), c1: C('#00c853'), a: 0.9 }); }
       if (ZT[z.type].heal && Math.random() < 0.06) { const a = Math.random() * 6.28; PN.emit({ x: g.position.x + Math.cos(a) * 1.4, y: 0.08, z: g.position.z + Math.sin(a) * 1.4, vx: 0, vy: 0.1, vz: 0, life: 0.7, s0: 0.12, s1: 0.04, c0: C('#69f0ae'), a: 0.6 }); }
       if (z.digging) { g.position.y = -0.35; if (Math.random() < 0.3) PN.emit({ x: g.position.x + rnd(-0.2, 0.2), y: 0.05, z: g.position.z + rnd(-0.2, 0.2), vx: rnd(-0.5, 0.5), vy: rnd(0.5, 1.2), vz: rnd(-0.5, 0.5), life: 0.5, s0: 0.08, s1: 0.04, c0: C('#8d6e4a'), a: 1, grav: 5 }); } else if (!u.fly && g.position.y < 0 && (g.userData.age || 0) > 0.45) g.position.y = 0;
@@ -1313,11 +1520,15 @@
     for (const s of shots) {
       let o = R3.shots.get(s);
       if (!o) {
-        if (s.kind === 'arrow') { o = new T3.Group(); const shaft = plain(G.cyl, lam(0xd7c49e), 0.012, 0.32, 0.012); shaft.rotation.z = Math.PI / 2; o.add(shaft); const hd = plain(G.cone8, METAL2, 0.025, 0.06, 0.025); hd.rotation.z = -Math.PI / 2; hd.position.x = 0.18; o.add(hd); for (const r of [0, Math.PI / 2]) { const fe = plain(G.box, lam(0xe53935), 0.06, 0.004, 0.04, false); fe.position.x = -0.14; fe.rotation.x = r; o.add(fe); } }
+        if (s.kind === 'bee') { o = makeBee(); o.scale.setScalar(1.7); }
+        else if (s.kind === 'glob') o = part(G.sph, lam(0x8bc34a, { emissive: 0x1f3a08 }), 0.09, 0.09, 0.09, 0.02);
+        else if (s.kind === 'arrow') { o = new T3.Group(); const shaft = plain(G.cyl, lam(0xd7c49e), 0.012, 0.32, 0.012); shaft.rotation.z = Math.PI / 2; o.add(shaft); const hd = plain(G.cone8, METAL2, 0.025, 0.06, 0.025); hd.rotation.z = -Math.PI / 2; hd.position.x = 0.18; o.add(hd); for (const r of [0, Math.PI / 2]) { const fe = plain(G.box, lam(0xe53935), 0.06, 0.004, 0.04, false); fe.position.x = -0.14; fe.rotation.x = r; o.add(fe); } }
         else o = part(G.sph, s.kind === 'mortar' ? lam(0x4e5a3a) : METAL, s.kind === 'mortar' ? 0.11 : 0.08, s.kind === 'mortar' ? 0.11 : 0.08, s.kind === 'mortar' ? 0.11 : 0.08, 0.02);
         scene.add(o); R3.shots.set(s, o); s.total = Math.hypot(s.tx - s.x, s.ty - s.y) || 1;
       }
       const k = Math.max(0, Math.min(1, 1 - Math.hypot(s.tx - s.x, s.ty - s.y) / s.total));
+      if (s.kind === 'bee') { o.position.set(WX(s.x), 0.55 + Math.sin(t * 12 + s.ph) * 0.06, WZ(s.y)); o.rotation.y = -Math.atan2(s.ty - s.y, s.tx - s.x); continue; }
+      if (s.kind === 'glob') { o.position.set(WX(s.x), 0.6 + Math.sin(k * Math.PI) * 1.3, WZ(s.y)); if (Math.random() < 0.5) PN.emit({ x: o.position.x, y: o.position.y, z: o.position.z, vx: 0, vy: -0.4, vz: 0, life: 0.4, s0: 0.06, s1: 0.03, c0: C('#9ccc65'), a: 0.8 }); continue; }
       if (s.kind === 'arrow') { o.position.set(WX(s.x), 0.5 + Math.sin(k * Math.PI) * 0.15, WZ(s.y)); o.rotation.y = -Math.atan2(s.ty - s.y, s.tx - s.x); continue; }
       o.position.set(WX(s.x), 0.5 + Math.sin(k * Math.PI) * (s.kind === 'mortar' ? 2.6 : 0.9), WZ(s.y));
       if (Math.random() < 0.5) PN.emit({ x: o.position.x, y: o.position.y, z: o.position.z, vx: 0, vy: 0.1, vz: 0, life: 0.4, s0: 0.06, s1: 0.15, c0: SMOKE1, a: 0.4 });
@@ -1353,6 +1564,10 @@
     for (const [st, o] of R3.strikes) if (!strikes.includes(st)) { drop(o.pl); o.bombs.forEach((bb) => drop(bb.b)); R3.strikes.delete(st); }
     // Rauch aus dem Schornstein
     if (R3.chimney && Math.random() < 0.08) { R3.chimney.getWorldPosition(tmpV); PN.emit({ x: tmpV.x, y: tmpV.y + 0.2, z: tmpV.z, vx: 0.15, vy: 0.35, vz: 0, life: 2.2, s0: 0.1, s1: 0.4, c0: C('#c9c3bb'), a: 0.4, drag: 0.98 }); }
+    // Giftwolken
+    for (const c of clouds) for (let i = 0; i < 2; i++) if (Math.random() < 0.5 + c.r * 0.2) { const a = Math.random() * Math.PI * 2, rr2 = Math.sqrt(Math.random()) * c.r;
+      PN.emit({ x: WX(c.x) + Math.cos(a) * rr2, y: 0.08, z: WZ(c.y) + Math.sin(a) * rr2, vx: rnd(-0.1, 0.1), vy: rnd(0.08, 0.3), vz: rnd(-0.1, 0.1), life: rnd(0.9, 1.4), s0: 0.3, s1: 0.75, c0: C(c.acid ? '#d4e157' : '#9ccc65'), c1: C(c.acid ? '#827717' : '#7b1fa2'), a: 0.55, drag: 0.96 }); }
+    for (const w of walls) if (w.fixing && Math.random() < 0.12) PA.emit({ x: WX(w.x) + 0.5 + rnd(-0.25, 0.25), y: rnd(0.15, 0.5), z: WZ(w.y) + 0.5 + rnd(-0.2, 0.2), vx: rnd(-0.8, 0.8), vy: rnd(0.5, 1.5), vz: rnd(-0.8, 0.8), life: 0.3, s0: 0.05, s1: 0.01, c0: C('#fff8e1'), c1: C('#ffb300'), a: 1, grav: 5 });
     PA.update(gdt); PN.update(gdt);
     // Minen und Barrikaden
     for (const m of mines) { let o = R3.mines.get(m); if (!o) { o = makeMine(); o.position.set(WX(m.x) + 0.5, 0, WZ(m.y) + 0.5); scene.add(o); R3.mines.set(m, o); } o.userData.l.visible = (t * 3) % 1 < 0.5; }
@@ -1374,7 +1589,7 @@
       R3.hover.visible = true; R3.hover.position.set(WX(x) + 0.5, 0.02, WZ(y) + 0.5); R3.hover.material.color.set(ok ? 0xffffff : 0xe53935);
       const rr2 = buildType === WALL ? 0 : buildType >= 0 ? TOWERS[buildType].range[0] : armed === 0 ? 1.7 : 0.5;
       if (ok && rr2) { R3.range.visible = R3.rangeFill.visible = true; R3.range.scale.setScalar(rr2); R3.rangeFill.scale.setScalar(rr2); R3.range.position.set(WX(x) + 0.5, 0.03, WZ(y) + 0.5); R3.rangeFill.position.copy(R3.range.position); R3.range.material.color.set(armed >= 0 ? ABIL[armed].color : 0xffffff); }
-    } else if (sel && !sel.isWall) {
+    } else if (sel && !sel.isWall && rangeOf(sel) > 0) {
       const r2 = rangeOf(sel); R3.range.visible = R3.rangeFill.visible = true; R3.range.material.color.set(0xffffff);
       R3.range.scale.setScalar(r2); R3.rangeFill.scale.setScalar(r2); R3.range.position.set(WX(sel.x) + 0.5, 0.03, WZ(sel.y) + 0.5); R3.rangeFill.position.copy(R3.range.position);
     }
@@ -1510,6 +1725,7 @@
     if (k === ' ') { e.preventDefault(); return startWave(); }
     if (k === 'f' || k === 'F') return $('speed').click();
     if (k === 'b' || k === 'B') { armed = -1; if (buildType === WALL) wallLv = (wallLv + 1) % 4; else buildType = WALL; hideTPanel(); buildBar(); return; }
+    if (k === '0') { const open = TOWERS.map((T, i) => i).filter((i) => i >= 9 && towerOpen(TOWERS[i])); if (!open.length) return; const n = open.find((i) => i > buildType); armed = -1; buildType = n === undefined ? (buildType >= 9 ? -1 : open[0]) : n; hideTPanel(); buildBar(); return; }
     if (/^[1-9]$/.test(k) && TOWERS[+k - 1]) { const i = +k - 1; if (towerOpen(TOWERS[i])) { armed = -1; buildType = buildType === i ? -1 : i; hideTPanel(); buildBar(); } return; }
     const ai = { q: 0, w: 1, r: 2 }[k.toLowerCase()]; if (ai !== undefined && abilOpen(ABIL[ai]) && abilCd[ai] <= 0) { buildType = -1; armed = armed === ai ? -1 : ai; buildBar(); }
   });
@@ -1570,7 +1786,7 @@
     o.connect(g).connect(master); o.start(t0); o.stop(t0 + dur + 0.02);
   }
   // Mindestabstand je Sound, damit schnelle Türme nicht dröhnen
-  const GAP = { flak: 0.1, archer: 0.08, tesla: 0.1, mg: 0.06, fire: 0.14, frost: 0.1, cannon: 0.08, die: 0.05, boom: 0.06 };
+  const GAP = { laser: 0.25, hive: 0.3, poison: 0.15, splat: 0.1, stomp: 0.1, harpoon: 0.1, flak: 0.1, archer: 0.08, tesla: 0.1, mg: 0.06, fire: 0.14, frost: 0.1, cannon: 0.08, die: 0.05, boom: 0.06 };
   function sfx(name) {
     if (!sound) return;
     try {
@@ -1603,6 +1819,13 @@
         case 'spit': noise(0.25, 0.15, 'bandpass', 500, 1500, 4); tone('sine', 300, 120, 0.2, 0.06); break;
         case 'summon': tone('triangle', 200, 800, 0.4, 0.08); noise(0.4, 0.1, 'highpass', 2000, 5000, 2); break;
         case 'fuse': noise(0.85, 0.12, 'highpass', 3500, 6000, 1.5); break;
+        case 'poison': tone('sine', 300, 180, 0.15, 0.08); noise(0.15, 0.08, 'bandpass', 800, 400, 2); break;
+        case 'splat': noise(0.3, 0.18, 'lowpass', 900, 200, 2); tone('sine', 220, 90, 0.2, 0.08); break;
+        case 'stomp': tone('sine', 80, 30, 0.35, 0.4); noise(0.35, 0.35, 'lowpass', 500, 60, 0.8); noise(0.1, 0.12, 'bandpass', 2000, 800, 2); break;
+        case 'laser': tone('sawtooth', 880, 860, 0.26, 0.025); tone('sine', 1760, 1700, 0.26, 0.02); break;
+        case 'harpoon': noise(0.12, 0.2, 'bandpass', 1800, 700, 2); tone('triangle', 420, 140, 0.25, 0.08); noise(0.4, 0.06, 'highpass', 3000, 1500, 3, 0.1); break;
+        case 'hive': noise(0.4, 0.06, 'bandpass', 250, 280, 8); tone('sawtooth', 230, 250, 0.35, 0.02); break;
+        case 'coins': [1319, 1568, 2093].forEach((f, i) => tone('triangle', f, f, 0.12, 0.06, i * 0.07)); break;
       }
     } catch (e) {}
   }
