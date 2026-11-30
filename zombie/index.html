@@ -61,6 +61,9 @@
   #stage { position: relative; }
   #gl { position: absolute; inset: 0; display: block; border-radius: 6px; }
   #board { position: absolute; inset: 0; touch-action: none; cursor: pointer; }
+  #zoom { position: absolute; right: 8px; bottom: 8px; display: flex; flex-direction: column; gap: 5px; z-index: 2; }
+  #zoom button { width: 36px; height: 36px; border: 0; border-radius: 10px; background: rgba(20,35,10,.55); color: #fff; font: 700 20px 'Fredoka', sans-serif; cursor: pointer; }
+  #zoom button:hover { background: rgba(20,35,10,.75); }
   .modeinfo { margin: 6px 4px 0; font-size: 13px; color: var(--muted); line-height: 1.45; }
   .seg button:disabled { opacity: .45; cursor: default; }
   .keys { font-size: 13px; color: var(--muted); text-align: center; margin: 12px 0 0; line-height: 1.6; }
@@ -68,6 +71,7 @@
   #hud .stat svg { width: 22px; height: 22px; }
   .hbtn { height: 40px; border: 0; border-radius: 12px; padding: 0 12px; background: rgba(255,255,255,.14); color: #fff; font: 700 15px 'Fredoka', sans-serif; cursor: pointer; white-space: nowrap; }
   .hbtn:hover { background: rgba(255,255,255,.24); }
+  .hbtn.on { background: #ffd54f; color: #4a3500; }
   .hbtn.go { background: #3f6ff0; box-shadow: 0 3px 0 #2b51c4; }
   #bar { display: flex; gap: 6px; padding: 8px; background: var(--hud); border-radius: 0 0 16px 16px; overflow-x: auto; }
   #frame { border-radius: 0; padding: 8px; }
@@ -86,6 +90,10 @@
   .tb.poor small { color: #ff8a80; }
   .tb:disabled { opacity: .45; cursor: default; }
   .tb .cd { position: absolute; left: 0; bottom: 0; right: 0; background: rgba(0,0,0,.45); }
+  .tabs { display: flex; flex-direction: column; gap: 3px; flex: none; }
+  .tabs button { border: 0; border-radius: 8px; padding: 4px 8px; font: 700 12px 'Fredoka', sans-serif; background: rgba(255,255,255,.12); color: #fff; cursor: pointer; text-align: left; white-space: nowrap; flex: 1; }
+  .tabs button.on { background: #ffd54f; color: #4a3500; }
+  #bar .tb { flex: 0 1 86px; min-width: 62px; font-size: 12px; } #bar .tb img { width: 40px; height: 40px; }
   .sep { width: 2px; background: rgba(255,255,255,.18); border-radius: 2px; flex: none; }
   #tpanel { position: fixed; z-index: 4; width: 220px; padding: 12px; border-radius: 16px; background: #fff; color: #203018; box-shadow: 0 12px 30px rgba(0,0,0,.35); font-size: 14px; }
   #tpanel h3 { margin: 0 0 6px; font-size: 18px; }
@@ -114,12 +122,14 @@
     <div class="stat" title="Welle"><svg viewBox="0 0 24 24"><path d="M3 15c3 0 3-4 6-4s3 4 6 4 3-4 6-4" fill="none" stroke="#80deea" stroke-width="3" stroke-linecap="round"/></svg><span id="wave">0</span></div>
     <div class="chipm" id="mult" title="Coins pro Kill ab Welle 30" style="display:none"></div>
     <div class="grow"></div>
+    <button class="hbtn" id="auto" type="button" title="Nächste Welle automatisch starten (A)">Auto</button>
     <button class="hbtn" id="speed" type="button" title="Tempo (F)">1×</button>
     <button class="hbtn go" id="next" type="button" title="Nächste Welle (Leertaste)">Welle starten</button>
     <button class="icon-btn" id="sound" type="button" title="Ton (M)">♪</button>
     <button class="icon-btn" id="open-menu" type="button" title="Menü (Esc)">☰</button>
   </div>
-  <div id="frame"><div id="stage"><canvas id="gl"></canvas><canvas id="board"></canvas></div></div>
+  <div id="frame"><div id="stage"><canvas id="gl"></canvas><canvas id="board"></canvas>
+    <div id="zoom"><button type="button" id="zin" title="Hineinzoomen (+)">+</button><button type="button" id="zout" title="Herauszoomen (−)">−</button><button type="button" id="zreset" title="Ganze Karte (0 auf dem Ziffernblock)">⤢</button></div></div></div>
   <div id="bar"></div>
 </div>
 <div id="tpanel" class="hidden"></div>
@@ -145,7 +155,7 @@
       <button class="btn primary" id="start" type="button">Spielen</button>
     </div>
     <p class="keys">Turm unten wählen, dann aufs Feld tippen. Turm antippen: verbessern, Ziel wählen, verkaufen.<br>
-      1–9 Türme · B Barrikade (nochmal B: Stufe 1–4 wechseln) · Q Luftschlag · W Mine · R Dynamit · Leertaste nächste Welle · F Tempo · Esc Menü</p>
+      1–9 Türme, 0 neue Türme · Reiter unten: Schuss / Effekt / Bau & Hilfe · B Barrikade (nochmal B: Stufe 1–4 wechseln) · Q Luftschlag, W Mine (nochmal drücken: Stufe 1–3) · A Auto-Welle · R Dynamit · Leertaste nächste Welle · F Tempo · Esc Menü</p>
   </div>
 </div>
 
@@ -191,18 +201,19 @@
     // Neue Türme: Gift (Schaden pro Sekunde in der Wolke), Stampfer, Werkstatt (Unterstützung), Laser (pro Sekunde), Harpune, Bienen
     { id: 'poison', name: 'Gift', color: '#7cb342', cost: 130, up: [110, 190, 330, 520], dmg: [7, 12, 19, 30, 45], rate: [0.5, 0.55, 0.6, 0.65, 0.7], range: [2.6, 2.8, 3.1, 3.4, 3.7], splash: [0.8, 0.9, 1.0, 1.1, 1.2], air: false, lvl: 7, wave: 14 },
     { id: 'stomp', name: 'Stampfer', color: '#8d6e63', cost: 150, up: [130, 220, 380, 600], dmg: [22, 36, 58, 90, 135], rate: [0.6, 0.65, 0.7, 0.75, 0.8], range: [1.4, 1.5, 1.6, 1.75, 1.9], air: false, lvl: 7, wave: 20 },
-    { id: 'repair', name: 'Werkstatt', color: '#ffb300', cost: 120, up: [100, 170, 290, 450], dmg: [1.5, 2.5, 3.5, 5, 7], rate: [1, 1, 1, 1, 1], range: [1.6, 1.9, 2.2, 2.5, 2.8], air: false, support: true, lvl: 8, wave: 22 },
+    { id: 'repair', name: 'Werkstatt', color: '#ffb300', cost: 100, up: [90, 150, 250, 400], dmg: [3, 5, 7, 10, 14], rate: [1, 1, 1, 1, 1], range: [2, 2.3, 2.6, 3, 3.4], boost: [1.08, 1.1, 1.12, 1.15, 1.2], air: false, support: true, lvl: 8, wave: 22 },
     { id: 'laser', name: 'Laser', color: '#e53935', cost: 240, up: [200, 340, 560, 850], dmg: [40, 64, 100, 150, 225], rate: [10, 10, 10, 10, 10], range: [3, 3.2, 3.5, 3.8, 4.1], air: true, lvl: 10, wave: 30 },
     { id: 'harpoon', name: 'Harpune', color: '#5d7b8a', cost: 170, up: [140, 240, 400, 620], dmg: [30, 50, 80, 120, 180], rate: [0.5, 0.55, 0.6, 0.65, 0.7], range: [3.2, 3.5, 3.8, 4.1, 4.4], pull: [0.8, 1, 1.2, 1.4, 1.6], air: false, lvl: 9, wave: 26 },
     { id: 'hive', name: 'Bienen', color: '#fbc02d', cost: 110, up: [90, 160, 280, 450], dmg: [8, 12, 18, 27, 40], rate: [1.1, 1.2, 1.3, 1.4, 1.5], range: [2.8, 3.1, 3.4, 3.7, 4], bees: [1, 1, 2, 2, 3], air: true, lvl: 8, wave: 18 },
     // Goldmine: schießt nicht, bringt nach jeder Welle feste Coins (ohne Multiplikator), höchstens 3 Stück
     { id: 'gold', name: 'Goldmine', color: '#f2c14e', cost: 200, up: [150, 250, 400, 600], dmg: [25, 45, 70, 100, 140], rate: [1, 1, 1, 1, 1], range: [0, 0, 0, 0, 0], air: false, support: true, eco: true, lvl: 2, wave: 5 },
   ];
-  const GOLDMAX = 3;
+  const goldMax = () => 3 + Math.floor(wave / 10);
   const goldIncome = () => towers.filter((o) => TOWERS[o.type].eco).reduce((a, o) => a + TOWERS[o.type].dmg[o.lv], 0);
   // Barrikaden: auf den Weg bauen, Zombies müssen sie erst zerschlagen
   const WALL = 100, WALLC = { cost: [40, 90, 160, 280], hp: [160, 420, 950, 1900], name: ['Holz', 'Verstärkt', 'Stein', 'Eisen'] }, WMAX = 3;
   // Reparieren: kostet je nach fehlender Haltbarkeit, höchstens 60 % des Neupreises
+  const REPCD = 20; // Sekunden Abklingzeit nach dem Reparieren, je Barrikade
   const wallRepair = (w) => Math.ceil(((w.max - w.hp) / w.max) * WALLC.cost[w.lv] * 0.6);
   const wallUp = (lv) => WALLC.cost[lv + 1] - WALLC.cost[lv] + 10;
   // Entwickler-Modus: nur für das Entwickler-Konto (Server prüft), gilt nur in diesem Tab
@@ -213,8 +224,8 @@
   const LVWAVE = [0, 0, 0, 15, 25];
   const TARGETS = ['Erster', 'Stärkster', 'Nächster', 'Letzter'];
   const ABIL = [
-    { id: 'air', name: 'Luftschlag', key: 'Q', cd: 45, lvl: 2, color: '#e53935' },
-    { id: 'mine', name: 'Mine', key: 'W', cd: 20, lvl: 4, color: '#6d4c41' },
+    { id: 'air', name: 'Luftschlag', key: 'Q', cd: 45, lvl: 2, color: '#e53935', lv: { cost: [0, 100, 250], r: [1, 1.35, 1.7], dmg: [1, 1.7, 2.6] } },
+    { id: 'mine', name: 'Mine', key: 'W', cd: 20, lvl: 4, color: '#6d4c41', lv: { cost: [0, 60, 160], r: [1, 1.35, 1.75], dmg: [1, 1.8, 3] } },
     { id: 'dyn', name: 'Dynamit', key: 'R', cd: 2, lvl: 1, color: '#d84315', cost: 40 },
   ];
   // ---------- Zombies ----------
@@ -294,7 +305,7 @@
         <tr><td>Ab Welle 30: Welle geschafft</td><td class="n">+10 pro Welle über 29</td></tr>
         <tr><td>Boss-Welle ab 40</td><td class="n">+100</td></tr>
         <tr><td>Schatztruhe (20 % beim Sprengen)</td><td class="n">40 + 10 × Welle, ohne Multiplikator</td></tr>
-        <tr><td>Goldmine (max. ${GOLDMAX}, ab Welle 5)</td><td class="n">+${TOWERS.find((T) => T.eco).dmg.join('/')} pro Welle je Stufe, ohne Multiplikator</td></tr>
+        <tr><td>Goldmine (ab Welle 5, max. 3, alle 10 Wellen +1)</td><td class="n">+${TOWERS.find((T) => T.eco).dmg.join('/')} pro Welle je Stufe, ohne Multiplikator</td></tr>
         <tr><td>Zombie-Leben</td><td class="n">+12 % pro Welle</td></tr></table>`;
     $('prog').innerHTML = `<div class="t"><span>Spiel-Level ${L}</span><span>${xp - a} / ${b - a} XP</span></div><div class="b"><i style="width:${Math.round(((xp - a) / (b - a)) * 100)}%"></i></div>
       <div class="n">${nx ? 'Nächste Freischaltung: <b>' + nx[1] + '</b> ab Level ' + nx[0] : 'Alles freigeschaltet!'} · Neue Karten: Kampagne der vorigen Karte schaffen.</div>`;
@@ -302,7 +313,7 @@
 
   // ---------- Spielzustand ----------
   let map, world, pathCells, buildable, deco, towers, zombies, shots, fx, coins, lives, wave, spawnQ, spawnT, between, betweenT, state = 'ready', speed = 1, t = 0;
-  let wallLv = 0, sel = null, buildType = -1, armed = -1, abilCd = [0, 0, 0], mines, walls, strikes = [], blasts = [], clouds = [], chests = [], wavesCleared = 0, earnedXp = 0, toastMsg = null;
+  let autoWave = false, barTab = 0, abLv = [0, 0, 0], wallLv = 0, sel = null, buildType = -1, armed = -1, abilCd = [0, 0, 0], mines, walls, strikes = [], blasts = [], clouds = [], chests = [], wavesCleared = 0, earnedXp = 0, toastMsg = null;
   function rasterize(path) {
     const cells = [];
     for (let i = 0; i < path.length - 1; i++) {
@@ -324,7 +335,7 @@
     speed = Math.min(speed, 3); coins = v('start'); lives = 20; wave = 0; wavesCleared = 0; spawnQ = []; between = true; betweenT = 0; earnedXp = 0;
     abilCd = [0, 0, 0]; sel = null; armed = -1; buildType = -1; state = 'ready';
     if (dev) { coins = DEVINF; lives = 20; wave = DEVW[devWave] - 1; wavesCleared = Math.max(0, wave); }
-    hideTPanel(); hud(); buildBar(); resize(); buildMap3D();
+    zoom = 1; camX = camZ = 0; hideTPanel(); hud(); buildBar(); resize(); buildMap3D();
   }
   const isPath = (x, y) => pathCells.has(y * COLS + x);
   const canBuild = (x, y) => x >= 1 && y >= 0 && x < COLS && y < ROWS && !isPath(x, y) && !deco.has(y * COLS + x) && !(x === HOUSE[0] && y === HOUSE[1]) && !towers.some((tw) => tw.x === x && tw.y === y) && !chests.some((c) => c.x === x && c.y === y);
@@ -408,7 +419,7 @@
     mortar: [['Brandgranate', 'Getroffene brennen'], ['Erdbeben', 'verlangsamt alle Getroffenen 2 s']],
     poison: [['Säure', 'doppelter Giftschaden, ignoriert Rüstung'], ['Großwolke', '+50 % Größe, bleibt länger']],
     stomp: [['Beben', 'betäubt fast 1 s'], ['Schockwelle', '+40 % Reichweite']],
-    repair: [['Bollwerk', 'Barrikaden in Reichweite: −35 % Schaden'], ['Überholung', 'Türme in Reichweite +15 % Feuerrate']],
+    repair: [['Bollwerk', 'Barrikaden in Reichweite: −50 % Schaden'], ['Überholung', 'Türme in Reichweite +35 % Feuerrate']],
     laser: [['Fokus', 'Aufladung bis ×6 statt ×4'], ['Prisma', 'zweiter Strahl auf ein weiteres Ziel']],
     harpoon: [['Doppelharpune', 'trifft 2 Ziele'], ['Widerhaken', 'Gezogene bluten und sind 2 s langsam']],
     hive: [['Killerbienen', '+60 % Schaden, Stich vergiftet'], ['Schwarm', '+2 Bienen pro Ausflug']],
@@ -523,7 +534,7 @@
     for (const w of walls) if (w.hp <= 0 && !w.gone) { w.gone = true; fx.push({ kind: 'boom', x: w.x + 0.5, y: w.y + 0.5, r: 0.5, life: 0.3 }); sfx('wallbreak'); if (sel === w) hideTPanel(); }
     walls = walls.filter((w) => !w.gone);
     // Luftschlag: nach dem Überflug schlagen drei Bomben nebeneinander ein
-    for (const st of strikes) { st.t += dt; if (!st.hit && st.t >= 1.05) { st.hit = true; for (const o of [-0.7, 0, 0.7]) boom(st.x + o, st.y, 1.0, st.dmg, false, true); shake = 0.35; } }
+    for (const st of strikes) { st.t += dt; if (!st.hit && st.t >= 1.05) { st.hit = true; for (const o of [-0.7, 0, 0.7]) boom(st.x + o * (st.r || 1), st.y, 1.0 * (st.r || 1), st.dmg, false, true); shake = 0.35; } }
     strikes = strikes.filter((st) => st.t < 1.8);
     // Dynamit: kurze Zündschnur, dann ist der Fels oder Baum weg
     for (const bl of blasts) { bl.t += dt; if (!bl.done && bl.t >= 0.9) { bl.done = true; deco.delete(bl.k); boom(bl.x + 0.5, bl.y + 0.5, 0.9, 60, true, true); fx.push({ kind: 'debris', x: bl.x + 0.5, y: bl.y + 0.5, deco: bl.kind, life: 0.1 }); shake = 0.3;
@@ -535,10 +546,10 @@
     if (toastMsg && (toastMsg.t -= dt) <= 0) toastMsg = null;
     if (state !== 'play') return;
     // Werkstatt: repariert Barrikaden, schützt Türme vor Säure, Weg B macht Türme schneller
-    for (const o of towers) { o.prot = false; o.boost = 1; } for (const w of walls) { w.armor = 0; w.fixing = false; }
+    for (const o of towers) { o.prot = false; o.boost = 1; } for (const w of walls) { w.armor = 0; w.fixing = false; if (w.repCd > 0) w.repCd -= dt; }
     for (const r of towers) { const T = TOWERS[r.type]; if (T.id !== 'repair' || r.disabled > 0) continue; const rg = rangeOf(r), cx = r.x + 0.5, cy = r.y + 0.5;
-      for (const o of towers) if (o !== r && Math.hypot(o.x + 0.5 - cx, o.y + 0.5 - cy) <= rg) { o.prot = true; if (r.spec === 'B' && !TOWERS[o.type].support) o.boost = 1.15; }
-      for (const w of walls) if (Math.hypot(w.x + 0.5 - cx, w.y + 0.5 - cy) <= rg) { if (w.hp < w.max) { w.hp = Math.min(w.max, w.hp + w.max * (T.dmg[r.lv] / 100) * dt); w.fixing = true; } if (r.spec === 'A') w.armor = 0.35; } }
+      for (const o of towers) if (o !== r && Math.hypot(o.x + 0.5 - cx, o.y + 0.5 - cy) <= rg) { o.prot = true; if (!TOWERS[o.type].support) o.boost = Math.max(o.boost, r.spec === 'B' ? 1.35 : T.boost[r.lv]); }
+      for (const w of walls) if (Math.hypot(w.x + 0.5 - cx, w.y + 0.5 - cy) <= rg) { if (w.hp < w.max) { w.hp = Math.min(w.max, w.hp + w.max * (T.dmg[r.lv] / 100) * dt); w.fixing = true; } if (r.spec === 'A') w.armor = 0.5; } }
     // Wellen-Ablauf
     if (!between) {
       spawnT -= dt;
@@ -550,7 +561,7 @@
         if (v('art') === 'camp' && wave >= 30) return win();
         saveGame(); hud();
       }
-    } else if (wave > 0) { betweenT -= dt; if (betweenT <= 0) startWave(); }
+    } else if (wave > 0) { betweenT -= dt; if (betweenT <= 0 || (autoWave && betweenT <= 12)) startWave(); }
     // Zombies bewegen
     for (const z of zombies) {
       if (z.dead) continue;
@@ -586,7 +597,7 @@
         const tx = nx[0] + 0.5, ty = nx[1] + 0.5, dx = tx - z.x, dy = ty - z.y, d = Math.hypot(dx, dy);
         if (d <= sp) { z.x = tx; z.y = ty; sp -= d; z.dist += d; z.seg++; } else { z.x += (dx / d) * sp; z.y += (dy / d) * sp; z.dist += sp; sp = 0; }
       }
-      for (const m of mines) if (!m.used && Math.hypot(z.x - m.x - 0.5, z.y - m.y - 0.5) < 0.45) { m.used = true; boom(m.x + 0.5, m.y + 0.5, 1.1, 120 * Math.pow(1.08, wave), false); }
+      for (const m of mines) if (!m.used && Math.hypot(z.x - m.x - 0.5, z.y - m.y - 0.5) < 0.45) { m.used = true; const ml = ABIL[1].lv; boom(m.x + 0.5, m.y + 0.5, 1.1 * ml.r[m.lv || 0], 120 * Math.pow(1.08, wave) * ml.dmg[m.lv || 0], false, (m.lv || 0) > 0); }
     }
     mines = mines.filter((m) => !m.used);
     zombies = zombies.filter((z) => !z.dead);
@@ -642,7 +653,7 @@
     if (dev) return;
     put('zombie.save', { v: 1, set: { mode: set.mode, map: set.map, art: set.art, diff: set.diff, start: set.start }, wave, wavesCleared, coins, lives,
       towers: towers.map((o) => [o.type, o.x, o.y, o.lv, o.target, o.spent, o.spec || '']), walls: walls.map((w) => [w.x, w.y, w.lv, Math.round(w.hp), w.spent]),
-      mines: mines.map((m) => [m.x, m.y]), chests: chests.filter((c) => !c.open).map((c) => [c.x, c.y]), deco: [...deco.keys()], t: Date.now() });
+      mines: mines.map((m) => [m.x, m.y, m.lv || 0]), chests: chests.filter((c) => !c.open).map((c) => [c.x, c.y]), deco: [...deco.keys()], t: Date.now() });
   }
   function clearSave() { if (dev) return; try { localStorage.removeItem('zombie.save'); } catch (e) {} }
   function loadGame() {
@@ -652,7 +663,7 @@
     for (const k of [...deco.keys()]) if (!sv.deco.includes(k)) deco.delete(k);
     towers = sv.towers.map(([type, x, y, lv, target, spent, spec]) => ({ type, x, y, lv, cd: 0, ang: 0, target, spent, spec: spec || undefined }));
     walls = sv.walls.map(([x, y, lv, hp, spent]) => ({ isWall: true, x, y, lv, hp, max: WALLC.hp[lv], spent }));
-    mines = sv.mines.map(([x, y]) => ({ x, y })); chests = (sv.chests || []).map(([x, y]) => ({ x, y }));
+    mines = sv.mines.map(([x, y, lv]) => ({ x, y, lv: lv || 0 })); chests = (sv.chests || []).map(([x, y]) => ({ x, y }));
     between = true; betweenT = 15; state = 'play'; buildBar(); hud();
     toastMsg = { text: 'Weiter bei Welle ' + (wave + 1), t: 3 };
   }
@@ -667,7 +678,7 @@
       coins -= c; walls.push({ isWall: true, x, y, lv: wallLv, hp: WALLC.hp[wallLv], max: WALLC.hp[wallLv], spent: c }); sfx('build'); hud(); return true;
     }
     const T = TOWERS[buildType]; if (!T || !towerOpen(T) || !canBuild(x, y)) return false;
-    if (T.eco && towers.filter((o) => TOWERS[o.type].eco).length >= GOLDMAX) { floatText('Höchstens ' + GOLDMAX + ' Goldminen', x + 0.5, y + 0.5, '#ff8a80'); sfx('no'); return true; }
+    if (T.eco && towers.filter((o) => TOWERS[o.type].eco).length >= goldMax()) { floatText('Höchstens ' + goldMax() + ' Goldminen (alle 10 Wellen +1)', x + 0.5, y + 0.5, '#ff8a80'); sfx('no'); return true; }
     if (coins < T.cost) { floatText('Zu wenig Coins', x + 0.5, y + 0.5, '#ff8a80'); sfx('no'); return true; }
     coins -= T.cost; towers.push({ type: buildType, x, y, lv: 0, cd: 0, ang: 0, target: 0, spent: T.cost });
     sfx('build'); hud(); return true;
@@ -680,14 +691,16 @@
   }
   function useAbility(i, x, y) {
     const a = ABIL[i]; if (!a || abilCd[i] > 0 || !abilOpen(a)) return;
-    if (a.id === 'air') { strikes.push({ x: x + 0.5, y: y + 0.5, t: 0, dmg: 160 * Math.pow(1.08, wave) }); sfx('plane'); }
+    const L = a.lv ? abLv[i] : 0, lc = a.lv ? a.lv.cost[L] : 0;
+    if (lc && coins < lc) return floatText('Zu wenig Coins', x + 0.5, y + 0.5, '#ff8a80');
+    if (a.id === 'air') { coins -= lc; strikes.push({ x: x + 0.5, y: y + 0.5, t: 0, dmg: 160 * Math.pow(1.08, wave) * a.lv.dmg[L], r: a.lv.r[L], lv: L }); sfx('plane'); hud(); }
     else if (a.id === 'dyn') {
       const k = y * COLS + x;
       if (!deco.has(k)) return floatText('Nur auf Felsen oder Bäume', x + 0.5, y + 0.5, '#ff8a80');
       if (coins < a.cost) return floatText('Zu wenig Coins', x + 0.5, y + 0.5, '#ff8a80');
       coins -= a.cost; blasts.push({ x, y, k, kind: deco.get(k), t: 0 }); sfx('fuse'); hud();
     }
-    else if (a.id === 'mine') { if (!isPath(x, y)) return floatText('Nur auf den Weg', x + 0.5, y + 0.5, '#ff8a80'); mines.push({ x, y }); sfx('build'); }
+    else if (a.id === 'mine') { if (!isPath(x, y)) return floatText('Nur auf den Weg', x + 0.5, y + 0.5, '#ff8a80'); coins -= lc; mines.push({ x, y, lv: L }); sfx('build'); hud(); }
     abilCd[i] = dev ? Math.min(a.cd, 2) : a.cd; armed = -1; buildBar();
   }
   function placePanel(o) {
@@ -699,11 +712,11 @@
     if (tw.isWall) {
       const up = tw.lv < WMAX ? wallUp(tw.lv) : 0, rep = wallRepair(tw);
       p.innerHTML = `<h3>Barrikade · Stufe ${tw.lv + 1}/4</h3><div class="st">${WALLC.name[tw.lv]} · Haltbarkeit <b id="tp-hp">${Math.ceil(tw.hp)} / ${tw.max}</b>${tw.lv < WMAX ? `<br>Nächste Stufe: ${WALLC.name[tw.lv + 1]}, ${WALLC.hp[tw.lv + 1]} Haltbarkeit` : ''}<br>Zombies bleiben stehen und schlagen darauf ein.</div>
-        <div class="acts"><button class="up" id="tp-up" ${tw.lv >= WMAX || coins < up ? 'disabled' : ''}>${tw.lv >= WMAX ? 'Max' : 'Upgrade ' + up}</button><button id="tp-rep" ${rep <= 0 || coins < rep ? 'disabled' : ''}>${rep > 0 ? 'Reparieren ' + rep : 'Heil'}</button></div>
+        <div class="acts"><button class="up" id="tp-up" ${tw.lv >= WMAX || coins < up ? 'disabled' : ''}>${tw.lv >= WMAX ? 'Max' : 'Upgrade ' + up}</button><button id="tp-rep" ${rep <= 0 || coins < rep || tw.repCd > 0 ? 'disabled' : ''}>${repTxt(tw)}</button></div>
         <div class="acts"><button id="tp-sell">Abbauen +${Math.floor(tw.spent * 0.5)}</button></div>`;
       p.classList.remove('hidden'); placePanel(tw);
       $('tp-up').onclick = () => { if (tw.lv < WMAX && coins >= up) { coins -= up; tw.spent += up; tw.lv++; const f = tw.hp / tw.max; tw.max = WALLC.hp[tw.lv]; tw.hp = Math.max(tw.hp, tw.max * f) + (tw.max - tw.max * f) * 0.5; sfx('upgrade'); hud(); showTPanel(tw); } };
-      $('tp-rep').onclick = () => { const c = wallRepair(tw); if (c > 0 && coins >= c) { coins -= c; tw.hp = tw.max; sfx('build'); hud(); showTPanel(tw); } };
+      $('tp-rep').onclick = () => { const c = wallRepair(tw); if (c > 0 && coins >= c && !(tw.repCd > 0)) { coins -= c; tw.hp = tw.max; tw.repCd = REPCD; sfx('build'); hud(); showTPanel(tw); } };
       $('tp-sell').onclick = () => { coins += Math.floor(tw.spent * 0.5); walls = walls.filter((o) => o !== tw); hideTPanel(); hud(); sfx('sell'); };
       return;
     }
@@ -724,8 +737,8 @@
   }
   // Werte-Text im Turm-Fenster
   function statTxt(T, lv) {
-    if (T.id === 'gold') return `Ertrag <b>+${T.dmg[lv]} Coins</b> nach jeder Welle (ohne Multiplikator) · höchstens ${GOLDMAX} Goldminen`;
-    if (T.id === 'repair') return `Repariert Barrikaden in Reichweite um ${T.dmg[lv]} % pro Sekunde · Türme in Reichweite sind vor Säure geschützt · Reichweite ${T.range[lv]}`;
+    if (T.id === 'gold') return `Ertrag <b>+${T.dmg[lv]} Coins</b> nach jeder Welle (ohne Multiplikator) · jetzt bis zu ${goldMax()} Goldminen (alle 10 Wellen +1)`;
+    if (T.id === 'repair') return `Repariert Barrikaden in Reichweite um ${T.dmg[lv]} % pro Sekunde · Türme in Reichweite: +${Math.round((T.boost[lv] - 1) * 100)} % Feuerrate und vor Säure geschützt · Reichweite ${T.range[lv]}`;
     if (T.id === 'poison') return `Gift ${T.dmg[lv]}/s · Wolke ${T.splash[lv]} · Reichweite ${T.range[lv]} · verhindert Heilung`;
     if (T.id === 'laser') return `Strahl ${T.dmg[lv]}/s, lädt sich auf bis ×4 · Reichweite ${T.range[lv]} · trifft Fledermäuse`;
     if (T.id === 'harpoon') return `Schaden ${T.dmg[lv]} · zieht ${T.pull[lv]} Felder zurück · Reichweite ${T.range[lv]}`;
@@ -735,7 +748,7 @@
   }
   function nextStat(T, lv) {
     if (T.id === 'gold') return '+' + T.dmg[lv] + ' Coins pro Welle';
-    if (T.id === 'repair') return T.dmg[lv] + ' % pro Sekunde, Reichweite ' + T.range[lv];
+    if (T.id === 'repair') return T.dmg[lv] + ' % pro Sekunde, +' + Math.round((T.boost[lv] - 1) * 100) + ' % Feuerrate, Reichweite ' + T.range[lv];
     return (T.id === 'poison' || T.id === 'laser' ? 'Schaden ' + T.dmg[lv] + '/s' : 'Schaden ' + T.dmg[lv]) + ', Reichweite ' + T.range[lv];
   }
   // Knöpfe im offenen Panel an den aktuellen Geldstand anpassen
@@ -744,7 +757,7 @@
     const bu = $('tp-up'), br = $('tp-rep');
     if (sel.isWall) {
       if (bu && sel.lv < WMAX) bu.disabled = coins < wallUp(sel.lv);
-      if (br) { const c = wallRepair(sel); br.disabled = c <= 0 || coins < c; br.textContent = c > 0 ? 'Reparieren ' + c : 'Heil'; }
+      if (br) { const c = wallRepair(sel); br.disabled = c <= 0 || coins < c || sel.repCd > 0; br.textContent = repTxt(sel); }
       const hp = $('tp-hp'); if (hp) hp.textContent = Math.ceil(Math.max(0, sel.hp)) + ' / ' + sel.max;
     } else if (bu) {
       const T = TOWERS[sel.type], canUp = sel.lv < maxLv() && sel.lv < 4;
@@ -754,6 +767,7 @@
     if (sel && !sel.isWall) { const T = TOWERS[sel.type]; $('tpanel').querySelectorAll('button.spec').forEach((b2) => (b2.disabled = coins < T.up[sel.lv]));
     }
   }
+  function repTxt(w) { const c = wallRepair(w); return w.repCd > 0 ? 'Reparieren in ' + Math.ceil(w.repCd) + ' s' : c > 0 ? 'Reparieren ' + c : 'Heil'; }
   function hideTPanel() { sel = null; $('tpanel').classList.add('hidden'); }
 
   // ---------- Anzeige ----------
@@ -768,9 +782,17 @@
     $('mult').textContent = wave >= 30 ? '×' + coinMult().toFixed(1).replace('.', ',') : ''; $('mult').style.display = wave >= 30 ? '' : 'none';
     document.querySelectorAll('#bar .tb[data-t]').forEach((b) => b.classList.toggle('poor', coins < TOWERS[+b.dataset.t].cost));
   }
+  // Leiste in drei Reiter: Schuss-Türme, Effekt-Türme, Bau & Hilfe (Werkstatt, Goldmine, Barrikade, Fähigkeiten)
+  const TABS = [['Schuss', ['mg', 'cannon', 'archer', 'sniper', 'flak', 'laser', 'harpoon']], ['Effekt', ['frost', 'fire', 'tesla', 'mortar', 'poison', 'stomp', 'hive']], ['Bau & Hilfe', ['repair', 'gold']]];
+  const tabOf = (i) => TABS.findIndex(([, ids]) => ids.includes(TOWERS[i].id));
   function buildBar() {
     const bar = $('bar'); bar.innerHTML = '';
+    const tabs = document.createElement('div'); tabs.className = 'tabs';
+    tabs.innerHTML = TABS.map(([n], k) => `<button type="button" class="${k === barTab ? 'on' : ''}" data-k="${k}">${n}</button>`).join('');
+    tabs.querySelectorAll('button').forEach((x) => (x.onclick = () => { barTab = +x.dataset.k; buildBar(); }));
+    bar.appendChild(tabs);
     TOWERS.forEach((T, i) => {
+      if (tabOf(i) !== barTab) return;
       const b = document.createElement('button'); b.type = 'button'; b.className = 'tb' + (buildType === i ? ' on' : ''); b.dataset.t = i;
       const open = towerOpen(T);
       if (!ICONS) ICONS = makeIcons();
@@ -778,7 +800,7 @@
       b.disabled = !open; b.onclick = () => { armed = -1; buildType = buildType === i ? -1 : i; hideTPanel(); buildBar(); };
       bar.appendChild(b);
     });
-    { // Barrikade mit Stufe 1/2/3
+    if (barTab === 2) { // Barrikade mit Stufe 1/2/3
       const b = document.createElement('button'); b.type = 'button'; b.className = 'tb' + (buildType === WALL ? ' on' : '');
       b.innerHTML = `<img src="${ICONS.wall}" alt="">Barrikade<small>${WALLC.cost[wallLv]} · B</small>`;
       b.onclick = () => { armed = -1; buildType = buildType === WALL ? -1 : WALL; hideTPanel(); buildBar(); };
@@ -790,13 +812,21 @@
         bar.appendChild(lv);
       }
     }
-    const sp = document.createElement('div'); sp.className = 'sep'; bar.appendChild(sp);
+    if (barTab === 2) { const sp = document.createElement('div'); sp.className = 'sep'; bar.appendChild(sp); }
     ABIL.forEach((a, i) => {
+      if (barTab !== 2) return;
       const b = document.createElement('button'); b.type = 'button'; b.className = 'tb' + (armed === i ? ' on' : ''); b.dataset.a = i;
       const open = abilOpen(a);
-      b.innerHTML = `<img src="${ICONS.abil[i]}" alt="">${a.name}<small>${open ? (a.cost ? a.cost + ' · ' + a.key : a.key) : '🔒 Lv ' + a.lvl}</small><span class="cd" style="height:${(abilCd[i] / a.cd) * 100}%"></span>`;
+      const lc = a.lv ? a.lv.cost[abLv[i]] : a.cost;
+      b.innerHTML = `<img src="${ICONS.abil[i]}" alt="">${a.name}${a.lv ? ' ' + (abLv[i] + 1) : ''}<small>${open ? (lc ? lc + ' · ' + a.key : a.key) : '🔒 Lv ' + a.lvl}</small><span class="cd" style="height:${(abilCd[i] / a.cd) * 100}%"></span>`;
       b.disabled = !open; b.onclick = () => { if (abilCd[i] > 0) return; buildType = -1; armed = armed === i ? -1 : i; hideTPanel(); buildBar(); };
       bar.appendChild(b);
+      if (armed === i && a.lv) { // Stufe 1/2/3 wie bei der Barrikade
+        const lv = document.createElement('div'); lv.className = 'wl';
+        lv.innerHTML = [0, 1, 2].map((k) => `<button type="button" class="${k === abLv[i] ? 'on' : ''}" data-l="${k}">Stufe ${k + 1}<small>${a.lv.cost[k] || 'frei'}</small></button>`).join('');
+        lv.querySelectorAll('button').forEach((x) => (x.onclick = () => { abLv[i] = +x.dataset.l; buildBar(); }));
+        bar.appendChild(lv);
+      }
     });
     hud();
   }
@@ -1615,7 +1645,7 @@
       if (!o) { const pl = makePlane(); scene.add(pl); o = { pl, bombs: [] }; R3.strikes.set(st, o); }
       const k = st.t / 1.8; o.pl.position.set(-12 + k * 24, 3.2, WZ(st.y)); o.pl.userData.prop.rotation.x += dt * 40;
       if (Math.random() < 0.5) PN.emit({ x: o.pl.position.x - 0.5, y: 3.2, z: o.pl.position.z, vx: -0.5, vy: 0, vz: 0, life: 0.8, s0: 0.12, s1: 0.35, c0: SMOKE1, a: 0.35 });
-      if (st.t > 0.7 && !o.bombs.length) for (const off of [-0.7, 0, 0.7]) { const b = part(G.cyl, METAL, 0.05, 0.18, 0.05, 0.02); b.rotation.z = Math.PI / 2; scene.add(b); o.bombs.push({ b, off }); }
+      if (st.t > 0.7 && !o.bombs.length) for (const off of [-0.7, 0, 0.7].map((q) => q * (st.r || 1))) { const b = part(G.cyl, METAL, 0.05 * (st.r || 1), 0.18 * (st.r || 1), 0.05 * (st.r || 1), 0.02); b.rotation.z = Math.PI / 2; scene.add(b); o.bombs.push({ b, off }); }
       for (const bb of o.bombs) { const f = Math.min(1, (st.t - 0.7) / 0.35); bb.b.position.set(WX(st.x + bb.off), 3.1 * (1 - f * f), WZ(st.y)); bb.b.rotation.z = Math.PI / 2 - f * 1.3; bb.b.visible = f < 1; }
     }
     for (const [st, o] of R3.strikes) if (!strikes.includes(st)) { drop(o.pl); o.bombs.forEach((bb) => drop(bb.b)); R3.strikes.delete(st); }
@@ -1652,7 +1682,7 @@
     for (const w of walls) if (w.fixing && Math.random() < 0.12) PA.emit({ x: WX(w.x) + 0.5 + rnd(-0.25, 0.25), y: rnd(0.15, 0.5), z: WZ(w.y) + 0.5 + rnd(-0.2, 0.2), vx: rnd(-0.8, 0.8), vy: rnd(0.5, 1.5), vz: rnd(-0.8, 0.8), life: 0.3, s0: 0.05, s1: 0.01, c0: C('#fff8e1'), c1: C('#ffb300'), a: 1, grav: 5 });
     PA.update(gdt); PN.update(gdt);
     // Minen und Barrikaden
-    for (const m of mines) { let o = R3.mines.get(m); if (!o) { o = makeMine(); o.position.set(WX(m.x) + 0.5, 0, WZ(m.y) + 0.5); scene.add(o); R3.mines.set(m, o); } o.userData.l.visible = (t * 3) % 1 < 0.5; }
+    for (const m of mines) { let o = R3.mines.get(m); if (!o) { o = makeMine(); o.scale.setScalar(1 + (m.lv || 0) * 0.25); o.position.set(WX(m.x) + 0.5, 0, WZ(m.y) + 0.5); scene.add(o); R3.mines.set(m, o); } o.userData.l.visible = (t * 3) % 1 < 0.5; }
     for (const [m, o] of R3.mines) if (!mines.includes(m)) { drop(o); R3.mines.delete(m); }
     for (const w of walls) {
       let o = R3.walls.get(w);
@@ -1669,7 +1699,7 @@
     if (hoverCell && (buildType >= 0 || armed >= 0)) {
       const [x, y] = hoverCell, ok = buildType >= 0 ? canPlace(x, y) : true;
       R3.hover.visible = true; R3.hover.position.set(WX(x) + 0.5, 0.02, WZ(y) + 0.5); R3.hover.material.color.set(ok ? 0xffffff : 0xe53935);
-      const rr2 = buildType === WALL ? 0 : buildType >= 0 ? TOWERS[buildType].range[0] : armed === 0 ? 1.7 : 0.5;
+      const rr2 = buildType === WALL ? 0 : buildType >= 0 ? TOWERS[buildType].range[0] : armed === 0 ? 1.7 * ABIL[0].lv.r[abLv[0]] : armed === 1 ? 1.1 * ABIL[1].lv.r[abLv[1]] : 0.5;
       if (ok && rr2) { R3.range.visible = R3.rangeFill.visible = true; R3.range.scale.setScalar(rr2); R3.rangeFill.scale.setScalar(rr2); R3.range.position.set(WX(x) + 0.5, 0.03, WZ(y) + 0.5); R3.rangeFill.position.copy(R3.range.position); R3.range.material.color.set(armed >= 0 ? ABIL[armed].color : 0xffffff); }
     } else if (sel && !sel.isWall && rangeOf(sel) > 0) {
       const r2 = rangeOf(sel); R3.range.visible = R3.rangeFill.visible = true; R3.range.material.color.set(0xffffff);
@@ -1789,10 +1819,28 @@
     // Kamera schräg von oben (Vogelperspektive mit etwas Tiefe), so nah, dass das Feld genau passt
     camera.aspect = vw / vh; camera.updateProjectionMatrix();
     const vf = (camera.fov * Math.PI) / 180, hf = 2 * Math.atan(Math.tan(vf / 2) * camera.aspect);
-    const dist = Math.max((COLS / 2 + 0.5) / Math.tan(hf / 2), (ROWS / 2 + 1.1) / Math.tan(vf / 2)) * 1.0;
-    const dir = new T3.Vector3(0, 0.84, 0.54).normalize();
-    camera.position.copy(dir.multiplyScalar(dist)); camera.lookAt(0, -0.2, 0.25);
+    camDist = Math.max((COLS / 2 + 0.5) / Math.tan(hf / 2), (ROWS / 2 + 1.1) / Math.tan(vf / 2)) * 1.0;
+    updateCam();
     const px = (vh * dpr) / (2 * Math.tan(vf / 2)); PA.mat.uniforms.uPx.value = px; PN.mat.uniforms.uPx.value = px;
+  }
+  // ---------- Zoomen und Verschieben ----------
+  let camDist = 20, zoom = 1, camX = 0, camZ = 0; const CAMDIR = new T3.Vector3(0, 0.84, 0.54).normalize(), camPos = new T3.Vector3();
+  const maxZoom = () => (COLS > 16 ? 3 : 2.2);
+  function updateCam() {
+    zoom = Math.max(1, Math.min(maxZoom(), zoom));
+    const mx = (COLS / 2) * (1 - 1 / zoom), mz = (ROWS / 2) * (1 - 1 / zoom) + 0.4 * (zoom - 1);
+    camX = Math.max(-mx, Math.min(mx, camX)); camZ = Math.max(-mz, Math.min(mz, camZ));
+    camPos.copy(CAMDIR).multiplyScalar(camDist / zoom).add(tmpV2.set(camX, 0, camZ)); camera.position.copy(camPos);
+    camera.lookAt(camX, -0.2, 0.25 + camZ); $('zreset').style.display = zoom > 1.01 ? '' : 'none';
+  }
+  function groundAt(clientX, clientY) {
+    const r = cv.getBoundingClientRect(); ndc.set(((clientX - r.left) / r.width) * 2 - 1, -((clientY - r.top) / r.height) * 2 + 1);
+    ray.setFromCamera(ndc, camera); const p2 = new T3.Vector3(); return ray.ray.intersectPlane(ground, p2) ? p2 : null;
+  }
+  // Zoomen so, dass der Punkt unter Maus/Fingern an seiner Stelle bleibt
+  function zoomAt(f, clientX, clientY) {
+    const a = groundAt(clientX, clientY); zoom *= f; updateCam(); const b2 = groundAt(clientX, clientY);
+    if (a && b2) { camX += a.x - b2.x; camZ += a.z - b2.z; updateCam(); }
   }
   // Klick → Feld: Strahl auf den Boden
   const ray = new T3.Raycaster(), ground = new T3.Plane(new T3.Vector3(0, 1, 0), 0), ndc = new T3.Vector2();
@@ -1808,9 +1856,9 @@
   function draw() {
     const now = performance.now(), dt = Math.min(0.05, (now - lastDraw) / 1000); lastDraw = now;
     sync3D(dt, state === 'play' ? dt * speed : state === 'pause' ? 0 : dt);
-    if (shake > 0) { camera.position.x += (Math.random() - 0.5) * shake * 0.5; }
+    if (shake > 0) { camera.position.x = camPos.x + (Math.random() - 0.5) * shake * 0.5; }
     renderer.render(scene, camera);
-    if (shake > 0) camera.position.x = 0;
+    if (shake > 0) camera.position.x = camPos.x;
     // Texte
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, vw, vh);
     const c = cell;
@@ -1837,10 +1885,10 @@
 
   // ---------- Eingabe ----------
   const cellAt = cellFromEvent;
-  cv.addEventListener('pointermove', (e) => { hoverCell = cellAt(e); });
-  cv.addEventListener('pointerleave', () => { hoverCell = null; });
-  cv.addEventListener('pointerdown', (e) => {
-    e.preventDefault(); const [x, y] = cellAt(e); hoverCell = [x, y];
+  // Tippen = Aktion (beim Loslassen), Ziehen = Karte verschieben, zwei Finger = zoomen, Mausrad = zoomen
+  const ptrs = new Map(); let drag = null, pinch = null;
+  function tapAt(e) {
+    const [x, y] = cellAt(e); hoverCell = [x, y];
     if (state === 'over' || state === 'won') return;
     const ch = chests.find((c) => !c.open && c.x === x && c.y === y); if (ch) return openChest(ch);
     if (armed >= 0) return useAbility(armed, x, y);
@@ -1848,7 +1896,36 @@
     if (tw) { buildType = -1; buildBar(); return showTPanel(tw); }
     hideTPanel();
     if (buildType >= 0) build(x, y);
+  }
+  cv.addEventListener('pointerdown', (e) => {
+    e.preventDefault(); try { cv.setPointerCapture(e.pointerId); } catch (x) {}
+    ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (ptrs.size === 1) drag = { x0: e.clientX, y0: e.clientY, g: groundAt(e.clientX, e.clientY), moved: false };
+    if (ptrs.size === 2) { const [a, b2] = [...ptrs.values()]; pinch = { d: Math.hypot(a.x - b2.x, a.y - b2.y), z: zoom }; drag = null; }
   });
+  cv.addEventListener('pointermove', (e) => {
+    if (!ptrs.has(e.pointerId)) { hoverCell = cellAt(e); return; }
+    ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pinch && ptrs.size === 2) { const [a, b2] = [...ptrs.values()], d = Math.hypot(a.x - b2.x, a.y - b2.y), mx = (a.x + b2.x) / 2, my = (a.y + b2.y) / 2; zoomAt((pinch.z * d) / pinch.d / zoom, mx, my); return; }
+    if (drag) {
+      if (!drag.moved && Math.hypot(e.clientX - drag.x0, e.clientY - drag.y0) > 8 && zoom > 1.01) drag.moved = true;
+      if (drag.moved && drag.g) { const now = groundAt(e.clientX, e.clientY); if (now) { camX += drag.g.x - now.x; camZ += drag.g.z - now.z; updateCam(); } }
+      else hoverCell = cellAt(e);
+    }
+  });
+  const ptrEnd = (e) => {
+    if (!ptrs.has(e.pointerId)) return; ptrs.delete(e.pointerId);
+    if (e.type === 'pointerup' && drag && !drag.moved && !pinch) tapAt(e);
+    if (ptrs.size < 2) pinch = null; if (!ptrs.size) drag = null;
+  };
+  cv.addEventListener('pointerup', ptrEnd); cv.addEventListener('pointercancel', ptrEnd);
+  cv.addEventListener('pointerleave', (e) => { if (!ptrs.size) hoverCell = null; });
+  cv.addEventListener('wheel', (e) => { e.preventDefault(); zoomAt(e.deltaY < 0 ? 1.15 : 1 / 1.15, e.clientX, e.clientY); }, { passive: false });
+  const zoomMid = (f) => { const r = cv.getBoundingClientRect(); zoomAt(f, r.left + r.width / 2, r.top + r.height / 2); };
+  $('zin').onclick = () => zoomMid(1.3); $('zout').onclick = () => zoomMid(1 / 1.3); $('zreset').onclick = () => { zoom = 1; camX = camZ = 0; updateCam(); };
+  try { autoWave = localStorage.getItem('zombie.auto') === '1'; } catch (e) {}
+  const updAuto = () => { $('auto').classList.toggle('on', autoWave); $('auto').textContent = autoWave ? 'Auto an' : 'Auto'; };
+  $('auto').onclick = () => { autoWave = !autoWave; try { localStorage.setItem('zombie.auto', autoWave ? '1' : '0'); } catch (e) {} updAuto(); }; updAuto();
   $('next').onclick = () => startWave();
   $('speed').onclick = () => { speed = speed >= maxSpeed() ? 1 : speed + 1; hud(); };
   $('open-menu').onclick = () => openMenu();
@@ -1860,10 +1937,13 @@
     if (k === 'm' || k === 'M') return $('sound').click();
     if (k === ' ') { e.preventDefault(); return startWave(); }
     if (k === 'f' || k === 'F') return $('speed').click();
-    if (k === 'b' || k === 'B') { armed = -1; if (buildType === WALL) wallLv = (wallLv + 1) % 4; else buildType = WALL; hideTPanel(); buildBar(); return; }
-    if (k === '0') { const open = TOWERS.map((T, i) => i).filter((i) => i >= 9 && towerOpen(TOWERS[i])); if (!open.length) return; const n = open.find((i) => i > buildType); armed = -1; buildType = n === undefined ? (buildType >= 9 ? -1 : open[0]) : n; hideTPanel(); buildBar(); return; }
-    if (/^[1-9]$/.test(k) && TOWERS[+k - 1]) { const i = +k - 1; if (towerOpen(TOWERS[i])) { armed = -1; buildType = buildType === i ? -1 : i; hideTPanel(); buildBar(); } return; }
-    const ai = { q: 0, w: 1, r: 2 }[k.toLowerCase()]; if (ai !== undefined && abilOpen(ABIL[ai]) && abilCd[ai] <= 0) { buildType = -1; armed = armed === ai ? -1 : ai; buildBar(); }
+    if (k === 'a' || k === 'A') return $('auto').click();
+    if (k === '+') return $('zin').click();
+    if (k === '-') return $('zout').click();
+    if (k === 'b' || k === 'B') { armed = -1; barTab = 2; if (buildType === WALL) wallLv = (wallLv + 1) % 4; else buildType = WALL; hideTPanel(); buildBar(); return; }
+    if (k === '0') { const open = TOWERS.map((T, i) => i).filter((i) => i >= 9 && towerOpen(TOWERS[i])); if (!open.length) return; const n = open.find((i) => i > buildType); armed = -1; buildType = n === undefined ? (buildType >= 9 ? -1 : open[0]) : n; if (buildType >= 0) barTab = tabOf(buildType); hideTPanel(); buildBar(); return; }
+    if (/^[1-9]$/.test(k) && TOWERS[+k - 1]) { const i = +k - 1; if (towerOpen(TOWERS[i])) { armed = -1; buildType = buildType === i ? -1 : i; barTab = tabOf(i); hideTPanel(); buildBar(); } return; }
+    const ai = { q: 0, w: 1, r: 2 }[k.toLowerCase()]; if (ai !== undefined && abilOpen(ABIL[ai]) && abilCd[ai] <= 0) { buildType = -1; if (armed === ai && ABIL[ai].lv) abLv[ai] = (abLv[ai] + 1) % 3; else armed = armed === ai ? -1 : ai; barTab = 2; buildBar(); }
   });
   addEventListener('blur', () => { if (state === 'play') openMenu(); });
 
