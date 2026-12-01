@@ -157,7 +157,7 @@
 <div id="tpanel" class="hidden"></div>
 <div id="coop" class="hidden"><div class="card cbox">
   <h2>👥 2 Spieler online</h2>
-  <p class="modeinfo">Zusammen auf einer Karte: Coins, Leben, Türme und Wellen sind geteilt. Einer erstellt einen Raum, der andere tritt mit dem Code bei. Der Ersteller wählt Modus, Karte und Schwierigkeit. Im Rekord-Modus zählt eure Welle für die Koop-Rangliste. Forschung: Es zählt jeweils die bessere Stufe von euch beiden (nicht im Rekord-Modus). Das Spiel wird nach jeder Welle beim Ersteller gespeichert.</p>
+  <p class="modeinfo">Zusammen auf einer Karte: Coins, Leben, Türme und Wellen sind geteilt. Einer erstellt einen Raum, der andere tritt mit dem Code bei. Der Ersteller wählt Modus, Karte und Schwierigkeit. <b>Koop-Bonus:</b> +60 % Coins für Kills und Wellen, 1,5× Start-Coins – dafür 40 % mehr Zombies mit 25 % mehr Leben. Im Rekord-Modus zählt eure Welle für die Koop-Rangliste. Forschung: Es zählt jeweils die bessere Stufe von euch beiden (nicht im Rekord-Modus). Das Spiel wird nach jeder Welle beim Ersteller gespeichert.</p>
   <button class="btn primary" id="c-host" type="button" style="width:100%;margin-top:10px">Raum erstellen</button>
   <button class="btn" id="c-resume" type="button" style="width:100%;margin-top:8px;display:none"></button>
   <div class="cjoin"><input id="c-code" inputmode="numeric" maxlength="4" placeholder="Code" autocomplete="off"><button class="btn" id="c-join" type="button">Beitreten</button></div>
@@ -353,7 +353,8 @@
         <tr><td>Boss-Welle ab 40</td><td class="n">+100</td></tr>
         <tr><td>Schatztruhe (20 % beim Sprengen)</td><td class="n">40 + 10 × Welle, ohne Multiplikator</td></tr>
         <tr><td>Goldmine (ab Welle 5, max. 3, alle 10 Wellen +1)</td><td class="n">+${TOWERS.find((T) => T.eco).dmg.join('/')} pro Welle je Stufe, ohne Multiplikator</td></tr>
-        <tr><td>Zombie-Leben</td><td class="n">+12 % pro Welle</td></tr></table>`;
+        <tr><td>Zombie-Leben</td><td class="n">+12 % pro Welle</td></tr>
+        <tr><td>Koop (2 Spieler online)</td><td class="n">Coins ×1,6, Start ×1,5 · Zombies ×1,4, Leben ×1,25</td></tr></table>`;
     $('prog').innerHTML = `<div class="t"><span>Spiel-Level ${L}</span><span>${xp - a} / ${b - a} XP</span></div><div class="b"><i style="width:${Math.round(((xp - a) / (b - a)) * 100)}%"></i></div>
       <div class="n">${nx ? 'Nächste Freischaltung: <b>' + nx[1] + '</b> ab Level ' + nx[0] : 'Alles freigeschaltet!'} · Neue Karten: Kampagne der vorigen Karte schaffen.</div>`;
   }
@@ -371,6 +372,10 @@
     return cells.filter(([x, y]) => x >= 0 && y >= 0 && x < COLS && y < ROWS);
   }
   let NID = 1; const nid = () => NID++;
+  // Koop-Bonus (nur zu zweit online): mehr Geld zum Bauen, dafür mehr und stärkere Zombies
+  const COOP = { coins: 1.6, wave: 1.6, start: 1.5, hp: 1.25, count: 1.4 };
+  const coopOn = () => !!(window.NET && NET.role && NET.mode);
+  const cb = (k) => (coopOn() ? COOP[k] : 1);
   function newGame() {
     map = MAPS[v('map')]; world = WORLDS[map.world]; applyWorld();
     COLS = map.cols || 16; ROWS = map.rows || 10; HOUSE = map.house || [15, 4];
@@ -380,7 +385,7 @@
     const rnd = () => ((seed = (seed * 9301 + 49297) % 233280) / 233280);
     for (let i = 0, nd = Math.round((16 * COLS * ROWS) / 160); i < nd; i++) { const x = 1 + Math.floor(rnd() * (COLS - 2)), y = Math.floor(rnd() * ROWS), k = y * COLS + x, r = rnd(); if (!pathCells.has(k) && !(x === HOUSE[0] && y === HOUSE[1])) deco.set(k, r < 0.4 ? 'rock' : r < 0.8 ? 'tree' : 'bush'); }
     towers = []; zombies = []; shots = []; fx = []; mines = []; walls = []; strikes = []; blasts = []; clouds = []; chests = [];
-    speed = Math.min(speed, 3); coins = v('start') + 30 * RS('e_start'); maxLives = 20 + 2 * RS('v_hq'); lives = maxLives; hqLv = 0; hqCd = 0; hqRepWave = -99; wave = 0; wavesCleared = 0; spawnQ = []; between = true; betweenT = 0; earnedXp = 0;
+    speed = Math.min(speed, 3); coins = Math.round((v('start') + 30 * RS('e_start')) * cb('start')); maxLives = 20 + 2 * RS('v_hq'); lives = maxLives; hqLv = 0; hqCd = 0; hqRepWave = -99; wave = 0; wavesCleared = 0; spawnQ = []; between = true; betweenT = 0; earnedXp = 0;
     abilCd = [0, 0, 0]; sel = null; armed = -1; buildType = -1; state = 'ready';
     if (dev) { coins = DEVINF; lives = maxLives; wave = DEVW[devWave] - 1; wavesCleared = Math.max(0, wave); }
     activeP = pickPortals(1); zoom = 1; camX = camZ = 0; hideTPanel(); hud(); buildBar(); resize(); buildMap3D();
@@ -395,7 +400,7 @@
 
   // ---------- Wellen ----------
   function makeWave(n) {
-    const q = [], count = 6 + Math.floor(n * 1.8), pool = Object.keys(ZT).filter((k) => k !== 'boss' && ZT[k].from <= n);
+    const q = [], count = Math.round((6 + Math.floor(n * 1.8)) * cb('count')), pool = Object.keys(ZT).filter((k) => k !== 'boss' && ZT[k].from <= n);
     const W = { normal: 30, runner: 22, tank: 14, bat: 12, shield: 10, healer: 6, digger: 8, spitter: 6 };
     const list = pool.map((k) => [k, W[k] || 5]), sum = list.reduce((a, [, w]) => a + w, 0);
     for (let i = 0; i < count; i++) { let r = Math.random() * sum, type = 'normal'; for (const [k, w] of list) { r -= w; if (r < 0) { type = k; break; } } q.push(type); }
@@ -418,7 +423,7 @@
     if (wave % 10 === 0) toastMsg = { text: 'Boss: ' + BOSSN[BOSSK[(wave / 10 - 1) % 3]] + '!', t: 3 }; spawnT = 0; between = false; sfx('wave'); hud();
   }
   function spawnZombie(type) {
-    const Z = ZT[type], scale = Math.pow(1.12, wave - 1) * v('diff');
+    const Z = ZT[type], scale = Math.pow(1.12, wave - 1) * v('diff') * cb('hp');
     const open = map.paths.filter((p2, i) => portalOpen(i)), path = open[Math.floor(Math.random() * open.length)];
     const z = { id: nid(), type, hp: Z.hp * scale, max: Z.hp * scale, sp: Z.sp * (0.92 + Math.random() * 0.16), path, seg: 0, x: Math.max(0, Math.min(COLS - 1, path[0][0])) + 0.5, y: Math.max(0, Math.min(ROWS - 1, path[0][1])) + 0.5, dist: 0, slow: 0, slowF: 0, burn: 0, burnDps: 0, wob: Math.random() * 6, stop: 0 };
     if (Z.fly) { z.fly = true; z.tx = HOUSE[0] + 0.5; z.ty = HOUSE[1] + 0.5; }
@@ -454,7 +459,7 @@
   function kill(z) {
     if (NET.role === 'host') netEv.push(['k', z.id]);
     z.dead = true; const Z = ZT[z.type];
-    const gain = Math.round(Z.coin * coinMult() * (1 + 0.05 * RS('e_kill'))); coins += gain; earnedXp += Z.xp; addXp(Z.xp);
+    const gain = Math.round(Z.coin * coinMult() * (1 + 0.05 * RS('e_kill')) * cb('coins')); coins += gain; earnedXp += Z.xp; addXp(Z.xp);
     if (wave >= 30 || z.type === 'boss') floatText('+' + gain, z.x, z.y - 0.3, '#ffd54f');
     for (let i = 0; i < 8; i++) fx.push({ kind: 'bit', x: z.x, y: z.y, vx: (Math.random() - 0.5) * 3, vy: (Math.random() - 0.5) * 3, life: 0.5, c: Z.col });
     if (z.type === 'boss') { sfx('bossdie'); for (let i = 0; i < 4; i++) spawnAt('runner', z); }
@@ -663,7 +668,7 @@
       spawnT -= dt;
       if (spawnQ.length && spawnT <= 0) { spawnZombie(spawnQ.shift()); spawnT = Math.max(0.3, 0.85 - wave * 0.015); }
       if (!spawnQ.length && !zombies.length) {
-        between = true; wavesCleared = wave; betweenT = 15; const wb = Math.round(waveBonus(wave) * (1 + 0.1 * RS('e_wave'))); coins += wb; floatText('+' + wb + ' Coins', COLS / 2, ROWS / 2 + 0.9, '#ffd54f');
+        between = true; wavesCleared = wave; betweenT = 15; const wb = Math.round(waveBonus(wave) * (1 + 0.1 * RS('e_wave')) * cb('wave')); coins += wb; floatText('+' + wb + ' Coins', COLS / 2, ROWS / 2 + 0.9, '#ffd54f');
         for (const o of towers) if (TOWERS[o.type].eco) { const g2 = Math.round(TOWERS[o.type].dmg[o.lv] * (1 + 0.1 * RS('e_gold'))); coins += g2; o.payT = 1; floatText('+' + g2, o.x + 0.5, o.y + 0.2, '#ffe082'); }
         if (towers.some((o) => TOWERS[o.type].eco)) sfx('coins'); floatText('Welle ' + wave + ' geschafft', COLS / 2, ROWS / 2, '#fff');
         if (v('art') === 'camp' && wave >= 30) return win();
@@ -2330,7 +2335,7 @@
       if (this.mode) return; this.mode = mode; this.last = performance.now();
       if (mode === 'relay') { if (this.dc) { this.dc.onclose = this.dc.onmessage = this.dc.onopen = null; this.dc = null; } try { this.pc && this.pc.close(); } catch (e) {} this.relayLoop(); }
       $('coop').classList.add('hidden'); $('menu').classList.add('hidden'); hideTPanel();
-      if (this.role === 'host') { if (this.resume && get('zombie.coopsave', null)) loadGame('zombie.coopsave'); else newGame(); toastMsg = { text: this.peer + ' ist dabei!', t: 3 }; }
+      if (this.role === 'host') { if (this.resume && get('zombie.coopsave', null)) loadGame('zombie.coopsave'); else newGame(); toastMsg = { text: this.peer + ' ist dabei! Koop-Bonus: +60 % Coins, mehr Zombies', t: 4 }; }
       else { toastMsg = { text: 'Verbunden mit ' + this.peer, t: 3 }; }
       this.send({ k: 'cmd', c: { t: 'hello', name: myName(), res: research() } }); updCoop(); sfx('level');
     },
