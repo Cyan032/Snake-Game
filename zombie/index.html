@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#4a752c">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>Zombie Defense – Arcadia</title>
-<script src="/arcadia.js?v=22"></script>
+<script src="/arcadia.js?v=23"></script>
 <link rel="icon" type="image/png" sizes="64x64" href="/icons/favicon-64.png">
 <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png">
 <link rel="manifest" href="/manifest.webmanifest">
@@ -307,7 +307,7 @@
   const saved = get('zombie.settings', {});
   for (const k in OPTS) set[k] = Number.isInteger(saved[k]) && saved[k] < OPTS[k].val.length ? saved[k] : OPTS[k].def;
   const rec = () => set.mode === 0 && !dev;
-  const recKey = () => (window.NET && NET.role ? 'zcoop.rec' : 'zombie.rec');
+  const recKey = () => (window.NET && NET.role ? 'zcoop2.rec' : 'zombie2.rec'); // neu seit dem Portal-Wechsel
   const idx = (k) => (rec() && k in REC ? REC[k] : set[k]);
   const v = (k) => OPTS[k].val[idx(k)];
   const save = () => put('zombie.settings', set);
