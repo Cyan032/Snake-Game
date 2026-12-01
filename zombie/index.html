@@ -354,6 +354,7 @@
         <tr><td>Schatztruhe (20 % beim Sprengen)</td><td class="n">40 + 10 × Welle, ohne Multiplikator</td></tr>
         <tr><td>Goldmine (ab Welle 5, max. 3, alle 10 Wellen +1)</td><td class="n">+${TOWERS.find((T) => T.eco).dmg.join('/')} pro Welle je Stufe, ohne Multiplikator</td></tr>
         <tr><td>Zombie-Leben</td><td class="n">+12 % pro Welle</td></tr>
+        <tr><td>Betäubung (Stampfer, Harpune, Frost …)</td><td class="n">max. 1,5 s am Stück, danach 3 s immun</td></tr>
         <tr><td>Spät-Bonus (ab Welle 50)</td><td class="n">Türme +3 % Schaden pro Welle</td></tr>
         <tr><td>Koop (2 Spieler online)</td><td class="n">Coins ×1,6, Start ×1,5 · Zombies ×1,4, Leben ×1,25</td></tr></table>`;
     $('prog').innerHTML = `<div class="t"><span>Spiel-Level ${L}</span><span>${xp - a} / ${b - a} XP</span></div><div class="b"><i style="width:${Math.round(((xp - a) / (b - a)) * 100)}%"></i></div>
@@ -576,7 +577,7 @@
     } else if (T.id === 'harpoon') {
       for (const o of (A ? (tw._list || [z]).slice(0, 2) : [z])) {
         hurt(o, d, true, 0.1, true); if (o.dead) continue;
-        pullBack(o, T.pull[tw.lv] * (o.type === 'boss' ? 0.3 : o.type === 'tank' ? 0.6 : 1)); o.stun = Math.max(o.stun || 0, 0.25);
+        if (!(o.stunImm > 0)) pullBack(o, T.pull[tw.lv] * (o.type === 'boss' ? 0.3 : o.type === 'tank' ? 0.6 : 1)); o.stun = Math.max(o.stun || 0, 0.25);
         if (B) { o.slow = 2; o.slowF = Math.max(o.slowF || 0, 0.35); o.burn = Math.max(o.burn || 0, 2); o.burnDps = Math.max(o.burnDps || 0, d * 0.15); o.bleed = 2; }
         fx.push({ kind: 'tracer', x: sx, y: sy2, tx: o.x, ty: o.y, life: 0.3, c: '#d7c49e' });
       }
@@ -699,7 +700,10 @@
       }
       // Bosse rufen Helfer
       if (z.type === 'boss' && z.bkind !== 'giant' && (z.sumCd -= dt) <= 0) { z.sumCd = z.bkind === 'witch' ? 4 : 3; for (let i = 0; i < 2; i++) spawnAt(z.bkind === 'witch' ? 'runner' : 'bat', z); fx.push({ kind: 'boom', x: z.x, y: z.y, r: 0.4, life: 0.3 }); sfx('summon'); }
-      if (z.stun > 0) { z.stun -= dt; continue; }
+      // Betäubung höchstens 1,5 s am Stück, danach 3 s immun (kein Dauer-Festhalten)
+      if (z.stunImm > 0) { z.stunImm -= dt; z.stun = 0; z.frozen = 0; }
+      if (z.stun > 0) { z.stun -= dt; z.stunUsed = (z.stunUsed || 0) + dt; if (z.stunUsed >= 1.5) { z.stun = 0; z.stunUsed = 0; z.stunImm = 3; } else continue; }
+      else z.stunUsed = 0;
       let sp = z.sp * (z.slow > 0 ? 1 - z.slowF : 1) * dt;
       if (z.fly) {
         const dx = z.tx - z.x, dy = z.ty - z.y, d = Math.hypot(dx, dy);
@@ -900,9 +904,9 @@
     if (T.id === 'repair') return `Repariert Barrikaden in Reichweite um ${T.dmg[lv]} % pro Sekunde · Türme in Reichweite: +${Math.round((T.boost[lv] - 1) * 100)} % Feuerrate und vor Säure geschützt · Reichweite ${T.range[lv]}`;
     if (T.id === 'poison') return `Gas ${T.dmg[lv]}/s · Wolke ${T.splash[lv]} · Reichweite ${T.range[lv]} · verhindert Heilung`;
     if (T.id === 'laser') return `Strahl ${T.dmg[lv]}/s, lädt sich auf bis ×4 · Reichweite ${T.range[lv]} · trifft Fledermäuse`;
-    if (T.id === 'harpoon') return `Schaden ${T.dmg[lv]} · zieht ${T.pull[lv]} Felder zurück · Reichweite ${T.range[lv]}`;
+    if (T.id === 'harpoon') return `Schaden ${T.dmg[lv]} · zieht ${T.pull[lv]} Felder zurück · Reichweite ${T.range[lv]} · Betäubung max. 1,5 s, dann 3 s immun`;
     if (T.id === 'hive') return `${T.bees[lv]} Drohne(n) je ${T.dmg[lv]} Schaden · ${T.rate[lv]}/s · Reichweite ${T.range[lv]} · trifft Fledermäuse`;
-    if (T.id === 'stomp') return `Schaden ${T.dmg[lv]} an alle im Umkreis ${T.range[lv]} · ${T.rate[lv]}/s · holt Gräber hoch`;
+    if (T.id === 'stomp') return `Schaden ${T.dmg[lv]} an alle im Umkreis ${T.range[lv]} · ${T.rate[lv]}/s · holt Gräber hoch · Betäubung max. 1,5 s, dann 3 s immun`;
     const rb = Math.round((resMul(T) - 1) * 100), lb = Math.round((lateMul() - 1) * 100);
     return `Schaden ${T.dmg[lv]}${rb ? ' (+' + rb + ' %)' : ''}${lb ? ' · Spät-Bonus <b>+' + lb + ' %</b>' : ''} · Reichweite ${T.range[lv]} · ${T.rate[lv]}/s${T.air ? ' · trifft Fledermäuse' : ''}${T.chain ? ' · springt auf ' + T.chain[lv] : ''}`;
   }
