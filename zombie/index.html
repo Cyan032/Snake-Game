@@ -354,6 +354,7 @@
         <tr><td>Schatztruhe (20 % beim Sprengen)</td><td class="n">40 + 10 × Welle, ohne Multiplikator</td></tr>
         <tr><td>Goldmine (ab Welle 5, max. 3, alle 10 Wellen +1)</td><td class="n">+${TOWERS.find((T) => T.eco).dmg.join('/')} pro Welle je Stufe, ohne Multiplikator</td></tr>
         <tr><td>Zombie-Leben</td><td class="n">+12 % pro Welle</td></tr>
+        <tr><td>Spät-Bonus (ab Welle 50)</td><td class="n">Türme +3 % Schaden pro Welle</td></tr>
         <tr><td>Koop (2 Spieler online)</td><td class="n">Coins ×1,6, Start ×1,5 · Zombies ×1,4, Leben ×1,25</td></tr></table>`;
     $('prog').innerHTML = `<div class="t"><span>Spiel-Level ${L}</span><span>${xp - a} / ${b - a} XP</span></div><div class="b"><i style="width:${Math.round(((xp - a) / (b - a)) * 100)}%"></i></div>
       <div class="n">${nx ? 'Nächste Freischaltung: <b>' + nx[1] + '</b> ab Level ' + nx[0] : 'Alles freigeschaltet!'} · Neue Karten: Kampagne der vorigen Karte schaffen.</div>`;
@@ -419,7 +420,8 @@
     for (const T of TOWERS) if (T.wave === wave) toastMsg = { text: T.name + (T.eco ? '' : '-Turm') + ' freigeschaltet!', t: 3 };
     if (wave === 15 || wave === 25) toastMsg = { text: 'Türme jetzt bis Stufe ' + (wave === 15 ? 4 : 5) + ' verbesserbar!', t: 3 };
     if (map.gates && wave > 1 && map.gates.includes(wave)) { toastMsg = { text: 'Ein neues Portal ist offen!', t: 3 }; }
-    if (wave === 50 || wave === 60) toastMsg = { text: 'Tempo ×' + (wave === 50 ? 4 : 5) + ' freigeschaltet!', t: 3 };
+    if (wave === 50) toastMsg = { text: 'Tempo ×4 frei · Türme werden ab jetzt jede Welle stärker!', t: 4 };
+    if (wave === 60) toastMsg = { text: 'Tempo ×5 freigeschaltet!', t: 3 };
     if (wave % 10 === 0) toastMsg = { text: 'Boss: ' + BOSSN[BOSSK[(wave / 10 - 1) % 3]] + '!', t: 3 }; spawnT = 0; between = false; sfx('wave'); hud();
   }
   function spawnZombie(type) {
@@ -502,7 +504,10 @@
   researchEpoch();
   const fpSpent = () => { const r = research(); let n = 0; for (const id in RNODES) n += (r[id] | 0) * RNODES[id].cost; return n; };
   const fpFree = () => fpEarned() - fpSpent();
-  const dmgMul = (T) => 1 + 0.03 * RS('d_' + T.id) + 0.03 * RS('t_dmg');
+  // Ab Welle 50 werden alle Türme jede Welle 3 % stärker (Zinseszins), damit späte Wellen nicht ewig dauern
+  const lateMul = () => (wave >= 50 ? Math.pow(1.03, wave - 49) : 1);
+  const resMul = (T) => 1 + 0.03 * RS('d_' + T.id) + 0.03 * RS('t_dmg');
+  const dmgMul = (T) => resMul(T) * lateMul();
   const sellMul = () => 0.7 + 0.05 * RS('e_sell');
   const upCost = (T, lv) => Math.round(T.up[lv] * (1 - 0.05 * RS('t_cost')));
   const wallCost = (lv) => Math.round(WALLC.cost[lv] * (1 - 0.08 * RS('v_wall')));
@@ -898,8 +903,8 @@
     if (T.id === 'harpoon') return `Schaden ${T.dmg[lv]} · zieht ${T.pull[lv]} Felder zurück · Reichweite ${T.range[lv]}`;
     if (T.id === 'hive') return `${T.bees[lv]} Drohne(n) je ${T.dmg[lv]} Schaden · ${T.rate[lv]}/s · Reichweite ${T.range[lv]} · trifft Fledermäuse`;
     if (T.id === 'stomp') return `Schaden ${T.dmg[lv]} an alle im Umkreis ${T.range[lv]} · ${T.rate[lv]}/s · holt Gräber hoch`;
-    const rb = Math.round((dmgMul(T) - 1) * 100);
-    return `Schaden ${T.dmg[lv]}${rb ? ' (+' + rb + ' %)' : ''} · Reichweite ${T.range[lv]} · ${T.rate[lv]}/s${T.air ? ' · trifft Fledermäuse' : ''}${T.chain ? ' · springt auf ' + T.chain[lv] : ''}`;
+    const rb = Math.round((resMul(T) - 1) * 100), lb = Math.round((lateMul() - 1) * 100);
+    return `Schaden ${T.dmg[lv]}${rb ? ' (+' + rb + ' %)' : ''}${lb ? ' · Spät-Bonus <b>+' + lb + ' %</b>' : ''} · Reichweite ${T.range[lv]} · ${T.rate[lv]}/s${T.air ? ' · trifft Fledermäuse' : ''}${T.chain ? ' · springt auf ' + T.chain[lv] : ''}`;
   }
   function nextStat(T, lv) {
     if (T.id === 'gold') return '+' + T.dmg[lv] + ' Coins pro Welle';
