@@ -307,7 +307,8 @@
   addEventListener('DOMContentLoaded', () => { if (!A.code && !get('arcadia.skip', false)) A.showGate(); });
   // ---------- Easter Egg: Webswitch ----------
   // Ein Tastenkürzel oder eine Geste öffnet blitzschnell eine selbst gewählte Seite.
-  // Einstellen: 5× auf „COIN“ unten auf der Startseite tippen oder Alt + Shift + W.
+  // Einstellen: auf der Startseite die Ecken der Reihe nach antippen (oben links → oben rechts → unten rechts → unten links).
+  // Standardmäßig aus; muss im Menü eingeschaltet werden.
   const WS_KEYS = {
     altq: { name: 'Alt + Q', combo: { code: 'KeyQ', alt: true } },
     shiftesc: { name: 'Shift + Esc', combo: { code: 'Escape', shift: true } },
@@ -324,7 +325,10 @@
   };
   // Vorgaben für die Adresse
   const WS_URLS = ['https://online-schule.saarland/', 'https://meine.online-schule.saarland/', 'https://lms-wgr-sb.online-schule.saarland/my/'];
-  const wsCfg = () => Object.assign({ url: '', mode: 'tab', key: 'altq', custom: null, gesture: 'three', on: true }, get('arcadia.webswitch', {}));
+  const WS_KEY = 'arcadia.ws2';
+  // Alte Einstellungen einmalig übernehmen, aber ausgeschaltet
+  { const old = get('arcadia.webswitch', null); if (old && get(WS_KEY, null) === null) put(WS_KEY, Object.assign({}, old, { on: false })); }
+  const wsCfg = () => Object.assign({ url: '', mode: 'tab', key: 'altq', custom: null, gesture: 'three', on: false }, get(WS_KEY, {}));
   const KEYLABEL = { Space: 'Leertaste', Escape: 'Esc', Backquote: '^', Enter: 'Enter', Backspace: '⌫', Tab: 'Tab', ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→' };
   function comboName(c) {
     if (!c) return '–';
@@ -345,7 +349,6 @@
   }
   const wsReady = () => wsCfg().on && !document.getElementById('arc-ws');
   addEventListener('keydown', (e) => {
-    if (e.altKey && e.shiftKey && e.code === 'KeyW') { e.preventDefault(); e.stopPropagation(); A.webswitch(); return; }
     if (!wsReady() || (e.target && /input|textarea/i.test(e.target.tagName))) return;
     if (comboMatch(activeCombo(wsCfg()), e)) { e.preventDefault(); e.stopPropagation(); wsGo(); }
   }, true);
@@ -414,7 +417,7 @@
     let recording = false;
     let save = (msg) => {
       const key = state.key === 'custom' && !state.custom ? 'none' : state.key;
-      put('arcadia.webswitch', { url: state.url, mode: state.mode, key, custom: state.custom, gesture: state.gesture, on: state.on === '1' });
+      put(WS_KEY, { url: state.url, mode: state.mode, key, custom: state.custom, gesture: state.gesture, on: state.on === '1' });
       if (msg) flash = { text: msg, t: 1.6 };
     };
 
@@ -672,10 +675,15 @@
     }, true);
     g.tabIndex = -1; g.focus();
   };
-  // Versteckter Knopf: 5× schnell auf „COIN“ im Footer der Startseite
-  addEventListener('DOMContentLoaded', () => {
-    const coin = document.getElementById('coin'); if (!coin) return;
-    let n = 0, last = 0;
-    coin.addEventListener('click', () => { const now = Date.now(); n = now - last < 700 ? n + 1 : 1; last = now; if (n >= 5) { n = 0; A.webswitch(); } });
-  });
+  // Versteckter Öffner (nur Startseite): Ecken der Reihe nach antippen – oben links, oben rechts, unten rechts, unten links (in 3 s)
+  {
+    let step = 0, t0 = 0;
+    const zone = (x, y) => { const Z = 80, l = x < Z, r = x > innerWidth - Z, t = y < Z, b = y > innerHeight - Z; return t && l ? 0 : t && r ? 1 : b && r ? 2 : b && l ? 3 : -1; };
+    addEventListener('pointerdown', (e) => {
+      if (!document.getElementById('coin') || document.getElementById('arc-ws')) return;
+      const now = Date.now(), z = zone(e.clientX, e.clientY);
+      if (step && now - t0 > 3000) step = 0;
+      if (z === step) { if (!step) t0 = now; if (++step === 4) { step = 0; A.webswitch(); } } else step = z === 0 ? (t0 = now, 1) : 0;
+    }, true);
+  }
 })();
