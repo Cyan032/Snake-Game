@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
-<meta name="theme-color" content="#3d4a2c">
+<meta name="theme-color" content="#1a1512">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>Erz-Tycoon – Arcadia</title>
 <script src="/arcadia.js?v=25"></script>
@@ -13,9 +13,9 @@
 <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
-  :root { --hud: rgba(28,34,22,.72); --ink: #23281c; --muted: #6b7360; --gold: #ffd54f; --green: #43a047; --blue: #3f6ff0; }
+  :root { --hud: rgba(20,16,13,.78); --ink: #23281c; --muted: #6b7360; --gold: #ffd54f; --green: #43a047; --blue: #3f6ff0; }
   * { box-sizing: border-box; }
-  html, body { margin: 0; height: 100%; overflow: hidden; background: #6f9a4f; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #0e0c0b; }
   body { font-family: 'Fredoka', system-ui, sans-serif; color: #fff; touch-action: none;
     -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
   button { font-family: inherit; touch-action: manipulation; cursor: pointer; }
@@ -24,13 +24,13 @@
   #ov { pointer-events: none; }
   #hud { position: fixed; left: 0; right: 0; top: 0; display: flex; align-items: center; gap: 8px; padding: 8px 10px; padding-top: max(8px, env(safe-area-inset-top)); pointer-events: none; z-index: 3; }
   #hud > * { pointer-events: auto; }
-  .chip { display: flex; align-items: center; gap: 6px; background: var(--hud); border-radius: 14px; padding: 6px 12px; font-size: 20px; font-weight: 700; box-shadow: 0 3px 10px rgba(0,0,0,.2); white-space: nowrap; }
+  .chip { display: flex; align-items: center; gap: 6px; background: var(--hud); border-radius: 14px; padding: 6px 12px; font-size: 20px; font-weight: 700; box-shadow: 0 3px 10px rgba(0,0,0,.3), inset 0 0 0 1px rgba(255,220,170,.16); white-space: nowrap; }
   .chip small { font-size: 12px; font-weight: 500; opacity: .8; }
   .coin { width: 20px; height: 20px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #fff3b0, #ffc928 55%, #c98d00); box-shadow: inset 0 -2px 0 rgba(0,0,0,.2); flex: none; }
   .sp { flex: 1; }
   .ico { display: inline-grid; width: 20px; height: 20px; color: #ffe082; } .ico svg { width: 100%; height: 100%; }
   .up .ic svg { width: 22px; height: 22px; }
-  .hb { width: 44px; height: 44px; border: 0; border-radius: 14px; background: var(--hud); color: #fff; font-size: 20px; font-weight: 700; box-shadow: 0 3px 10px rgba(0,0,0,.2); display: grid; place-items: center; text-decoration: none; }
+  .hb { width: 44px; height: 44px; border: 0; border-radius: 14px; background: var(--hud); color: #fff; font-size: 20px; font-weight: 700; box-shadow: 0 3px 10px rgba(0,0,0,.3), inset 0 0 0 1px rgba(255,220,170,.16); display: grid; place-items: center; text-decoration: none; }
   .hb.off { opacity: .5; }
   #tip { position: fixed; left: 50%; bottom: max(18px, env(safe-area-inset-bottom)); transform: translateX(-50%); background: rgba(255,255,255,.94); color: var(--ink); padding: 10px 18px; border-radius: 16px; font-weight: 600; font-size: 15px; width: max-content; box-shadow: 0 6px 20px rgba(0,0,0,.25); z-index: 3; max-width: calc(100% - 32px); text-align: center; pointer-events: none; }
   #toast { position: fixed; left: 50%; top: 72px; transform: translateX(-50%); background: rgba(28,34,22,.88); padding: 10px 18px; border-radius: 14px; font-weight: 600; font-size: 17px; z-index: 4; pointer-events: none; transition: opacity .3s; text-align: center; max-width: calc(100% - 32px); }
@@ -100,11 +100,11 @@
   // ---------- Spielwerte ----------
   const ZW = 26; // Breite einer Zone (Mitte der Zone i liegt bei x = i * ZW)
   const ZN = [
-    { name: 'Kohle', ore: 'Kohle', prod: 'Briketts', mach: 'Ofen', val: 5, oreC: 0x2d2d31, spot: 0x15151a, prodC: 0x44444c, floor: 0x7b746b, F: 1 },
-    { name: 'Eisen', ore: 'Eisenerz', prod: 'Eisenbarren', mach: 'Hochofen', val: 32, oreC: 0x8a8580, spot: 0xa0522d, prodC: 0xb9c0c8, floor: 0x8d7462, F: 12 },
-    { name: 'Kupfer', ore: 'Kupfererz', prod: 'Kupferdraht', mach: 'Drahtzieherei', val: 200, oreC: 0x7d7468, spot: 0x2fa58f, prodC: 0xd9813b, floor: 0x93805f, F: 140 },
-    { name: 'Gold', ore: 'Golderz', prod: 'Goldbarren', mach: 'Schmelze', val: 1250, oreC: 0x8a7f6c, spot: 0xffc928, prodC: 0xffcf3a, floor: 0xb49d68, F: 1600 },
-    { name: 'Diamant', ore: 'Rohdiamant', prod: 'Diamanten', mach: 'Schleiferei', val: 8000, oreC: 0x6e7c88, spot: 0x9fe8ff, prodC: 0x7fe6ff, floor: 0x7f95a3, F: 18000 },
+    { name: 'Kohle', ore: 'Kohle', prod: 'Briketts', mach: 'Ofen', val: 5, oreC: 0x46464d, spot: 0x15151a, prodC: 0x44444c, floor: 0x5a534c, F: 1 },
+    { name: 'Eisen', ore: 'Eisenerz', prod: 'Eisenbarren', mach: 'Hochofen', val: 32, oreC: 0x8a8580, spot: 0xa0522d, prodC: 0xb9c0c8, floor: 0x664f40, F: 12 },
+    { name: 'Kupfer', ore: 'Kupfererz', prod: 'Kupferdraht', mach: 'Drahtzieherei', val: 200, oreC: 0x7d7468, spot: 0x2fa58f, prodC: 0xd9813b, floor: 0x5f5140, F: 140 },
+    { name: 'Gold', ore: 'Golderz', prod: 'Goldbarren', mach: 'Schmelze', val: 1250, oreC: 0x8a7f6c, spot: 0xffc928, prodC: 0xffcf3a, floor: 0x6f6040, F: 1600 },
+    { name: 'Diamant', ore: 'Rohdiamant', prod: 'Diamanten', mach: 'Schleiferei', val: 8000, oreC: 0x6e7c88, spot: 0x9fe8ff, prodC: 0x7fe6ff, floor: 0x48545e, F: 18000 },
   ];
   const GATE = [1500, 20000, 260000, 3.2e6];
   // Kauf-Felder pro Zone (Reihenfolge = Freischalt-Reihenfolge), Positionen relativ zur Zonenmitte
@@ -181,11 +181,16 @@
   const renderer = new T3.WebGLRenderer({ canvas: cv, antialias: true });
   renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = T3.PCFSoftShadowMap;
-  const scene = new T3.Scene(); scene.background = new T3.Color(0x8fc06a); scene.fog = new T3.Fog(0x8fc06a, 40, 80);
+  const scene = new T3.Scene(); scene.background = new T3.Color(0x0e0c0b); scene.fog = new T3.Fog(0x0e0c0b, 26, 58);
   const camera = new T3.PerspectiveCamera(42, 1, 0.5, 200);
-  scene.add(new T3.HemisphereLight(0xffffff, 0x5d6b4a, 0.78));
-  const sun = new T3.DirectionalLight(0xfff4e0, 0.75); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
+  scene.add(new T3.HemisphereLight(0xffe6c4, 0x2a2018, 0.62));
+  // Höhle: schwaches Oberlicht (für Schatten), Grubenlampe am Spieler und je Mine eine Lampe
+  const sun = new T3.DirectionalLight(0xcfd8ff, 0.42); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
   Object.assign(sun.shadow.camera, { left: -22, right: 22, top: 22, bottom: -22, near: 1, far: 70 }); scene.add(sun, sun.target);
+  const headLamp = new T3.PointLight(0xffc27a, 1.15, 15, 1.4); scene.add(headLamp);
+  // nur 2 Minen-Lampen, die immer über den beiden Minen nahe der Kamera hängen (spart Rechenzeit)
+  const zoneLamps = [0, 1].map(() => { const l = new T3.PointLight(0xffd29a, 0, 26, 1.3); scene.add(l); return l; });
+  const phong = (c) => lam(c); // Böden fein unterteilt: Licht pro Eckpunkt reicht und ist schneller
 
   const MAT = new Map();
   const lam = (c, o) => { const key = c + (o ? JSON.stringify(o) : ''); if (!MAT.has(key)) MAT.set(key, new T3.MeshLambertMaterial(Object.assign({ color: c }, o || {}))); return MAT.get(key); };
@@ -196,10 +201,9 @@
   const cyl = (rt, rb, h, c, x, y, z, p, seg = 12) => mesh(geo('c' + rt + ',' + rb + ',' + h + ',' + seg, () => new T3.CylinderGeometry(rt, rb, h, seg)), lam(c), x, y, z, p);
   const sph = (r, c, x, y, z, p) => mesh(geo('s' + r, () => new T3.SphereGeometry(r, 12, 9)), lam(c), x, y, z, p);
 
-  // Boden, Wiese, Straße
-  const grass = new T3.Mesh(new T3.PlaneGeometry(400, 200), lam(0x7fb05a)); grass.rotation.x = -Math.PI / 2; grass.position.set(50, -0.02, 0); grass.receiveShadow = true; scene.add(grass);
-  const road = new T3.Mesh(new T3.PlaneGeometry(ZW * 5 + 60, 2.6), lam(0x4b4f55)); road.rotation.x = -Math.PI / 2; road.position.set(ZW * 2, 0.01, 9.7); road.receiveShadow = true; scene.add(road);
-  for (let x = -40; x < ZW * 5 + 20; x += 3) box(1.4, 0.02, 0.16, 0xf2f2e6, x, 0.02, 9.7, scene, false);
+  // Felsboden und Grubengleis
+  const grass = new T3.Mesh(new T3.PlaneGeometry(240, 60, 96, 24), phong(0x231e1a)); grass.rotation.x = -Math.PI / 2; grass.position.set(52, -0.02, 0); grass.receiveShadow = true; scene.add(grass);
+  for (const rz of [9.25, 10.15]) box(ZW * 5 + 80, 0.1, 0.12, 0x9aa0a8, ZW * 2, 0.13, rz, scene, false);
 
   // Text-Schilder als Textur
   function labelTex(w, h, draw) { const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); draw(g, w, h); const t = new T3.CanvasTexture(c); t.anisotropy = 4; return { tex: t, c, g }; }
@@ -271,37 +275,64 @@
   Z.forEach((zr) => scene.add(zr.grp));
   // Böden und Zäune
   ZN.forEach((zn, i) => {
-    const cx = i * ZW, fl = new T3.Mesh(new T3.PlaneGeometry(ZW - 0.2, 19.6), lam(zn.floor)); fl.rotation.x = -Math.PI / 2; fl.position.set(cx, 0.005, -0.9); fl.receiveShadow = true; scene.add(fl);
+    const cx = i * ZW, fl = new T3.Mesh(new T3.PlaneGeometry(ZW - 0.2, 19.6, 26, 20), phong(zn.floor)); fl.rotation.x = -Math.PI / 2; fl.position.set(cx, 0.005, -0.9); fl.receiveShadow = true; scene.add(fl);
     Z[i].floor = fl;
   });
-  const fenceAt = (x1, z1, x2, z2, gapC, gap) => { // Pfosten und Latten
-    const len = Math.hypot(x2 - x1, z2 - z1), n = Math.round(len / 2), dx = (x2 - x1) / n, dz = (z2 - z1) / n;
-    for (let k = 0; k <= n; k++) { const x = x1 + dx * k, z = z1 + dz * k; if (gap && Math.abs((x1 === x2 ? z : x) - gapC) < gap) continue; cyl(0.09, 0.11, 1.1, 0x8a6a45, x, 0.55, z, scene, 6); }
-    for (let k = 0; k < n; k++) { const x = x1 + dx * (k + 0.5), z = z1 + dz * (k + 0.5); if (gap && Math.abs((x1 === x2 ? z : x) - gapC) < gap + 0.9) continue;
-      for (const y of [0.45, 0.85]) { const r = box(x1 === x2 ? 0.06 : 2, 0.1, x1 === x2 ? 2 : 0.06, 0xa07c52, x, y, z); r.castShadow = false; } }
-  };
-  fenceAt(-13, -10.8, ZW * 4 + 13, -10.8); fenceAt(-13, 8.6, ZW * 4 + 13, 8.6, 0, 0);
-  fenceAt(-13, -10.8, -13, 8.6); fenceAt(ZW * 4 + 13, -10.8, ZW * 4 + 13, 8.6);
-  for (let i = 0; i < 4; i++) fenceAt(i * ZW + 13, -10.8, i * ZW + 13, 8.6, 0, 2);
-  // Dock-Durchgänge im unteren Zaun stören nicht (Zaun ist nur Deko-Höhe)
-  // Bäume und Steine außen herum
-  { let seed = 7; const rnd = () => ((seed = (seed * 9301 + 49297) % 233280) / 233280);
-    for (let k = 0; k < 110; k++) { const x = -30 + rnd() * (ZW * 5 + 50), z = rnd() < 0.5 ? -13 - rnd() * 16 : 12 + rnd() * 14; if (x > -14 && x < ZW * 4 + 14 && z > -12 && z < 11.5) continue;
-      if (rnd() < 0.7) { const t = new T3.Group(); t.position.set(x, 0, z); scene.add(t); cyl(0.15, 0.2, 0.9, 0x7a5532, 0, 0.45, 0, t, 6); const s = 0.8 + rnd() * 0.6;
-        mesh(geo('tree', () => new T3.ConeGeometry(0.9, 1.8, 7)), lam(rnd() < 0.5 ? 0x3f7d3a : 0x4f8f3c), 0, 1.6 * s, 0, t).scale.setScalar(s); }
-      else mesh(geo('stone', () => new T3.DodecahedronGeometry(0.5, 0)), lam(0x9a9a92), x, 0.25, z).scale.set(1 + rnd(), 0.6 + rnd() * 0.5, 1 + rnd()); } }
+  // ---------- Höhle: Felswände, Stalagmiten, Schwellen, Kiesel – alles in einem Mesh (schnell) ----------
+  {
+    let seed = 11; const rnd = () => ((seed = (seed * 9301 + 49297) % 233280) / 233280);
+    const B = { r: new T3.DodecahedronGeometry(1, 0), c: new T3.ConeGeometry(0.5, 1, 7).toNonIndexed(), b: new T3.BoxGeometry(1, 1, 1).toNonIndexed() };
+    const items = [], RC = [0x3a332d, 0x433a32, 0x4a4038, 0x362f2a];
+    const rock = (x, z, h, w) => items.push(['r', x, h * 0.45, z, w * (0.8 + rnd() * 0.5), h, w * (0.8 + rnd() * 0.5), rnd() * 6, RC[Math.floor(rnd() * 4)]]);
+    const wallX = (x1, x2, z, hMin, hMax, step = 1.5) => { for (let x = x1; x <= x2; x += step * (0.8 + rnd() * 0.4)) rock(x, z + (rnd() - 0.5) * 0.8, hMin + rnd() * (hMax - hMin), 1.1 + rnd() * 0.6); };
+    const wallZ = (x, z1, z2, hMin, hMax, gap) => { for (let z = z1; z <= z2; z += 1.4 * (0.8 + rnd() * 0.4)) { if (gap && Math.abs(z) < 2.6) continue; rock(x + (rnd() - 0.5) * 0.6, z, hMin + rnd() * (hMax - hMin), 1 + rnd() * 0.5); } };
+    const X2 = ZW * 4 + 13;
+    wallX(-16, X2 + 3, -12, 2.4, 4.5); wallX(-18, X2 + 5, -14, 4.5, 8, 1.9); wallX(-18, X2 + 5, -16.5, 6, 10, 2.4);
+    wallZ(-14.2, -12, 8.4, 2, 4.5); wallZ(-16.5, -14, 12, 3, 6); wallZ(X2 + 1.2, -12, 8.4, 2, 4.5); wallZ(X2 + 3.5, -14, 12, 3, 6);
+    wallX(-16, X2 + 3, 11.8, 0.6, 1.3, 1.3);
+    for (let i = 0; i < 4; i++) wallZ(i * ZW + 13, -11.5, 8.3, 1.8, 3.8, true);
+    // Stalagmiten an den Wänden
+    for (let k = 0; k < 90; k++) { const x = -13 + rnd() * (X2 + 13), z = -10.4 - rnd() * 1.2, h = 0.8 + rnd() * 2.2; items.push(['c', x, h / 2, z, 0.5 + rnd() * 0.6, h, 0.5 + rnd() * 0.6, 0, RC[k % 4]]); }
+    for (let k = 0; k < 60; k++) { const x = -13 + rnd() * (X2 + 13), z = 10.8 + rnd() * 0.8, h = 0.4 + rnd() * 0.8; items.push(['c', x, h / 2, z, 0.4 + rnd() * 0.4, h, 0.4 + rnd() * 0.4, 0, RC[k % 4]]); }
+    // Kiesel am Rand
+    for (let k = 0; k < 160; k++) { const x = -13 + rnd() * (X2 + 13), z = rnd() < 0.6 ? -10.6 + rnd() * 1.6 : 7.6 + rnd() * 1; const sc = 0.08 + rnd() * 0.16; items.push(['r', x, sc * 0.4, z, sc, sc * 0.7, sc, rnd() * 6, 0x5b524a]); }
+    // Gleis-Schwellen
+    for (let x = -20; x < X2 + 20; x += 0.9) items.push(['b', x, 0.05, 9.7, 0.28, 0.1, 1.5, 0, 0x4a3524]);
+    // zusammenfügen
+    let n = 0; for (const it of items) n += B[it[0]].attributes.position.count;
+    const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), col = new Float32Array(n * 3);
+    const m4 = new T3.Matrix4(), nm = new T3.Matrix3(), q = new T3.Quaternion(), e = new T3.Euler(), v = new T3.Vector3(), c = new T3.Color(); let o = 0;
+    for (const [t, x, y, z, sx, sy, sz, ry, cc] of items) {
+      const g = B[t], P2 = g.attributes.position, N2 = g.attributes.normal; m4.compose(v.set(x, y, z), q.setFromEuler(e.set(0, ry, 0)), new T3.Vector3(sx, sy, sz)); nm.getNormalMatrix(m4); c.setHex(cc);
+      const sh = 0.85 + rnd() * 0.3;
+      for (let k = 0; k < P2.count; k++, o++) { v.fromBufferAttribute(P2, k).applyMatrix4(m4); pos.set([v.x, v.y, v.z], o * 3); v.fromBufferAttribute(N2, k).applyMatrix3(nm).normalize(); nor.set([v.x, v.y, v.z], o * 3); col.set([c.r * sh, c.g * sh, c.b * sh], o * 3); }
+    }
+    const G2 = new T3.BufferGeometry(); G2.setAttribute('position', new T3.BufferAttribute(pos, 3)); G2.setAttribute('normal', new T3.BufferAttribute(nor, 3)); G2.setAttribute('color', new T3.BufferAttribute(col, 3));
+    const cave = new T3.Mesh(G2, new T3.MeshLambertMaterial({ vertexColors: true, flatShading: true })); cave.receiveShadow = true; scene.add(cave);
+    // Stützrahmen aus Holz an den Tunneln zwischen den Minen
+    for (let i = 0; i < 4; i++) { const x = i * ZW + 13; for (const z of [-2.5, 2.5]) box(0.35, 2.8, 0.35, 0x6b4a2c, x, 1.4, z); box(0.4, 0.35, 5.6, 0x5d3f25, x, 2.9, 0); }
+    // Laternen an Pfosten und leuchtende Kristalle je Mine
+    const lampMat = new T3.MeshBasicMaterial({ color: 0xffc46b });
+    for (let i = 0; i < 5; i++) {
+      const cx = i * ZW;
+      for (const lx of [-8, 0, 8]) { box(0.16, 2.2, 0.16, 0x6b4a2c, cx + lx, 1.1, -10.3); box(0.5, 0.12, 0.12, 0x6b4a2c, cx + lx, 2.15, -10.1); mesh(geo('lamp', () => new T3.SphereGeometry(0.16, 8, 6)), lampMat, cx + lx, 1.95, -9.9, scene, false); }
+      const cm = new T3.MeshLambertMaterial({ color: ZN[i].spot, emissive: ZN[i].spot, emissiveIntensity: 0.25 }); Z[i].crys = cm;
+      for (const [kx, kz] of [[-12, -9.6], [11.6, -9.4], [-12.2, 6.4], [-4, -10.2], [6, -10.1]]) for (let j = 0; j < 4; j++) {
+        const cr = mesh(geo('crys', () => new T3.OctahedronGeometry(0.3, 0)), cm, cx + kx + (rnd() - 0.5) * 0.9, 0.3, kz + (rnd() - 0.5) * 0.7, scene, false); cr.scale.set(0.7 + rnd() * 0.5, 1.6 + rnd() * 1.8, 0.7 + rnd() * 0.5); cr.position.y = cr.scale.y * 0.25; cr.rotation.set((rnd() - 0.5) * 0.6, rnd() * 3, (rnd() - 0.5) * 0.6);
+      }
+    }
+  }
 
   // Gesperrte Zone: Schild auf dem Boden + Schranke
   function lockDecal(i) {
     return decal(12, 4.5, 512, 192, i * ZW, 0, (g, w, h) => { g.fillStyle = 'rgba(30,30,30,.35)'; rrect(g, 8, 8, w - 16, h - 16, 40); g.fill(); g.fillStyle = '#fff'; g.font = '700 70px Fredoka, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(ZN[i].name + '-Mine', w / 2 + 34, h / 2 + 4); paintIcon(g, 'lock', w / 2 - g.measureText(ZN[i].name + '-Mine').width / 2 - 20, h / 2, 64, '#fff', 2.6); });
   }
-  function buildGate(i) { // Schranke zwischen Zone i und i+1
-    const g = new T3.Group(); g.position.set(i * ZW + 13, 0, -1.9); scene.add(g);
-    cyl(0.14, 0.16, 1.3, 0xd0d0d0, 0, 0.65, 0, g, 8);
-    const arm = new T3.Group(); arm.position.set(0, 1.05, 0); g.add(arm);
-    for (let k = 0; k < 4; k++) box(0.14, 0.14, 0.95, k % 2 ? 0xffffff : 0xe53935, 0, 0, 0.5 + k * 0.95, arm);
-    cyl(0.14, 0.16, 1.0, 0xd0d0d0, 0, 0.5, 3.8, g, 8);
-    return arm;
+  function buildGate(i) { // Bretter-Absperrung im Tunnel zwischen Mine i und i+1
+    const g = new T3.Group(); g.position.set(i * ZW + 13, 0, 0); scene.add(g);
+    [[0.45, 0.12], [1.05, -0.1], [1.65, 0.08]].forEach(([y, r], k) => { const b = box(0.14, 0.32, 5.2, k % 2 ? 0x8d6a42 : 0x9c7748, 0.1 * (k - 1), y, 0, g); b.rotation.x = r; });
+    for (const z of [-2.1, 2.1]) box(0.22, 2.1, 0.22, 0x6b4a2c, 0, 1.05, z, g);
+    const sign = box(0.06, 0.6, 0.9, 0xffc928, 0.22, 1.1, 0, g); sign.rotation.x = Math.PI / 4;
+    return g;
   }
 
   // Maschinenmodelle (je Zone anders)
@@ -323,7 +354,7 @@
     const zr = Z[i], zs = S.zones[i], cx = zr.cx, P = zr.grp;
     if (zr.built) return; zr.built = true;
     if (zr.lockDecal) { scene.remove(zr.lockDecal); zr.lockDecal = null; }
-    zr.floor.material = lam(ZN[i].floor);
+    zr.floor.material = phong(ZN[i].floor); if (zr.crys) zr.crys.emissiveIntensity = 1;
     // Erz-Felsen
     for (let c = 0; c < 3; c++) for (let r = 0; r < 3; r++) {
       const x = cx - 10 + c * 2.6, z = -8 + r * 2.6, g = new T3.Group(); g.position.set(x, 0, z); g.rotation.y = (c * 3 + r) * 1.3; P.add(g);
@@ -340,12 +371,16 @@
     spot(L.out[0], L.out[1], 'Abholen', 'rgba(40,110,200,.5)');
     spot(L.dock[0], L.dock[1], 'Verkauf', 'rgba(40,150,60,.55)');
     spot(L.cash[0], L.cash[1], 'Geld', 'rgba(230,180,40,.4)');
-    // Rampe zum LKW
-    box(1.2, 0.12, 2.6, 0x6d6d72, cx + L.dock[0], 0.06, 7.6, P);
-    // LKW
+    // Holzsteg zur Lore
+    box(1.2, 0.12, 2.6, 0x7a5a3a, cx + L.dock[0], 0.06, 7.6, P);
+    // Lore auf dem Grubengleis
     const tk = new T3.Group(); tk.position.set(cx + L.truck[0], 0, L.truck[1]); P.add(tk);
-    box(3.2, 0.25, 1.7, 0x333338, 0, 0.45, 0, tk); box(2.2, 1.0, 1.6, [0xe53935, 0x1e88e5, 0xfb8c00, 0x8e24aa, 0x00897b][i], -0.4, 1.1, 0, tk); box(1, 1.1, 1.6, 0xf5f5f5, 1.25, 1.05, 0, tk); box(0.05, 0.45, 1.3, 0x9fd3f5, 1.76, 1.25, 0, tk, false);
-    for (const [wx, wz] of [[-1, 0.8], [-1, -0.8], [1.1, 0.8], [1.1, -0.8]]) { const w = cyl(0.3, 0.3, 0.22, 0x1d1d1d, wx, 0.3, wz, tk, 10); w.rotation.x = Math.PI / 2; }
+    const lc = [0x8a4b3a, 0x4a6a8a, 0x8a6a3a, 0x6a4a8a, 0x3a7a6a][i];
+    box(2.4, 0.14, 1.3, 0x3d3d42, 0, 0.42, 0, tk);
+    for (const [x, z, w, d] of [[0, 0.62, 2.6, 0.12], [0, -0.62, 2.6, 0.12], [1.24, 0, 0.12, 1.36], [-1.24, 0, 0.12, 1.36]]) box(w, 0.75, d, lc, x, 0.82, z, tk);
+    for (const x of [-1.1, 1.1]) box(0.08, 0.8, 1.42, 0x2f2f33, x, 0.84, 0, tk);
+    for (const [wx, wz] of [[-0.8, 0.5], [-0.8, -0.5], [0.8, 0.5], [0.8, -0.5]]) { const w = cyl(0.22, 0.22, 0.12, 0x26262a, wx, 0.25, wz, tk, 10); w.rotation.x = Math.PI / 2; }
+    mesh(geo('heap', () => new T3.DodecahedronGeometry(0.55, 0)), lam(ZN[i].prodC), 0, 1.05, 0, tk).scale.set(1.6, 0.6, 0.9);
     zr.truck = tk; zr.truckX = cx + L.truck[0];
     // Förderband
     if (zs.b.conv) buildConv(i);
@@ -575,7 +610,7 @@
   const v3 = new T3.Vector3();
   function toScreen(x, y, z) { v3.set(x, y, z).project(camera); return [(v3.x + 1) / 2 * vw, (1 - v3.y) / 2 * vh, v3.z < 1]; }
   let toastT = 0; function toast(t) { const el = $('toast'); el.textContent = t; el.style.opacity = 1; toastT = 3.2; }
-  const TUT = ['Lauf zu den Kohle-Felsen – stell dich daneben zum Abbauen', 'Bring die Kohle zum Feld „Kohle rein“ am Ofen', 'Hol die fertigen Briketts beim Feld „Abholen“ ab', 'Bring sie zum grünen Feld „Verkauf“ am LKW', 'Sammle das Geld am Geldhaufen ein', 'Stell dich auf ein Kauf-Feld, um es zu bauen'];
+  const TUT = ['Lauf zu den Kohle-Felsen – stell dich daneben zum Abbauen', 'Bring die Kohle zum Feld „Kohle rein“ am Ofen', 'Hol die fertigen Briketts beim Feld „Abholen“ ab', 'Bring sie zum grünen Feld „Verkauf“ an der Lore', 'Sammle das Geld am Geldhaufen ein', 'Stell dich auf ein Kauf-Feld, um es zu bauen'];
   function setTut(n) { S.tut = n; }
   function tutTarget() {
     const cx = 0;
@@ -705,7 +740,7 @@
   // ---------- Start ----------
   const loaded = load();
   if (loaded) { S = loaded; P.x = S.pos[0]; P.z = S.pos[1]; }
-  for (let i = 0; i < 5; i++) { if (S.zones[i].u) buildZone(i); else { Z[i].lockDecal = lockDecal(i); Z[i].floor.material = lam(0x8d9081); } }
+  for (let i = 0; i < 5; i++) { if (S.zones[i].u) buildZone(i); else { Z[i].lockDecal = lockDecal(i); Z[i].floor.material = phong(0x2f2a26); } }
   for (let i = 0; i < 4; i++) if (S.zones[i].u && !S.zones[i + 1].u && !Z[i].gate) Z[i].gate = buildGate(i);
   if (loaded) offline(loaded._t);
   // Neuer Spielstand aus der Cloud (anderes Gerät, neuer): übernehmen
@@ -727,7 +762,7 @@
     music(dt);
     if (toastT > 0 && (toastT -= dt) <= 0) $('toast').style.opacity = 0;
     // Gates öffnen sich
-    for (let i = 0; i < 4; i++) if (Z[i].gate && S.zones[i + 1].u) { Z[i].gateA = Math.min(1, Z[i].gateA + dt * 1.5); Z[i].gate.rotation.x = -Z[i].gateA * Math.PI / 2; }
+    for (let i = 0; i < 4; i++) if (Z[i].gate && S.zones[i + 1].u) { const g = Z[i].gate; Z[i].gateA = Math.min(1, Z[i].gateA + dt * 1.2); g.position.y = -Z[i].gateA * 2.4; g.rotation.x = Z[i].gateA * 0.5; g.visible = Z[i].gateA < 1; }
     // Spieler darstellen
     P.p.g.position.set(P.x, 0, P.z);
     P.p.g.rotation.y += (((P.ang - P.p.g.rotation.y + Math.PI * 3) % (Math.PI * 2)) - Math.PI) * Math.min(1, dt * 14);
@@ -749,6 +784,8 @@
     // Kamera
     camT.lerp(v3.set(P.x, 0, P.z), Math.min(1, dt * 6));
     const za = zoom * (vw < vh ? 1.45 : 1); camera.position.set(camT.x, 15.5 * za, camT.z + 11.5 * za); camera.lookAt(camT.x, 0, camT.z - 0.5);
+    headLamp.position.set(P.x, 3.2, P.z + 0.6);
+    { const near = [0, 1, 2, 3, 4].sort((a, b) => Math.abs(a * ZW - camT.x) - Math.abs(b * ZW - camT.x)); zoneLamps.forEach((l, k) => { const i = near[k]; l.position.set(i * ZW + 1, 5, -2.5); l.intensity = S.zones[i].u ? 1 : 0.12; }); }
     sun.position.set(camT.x + 9, 22, camT.z + 7); sun.target.position.set(camT.x, 0, camT.z);
     renderer.render(scene, camera);
     drawOverlay(dt);
