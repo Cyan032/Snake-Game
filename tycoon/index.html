@@ -26,7 +26,10 @@
   #hud > * { pointer-events: auto; }
   .chip { display: flex; align-items: center; gap: 6px; background: var(--hud); border-radius: 14px; padding: 6px 12px; font-size: 20px; font-weight: 700; box-shadow: 0 3px 10px rgba(0,0,0,.3), inset 0 0 0 1px rgba(255,220,170,.16); white-space: nowrap; }
   .chip small { font-size: 12px; font-weight: 500; opacity: .8; }
-  .coin { width: 20px; height: 20px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #fff3b0, #ffc928 55%, #c98d00); box-shadow: inset 0 -2px 0 rgba(0,0,0,.2); flex: none; }
+  /* Geldschein-Symbol passend zu den Geldbündeln im Spiel */
+  .coin { position: relative; display: inline-block; width: 30px; height: 18px; border-radius: 3px; flex: none; background: #a9d494; border: 2px solid #2e6b3a; box-shadow: 0 2px 0 #7fb36a, 0 4px 0 #2e6b3a; }
+  .coin::before { content: ''; position: absolute; left: 3px; top: 50%; width: 8px; height: 8px; margin-top: -4px; border-radius: 50%; background: #f2c94c; box-shadow: 0 0 0 1.5px #b8860b; }
+  .coin::after { content: ''; position: absolute; left: 50%; top: -2px; bottom: -2px; width: 5px; margin-left: -1px; background: #f6f1e2; border-left: 1.5px solid #8a6a3a; border-right: 1.5px solid #8a6a3a; }
   .sp { flex: 1; }
   .ico { display: inline-grid; width: 20px; height: 20px; color: #ffe082; } .ico svg { width: 100%; height: 100%; }
   .up .ic svg { width: 22px; height: 22px; }
@@ -50,7 +53,7 @@
   .up .d { font-size: 13px; color: var(--muted); }
   .buy { border: 0; border-radius: 12px; padding: 8px 12px; min-width: 92px; background: var(--green); color: #fff; font-weight: 700; font-size: 15px; display: flex; align-items: center; justify-content: center; gap: 5px; }
   .buy:disabled { background: #c9cfc0; cursor: default; }
-  .buy .coin { width: 14px; height: 14px; }
+  .buy .coin { transform: scale(.75); margin: 0 -3px; }
   table.st { width: 100%; border-collapse: collapse; font-size: 15px; }
   table.st td { padding: 7px 4px; border-bottom: 1px solid #eef1e8; } table.st td:last-child { text-align: right; font-weight: 600; }
   .note { font-size: 13px; color: var(--muted); line-height: 1.4; }
@@ -780,7 +783,7 @@
     const h = Math.floor(el / 3600), m = Math.floor((el % 3600) / 60);
     $('dbody').innerHTML = `<div style="display:grid;place-items:center"><span class="ico" style="width:48px;height:48px;color:#5c6bc0">${svgI('moon', 2)}</span></div><h2 style="text-align:center;margin:4px 0">Willkommen zurück!</h2>
       <p style="text-align:center;margin:6px 0">Du warst ${h ? h + ' h ' : ''}${m} min weg. Deine Helfer haben weitergearbeitet:</p>
-      <div class="big"><i class="coin" style="display:inline-block;width:28px;height:28px;vertical-align:-3px"></i> ${fmt(gain)}</div>
+      <div class="big"><i class="coin" style="transform:scale(1.4);margin:0 10px;vertical-align:4px"></i> ${fmt(gain)}</div>
       <p class="note" style="text-align:center">${el > capS ? 'Gezählt werden höchstens ' + OFFH[U('off')] + ' h – mehr mit dem Upgrade „Nachtschicht“. ' : ''}Offline gibt es 50 % der automatischen Einnahmen.</p>
       <button class="wide" id="offOk" type="button">Einsammeln</button>`;
     $('dlg').classList.remove('hidden'); uiOpen = true;
