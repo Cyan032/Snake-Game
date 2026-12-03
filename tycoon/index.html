@@ -264,10 +264,10 @@
   }
   function poolEnd() { for (const [k, arr] of POOL) { const n = poolUsed.get(k) || 0; for (let i = n; i < arr.length; i++) arr[i].visible = false; } poolUsed = new Map(); }
   const itemH = (kind) => (kind[0] === 'o' ? 0.3 : kind === 'cash' ? 0.08 : kind === 'p4' ? 0.3 : kind === 'p2' ? 0.21 : kind === 'p0' ? 0.19 : 0.15);
-  function pile(kind, n, x, z, cols = 3, rows = 3, max = 45) {
+  function pile(kind, n, x, z, cols = 3, rows = 3, max = 45, y0 = 0) {
     n = Math.min(n, max); const h = itemH(kind), sp = kind[0] === 'o' ? 0.38 : kind === 'cash' ? 0.56 : 0.5;
     for (let i = 0; i < n; i++) { const per = cols * rows, l = Math.floor(i / per), j = i % per, c = j % cols, r = Math.floor(j / cols);
-      item(kind, x + (c - (cols - 1) / 2) * sp, 0.12 + l * h + (kind[0] === 'o' ? 0.08 : 0), z + (r - (rows - 1) / 2) * sp * (kind === 'cash' ? 0.6 : 1), (l % 2) * 0.3); }
+      item(kind, x + (c - (cols - 1) / 2) * sp, y0 + 0.12 + l * h + (kind[0] === 'o' ? 0.08 : 0), z + (r - (rows - 1) / 2) * sp * (kind === 'cash' ? 0.6 : 1), (l % 2) * 0.3); }
   }
 
   // ---------- Welt bauen ----------
@@ -350,6 +350,16 @@
     return m;
   }
 
+  // Holzschild auf einem Pfosten (Icon + Text), schräg zur Kamera
+  function signPost(text, icon, x, z, parent) {
+    const g = new T3.Group(); g.position.set(x, 0, z); parent.add(g);
+    cyl(0.06, 0.07, 1.4, 0x6b4a2c, 0, 0.7, 0, g, 6);
+    const L2 = labelTex(256, 96, (c, w, h) => { c.fillStyle = '#7a5532'; rrect(c, 4, 4, w - 8, h - 8, 14); c.fill(); c.strokeStyle = '#4e3420'; c.lineWidth = 6; c.stroke();
+      paintIcon(c, icon, 46, h / 2, 46, '#f3e3c3', 2.6); c.fillStyle = '#f3e3c3'; c.textAlign = 'left'; c.textBaseline = 'middle'; let fs = 40; do { c.font = '700 ' + fs + 'px Fredoka, sans-serif'; } while (c.measureText(text).width > w - 96 && --fs > 18); c.fillText(text, 80, h / 2 + 2); });
+    const b = new T3.Mesh(geo('sign', () => new T3.PlaneGeometry(1.5, 0.56)), new T3.MeshLambertMaterial({ map: L2.tex })); b.position.set(0, 1.42, 0.05); b.rotation.x = -0.35; g.add(b);
+    box(1.54, 0.6, 0.04, 0x4e3420, 0, 1.42, 0.02, g).rotation.x = -0.35;
+    return g;
+  }
   function buildZone(i) {
     const zr = Z[i], zs = S.zones[i], cx = zr.cx, P = zr.grp;
     if (zr.built) return; zr.built = true;
@@ -366,11 +376,27 @@
     zr.mach.push(buildMachine(i, cx + L.mach[0], L.mach[1], P));
     if (zs.b.mach2) zr.mach.push(buildMachine(i, cx + L.mach2[0], L.mach2[1], P));
     // Felder: Erz rein, Abholen, Verkauf, Geld
-    const spot = (x, z, text, col) => decal(2, 2, 256, 256, cx + x, z, (g, w, h) => { g.fillStyle = col; rrect(g, 10, 10, w - 20, h - 20, 36); g.fill(); g.fillStyle = '#fff'; g.textAlign = 'center'; let fs = 40; do { g.font = '700 ' + fs + 'px Fredoka, sans-serif'; } while (g.measureText(text).width > w - 36 && --fs > 18); g.fillText(text, w / 2, h - 34); }, P);
-    spot(L.inp[0], L.inp[1], ZN[i].ore + ' rein', 'rgba(60,60,70,.55)');
-    spot(L.out[0], L.out[1], 'Abholen', 'rgba(40,110,200,.5)');
-    spot(L.dock[0], L.dock[1], 'Verkauf', 'rgba(40,150,60,.55)');
-    spot(L.cash[0], L.cash[1], 'Geld', 'rgba(230,180,40,.4)');
+    // Ablagen: Erz-Trichter, Palette, Verladerampe, Kassentisch – jeweils mit Holzschild
+    const WOOD = 0x8d6a42, WOOD2 = 0x6b4a2c, MET = 0x5d6168;
+    { const g = new T3.Group(); g.position.set(cx + L.inp[0], 0, L.inp[1]); P.add(g); // Erz-Trichter aus Stahl
+      box(1.7, 0.1, 1.7, 0x3a3d42, 0, 0.05, 0, g);
+      for (const [x, z, w, d] of [[0, 0.82, 1.76, 0.1], [0, -0.82, 1.76, 0.1], [0.82, 0, 0.1, 1.76], [-0.82, 0, 0.1, 1.76]]) box(w, 0.42, d, MET, x, 0.26, z, g);
+      for (const [x, z] of [[0.82, 0.82], [-0.82, 0.82], [0.82, -0.82], [-0.82, -0.82]]) box(0.16, 0.5, 0.16, 0x45484e, x, 0.25, z, g);
+      box(1.76, 0.06, 0.14, 0xd4a017, 0, 0.5, 0.82, g, false); }
+    { const g = new T3.Group(); g.position.set(cx + L.out[0], 0, L.out[1]); P.add(g); // Holzpalette
+      for (const z of [-0.6, 0, 0.6]) box(1.7, 0.12, 0.18, WOOD2, 0, 0.06, z, g);
+      for (let k = 0; k < 6; k++) box(0.24, 0.05, 1.6, k % 2 ? WOOD : 0x9c7748, -0.7 + k * 0.28, 0.145, 0, g); }
+    { const g = new T3.Group(); g.position.set(cx + L.dock[0], 0, L.dock[1]); P.add(g); // Verladerampe aus Holz
+      box(2, 0.22, 2, WOOD2, 0, 0.11, 0, g); for (let k = 0; k < 6; k++) box(1.98, 0.04, 0.3, k % 2 ? WOOD : 0x9c7748, 0, 0.24, -0.82 + k * 0.33, g);
+      for (const [x, z] of [[0.95, 0.95], [-0.95, 0.95], [0.95, -0.95], [-0.95, -0.95]]) box(0.14, 0.7, 0.14, WOOD2, x, 0.35, z, g);
+      box(0.9, 0.5, 0.6, 0x7a5a3a, 1.55, 0.25, -0.6, g); box(0.6, 0.45, 0.6, 0x8d6a42, 1.5, 0.72, -0.6, g); }
+    { const g = new T3.Group(); g.position.set(cx + L.cash[0], 0, L.cash[1]); P.add(g); // Kassentisch
+      box(2, 0.1, 1.3, WOOD, 0, 0.55, 0, g); for (const [x, z] of [[0.85, 0.5], [-0.85, 0.5], [0.85, -0.5], [-0.85, -0.5]]) box(0.12, 0.55, 0.12, WOOD2, x, 0.27, z, g);
+      box(0.6, 0.32, 0.45, 0x3a3d42, 0.62, 0.76, -0.3, g); box(0.5, 0.12, 0.3, 0x2e7d32, 0.62, 0.98, -0.36, g); }
+    signPost(ZN[i].ore, 'box', cx + L.inp[0] - 0.95, L.inp[1] - 1.15, P);
+    signPost('Abholen', 'box', cx + L.out[0] + 0.95, L.out[1] - 1.15, P);
+    signPost('Verkauf', 'cash', cx + L.dock[0] - 1.25, L.dock[1] - 1.1, P);
+    signPost('Kasse', 'cash', cx + L.cash[0] - 1.35, L.cash[1] - 0.75, P);
     // Holzsteg zur Lore
     box(1.2, 0.12, 2.6, 0x7a5a3a, cx + L.dock[0], 0.06, 7.6, P);
     // Lore auf dem Grubengleis
@@ -388,7 +414,8 @@
     if (i === 0) {
       const b = new T3.Group(); b.position.set(L.buero[0], 0, L.buero[1]); P.add(b);
       box(3.6, 2, 2.4, 0xe8e2d0, 0, 1, 0, b); box(3.9, 0.3, 2.7, 0x7a4a2c, 0, 2.15, 0, b); box(0.8, 1.3, 0.06, 0x6b4a2c, 0.8, 0.65, 1.21, b); box(1, 0.6, 0.06, 0x9fd3f5, -0.8, 1.2, 1.21, b, false);
-      decal(2, 2, 256, 256, L.bueroPad[0], L.bueroPad[1], (g, w, h) => { g.fillStyle = 'rgba(63,111,240,.6)'; rrect(g, 10, 10, w - 20, h - 20, 36); g.fill(); g.textAlign = 'center'; paintIcon(g, 'office', w / 2, 92, 80, '#fff', 2.4); g.fillStyle = '#fff'; g.font = '700 40px Fredoka, sans-serif'; g.fillText('Büro', w / 2, h - 34); }, P);
+      box(1.6, 0.04, 1.2, 0x4a3a30, L.bueroPad[0], 0.02, L.bueroPad[1], P); box(1.3, 0.045, 0.9, 0x5a4638, L.bueroPad[0], 0.025, L.bueroPad[1], P); // Fußmatte
+      signPost('Büro', 'office', L.bueroPad[0] + 1.1, L.bueroPad[1] - 0.9, P);
     }
     // Helfer aus dem Spielstand
     for (const pd of PADS) if (zs.b[pd.k]) addHelper(i, pd.k);
@@ -610,7 +637,7 @@
   const v3 = new T3.Vector3();
   function toScreen(x, y, z) { v3.set(x, y, z).project(camera); return [(v3.x + 1) / 2 * vw, (1 - v3.y) / 2 * vh, v3.z < 1]; }
   let toastT = 0; function toast(t) { const el = $('toast'); el.textContent = t; el.style.opacity = 1; toastT = 3.2; }
-  const TUT = ['Lauf zu den Kohle-Felsen – stell dich daneben zum Abbauen', 'Bring die Kohle zum Feld „Kohle rein“ am Ofen', 'Hol die fertigen Briketts beim Feld „Abholen“ ab', 'Bring sie zum grünen Feld „Verkauf“ an der Lore', 'Sammle das Geld am Geldhaufen ein', 'Stell dich auf ein Kauf-Feld, um es zu bauen'];
+  const TUT = ['Lauf zu den Kohle-Felsen – stell dich daneben zum Abbauen', 'Bring die Kohle zum Trichter vor dem Ofen', 'Hol die fertigen Briketts von der Palette ab', 'Bring sie zur Verladerampe an der Lore', 'Sammle das Geld am Kassentisch ein', 'Stell dich auf ein Kauf-Feld, um es zu bauen'];
   function setTut(n) { S.tut = n; }
   function tutTarget() {
     const cx = 0;
@@ -772,11 +799,11 @@
       for (let j = 4; j >= 0; j--) for (const t of ['o', 'p']) { const k = t + j, n = Math.min(S.bag[k] || 0, 40 - Math.round(h / 0.2)); for (let q = 0; q < n; q++) { const ih = itemH(k); item(k, bx + sway * h * 4, 0.95 + h, bz, a); h += ih; } } }
     for (const zr of Z) {
       if (!zr.built) continue; const zs = S.zones[zr.i], cx = zr.cx, oi = 'o' + zr.i, pi = 'p' + zr.i;
-      pile(oi, zs.inA + zs.inP, cx + L.inp[0], L.inp[1], 3, 3, 36);
-      pile(pi, zs.outA + zs.outP, cx + L.out[0], L.out[1], 3, 3, 45);
+      pile(oi, zs.inA + zs.inP, cx + L.inp[0], L.inp[1], 3, 3, 36, 0.02);
+      pile(pi, zs.outA + zs.outP, cx + L.out[0], L.out[1], 3, 3, 45, 0.08);
       if (zr.conv) { pile(oi, zs.boxA + zs.boxP, cx + L.box[0], L.box[1], 2, 2, 12); for (const b of zr.belt) item(oi, zr.convX0 + (zr.convX1 - zr.convX0) * b.p, 0.68, L.box[1], b.p * 9); }
-      { const byZ = {}; for (const it of zr.dock) byZ[it.z] = (byZ[it.z] || 0) + 1; let off = 0; for (const z2 in byZ) { pile('p' + z2, byZ[z2], cx + L.dock[0] + off, L.dock[1], 2, 3, 30); off += 0.25; } }
-      if (zs.cash > 0) pile('cash', Math.min(40, Math.ceil(zs.cash / (ZN[zr.i].val * priceM() * 2))), cx + L.cash[0], L.cash[1], 3, 4, 40);
+      { const byZ = {}; for (const it of zr.dock) byZ[it.z] = (byZ[it.z] || 0) + 1; let off = 0; for (const z2 in byZ) { pile('p' + z2, byZ[z2], cx + L.dock[0] - 0.2 + off, L.dock[1] + 0.1, 2, 3, 30, 0.16); off += 0.25; } }
+      if (zs.cash > 0) pile('cash', Math.min(40, Math.ceil(zs.cash / (ZN[zr.i].val * priceM() * 2))), cx + L.cash[0] - 0.3, L.cash[1] + 0.15, 2, 3, 40, 0.5);
       for (const h of zr.helpers) { if (h.n <= 0) continue; const a = h.p.g.rotation.y, k = h.kind === 'miner' ? oi : pi; for (let q = 0; q < Math.min(h.n, 12); q++) item(k, h.x - Math.sin(a) * 0.42, 0.95 + q * itemH(k), h.z - Math.cos(a) * 0.42, a); }
       for (const m of zr.mach) { const w = zr.work > 0; if (m.glow) m.glow.material.color.setHex(w ? (zr.i === 3 ? 0xffd54f : 0xff8a1a) : 0x5a3a2a); if (m.spin) m.spin.rotation[zr.i === 4 ? 'z' : 'x'] += dt * (w ? 12 : 0.5); }
     }
