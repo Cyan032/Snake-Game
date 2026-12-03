@@ -28,6 +28,8 @@
   .chip small { font-size: 12px; font-weight: 500; opacity: .8; }
   .coin { width: 20px; height: 20px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #fff3b0, #ffc928 55%, #c98d00); box-shadow: inset 0 -2px 0 rgba(0,0,0,.2); flex: none; }
   .sp { flex: 1; }
+  .ico { display: inline-grid; width: 20px; height: 20px; color: #ffe082; } .ico svg { width: 100%; height: 100%; }
+  .up .ic svg { width: 22px; height: 22px; }
   .hb { width: 44px; height: 44px; border: 0; border-radius: 14px; background: var(--hud); color: #fff; font-size: 20px; font-weight: 700; box-shadow: 0 3px 10px rgba(0,0,0,.2); display: grid; place-items: center; text-decoration: none; }
   .hb.off { opacity: .5; }
   #tip { position: fixed; left: 50%; bottom: max(18px, env(safe-area-inset-bottom)); transform: translateX(-50%); background: rgba(255,255,255,.94); color: var(--ink); padding: 10px 18px; border-radius: 16px; font-weight: 600; font-size: 15px; width: max-content; box-shadow: 0 6px 20px rgba(0,0,0,.25); z-index: 3; max-width: calc(100% - 32px); text-align: center; pointer-events: none; }
@@ -42,7 +44,7 @@
   .tabs button.on { background: var(--blue); color: #fff; }
   .bbody { overflow-y: auto; padding: 4px 14px 14px; }
   .up { display: flex; align-items: center; gap: 10px; padding: 10px; border-radius: 14px; background: #f4f6ef; margin-bottom: 8px; }
-  .up .ic { font-size: 26px; width: 34px; text-align: center; }
+  .up .ic { width: 38px; height: 38px; border-radius: 12px; display: grid; place-items: center; color: #fff; flex: none; }
   .up .tx { flex: 1; min-width: 0; }
   .up b { font-size: 16px; } .up .lv { font-size: 12px; color: var(--muted); margin-left: 4px; }
   .up .d { font-size: 13px; color: var(--muted); }
@@ -65,8 +67,8 @@
 <div id="hud">
   <a class="hb" href="/" title="Zurück zu Arcadia">‹</a>
   <div class="chip"><i class="coin"></i><span id="money">0</span></div>
-  <div class="chip" id="aktChip" title="Aktien: dauerhaft mehr Einnahmen">📈 <span id="akt">0</span></div>
-  <div class="chip" id="bagChip" title="Rucksack">🎒 <span id="bag">0/8</span></div>
+  <div class="chip" id="aktChip" title="Aktien: dauerhaft mehr Einnahmen"><i class="ico" data-i="chart"></i><span id="akt">0</span></div>
+  <div class="chip" id="bagChip" title="Rucksack"><i class="ico" data-i="bag"></i><span id="bag">0/8</span></div>
   <div class="sp"></div>
   <button class="hb" id="sndBtn" type="button" title="Ton">♪</button>
   <button class="hb" id="menuBtn" type="button" title="Menü">☰</button>
@@ -98,38 +100,59 @@
   // ---------- Spielwerte ----------
   const ZW = 26; // Breite einer Zone (Mitte der Zone i liegt bei x = i * ZW)
   const ZN = [
-    { name: 'Kohle', ore: 'Kohle', prod: 'Briketts', mach: 'Ofen', val: 5, oreC: 0x2d2d31, spot: 0x15151a, prodC: 0x44444c, floor: 0x7b746b, F: 1, icon: '⚫' },
-    { name: 'Eisen', ore: 'Eisenerz', prod: 'Eisenbarren', mach: 'Hochofen', val: 32, oreC: 0x8a8580, spot: 0xa0522d, prodC: 0xb9c0c8, floor: 0x8d7462, F: 12, icon: '🔩' },
-    { name: 'Kupfer', ore: 'Kupfererz', prod: 'Kupferdraht', mach: 'Drahtzieherei', val: 200, oreC: 0x7d7468, spot: 0x2fa58f, prodC: 0xd9813b, floor: 0x93805f, F: 140, icon: '🧵' },
-    { name: 'Gold', ore: 'Golderz', prod: 'Goldbarren', mach: 'Schmelze', val: 1250, oreC: 0x8a7f6c, spot: 0xffc928, prodC: 0xffcf3a, floor: 0xb49d68, F: 1600, icon: '🪙' },
-    { name: 'Diamant', ore: 'Rohdiamant', prod: 'Diamanten', mach: 'Schleiferei', val: 8000, oreC: 0x6e7c88, spot: 0x9fe8ff, prodC: 0x7fe6ff, floor: 0x7f95a3, F: 18000, icon: '💎' },
+    { name: 'Kohle', ore: 'Kohle', prod: 'Briketts', mach: 'Ofen', val: 5, oreC: 0x2d2d31, spot: 0x15151a, prodC: 0x44444c, floor: 0x7b746b, F: 1 },
+    { name: 'Eisen', ore: 'Eisenerz', prod: 'Eisenbarren', mach: 'Hochofen', val: 32, oreC: 0x8a8580, spot: 0xa0522d, prodC: 0xb9c0c8, floor: 0x8d7462, F: 12 },
+    { name: 'Kupfer', ore: 'Kupfererz', prod: 'Kupferdraht', mach: 'Drahtzieherei', val: 200, oreC: 0x7d7468, spot: 0x2fa58f, prodC: 0xd9813b, floor: 0x93805f, F: 140 },
+    { name: 'Gold', ore: 'Golderz', prod: 'Goldbarren', mach: 'Schmelze', val: 1250, oreC: 0x8a7f6c, spot: 0xffc928, prodC: 0xffcf3a, floor: 0xb49d68, F: 1600 },
+    { name: 'Diamant', ore: 'Rohdiamant', prod: 'Diamanten', mach: 'Schleiferei', val: 8000, oreC: 0x6e7c88, spot: 0x9fe8ff, prodC: 0x7fe6ff, floor: 0x7f95a3, F: 18000 },
   ];
   const GATE = [1500, 20000, 260000, 3.2e6];
   // Kauf-Felder pro Zone (Reihenfolge = Freischalt-Reihenfolge), Positionen relativ zur Zonenmitte
   const PADS = [
-    { k: 'miner1', name: 'Bergarbeiter', icon: '⛏️', cost: 60, p: [-4.2, 1.2] },
-    { k: 'carrier', name: 'Träger', icon: '📦', cost: 150, p: [-1.2, 4.6] },
-    { k: 'conv', name: 'Förderband', icon: '➡️', cost: 400, p: [-1.6, -2.6] },
-    { k: 'mach2', name: '2. Maschine', icon: '🏭', cost: 700, p: [7.4, -5.6] },
-    { k: 'cashier', name: 'Kassierer', icon: '💵', cost: 600, p: [1.4, 6.8] },
-    { k: 'miner2', name: 'Bergarbeiter', icon: '⛏️', cost: 1000, p: [-7.2, 1.2] },
-    { k: 'carrier2', name: 'Träger', icon: '📦', cost: 2500, p: [-4.2, 4.6] },
-    { k: 'miner3', name: 'Bergarbeiter', icon: '⛏️', cost: 3000, p: [-10.2, 1.2] },
+    { k: 'miner1', name: 'Bergarbeiter', icon: 'pick', cost: 60, p: [-4.2, 1.2] },
+    { k: 'carrier', name: 'Träger', icon: 'box', cost: 150, p: [-1.2, 4.6] },
+    { k: 'conv', name: 'Förderband', icon: 'belt', cost: 400, p: [-1.6, -2.6] },
+    { k: 'mach2', name: '2. Maschine', icon: 'factory', cost: 700, p: [7.4, -5.6] },
+    { k: 'cashier', name: 'Kassierer', icon: 'cash', cost: 600, p: [1.4, 6.8] },
+    { k: 'miner2', name: 'Bergarbeiter', icon: 'pick', cost: 1000, p: [-7.2, 1.2] },
+    { k: 'carrier2', name: 'Träger', icon: 'box', cost: 2500, p: [-4.2, 4.6] },
+    { k: 'miner3', name: 'Bergarbeiter', icon: 'pick', cost: 3000, p: [-10.2, 1.2] },
   ];
   const L = { // feste Orte in jeder Zone
     mach: [3, -5.6], mach2: [7.4, -5.6], inp: [1.2, -2.6], out: [4.9, -2.6], box: [-2.6, -5.4],
-    cash: [4, 4], dock: [8.6, 5.6], truck: [8.6, 9.7], gate: [11.2, 0], buero: [-9.6, 7.8], bueroPad: [-9.6, 4.6], spawn: [2, 1.5],
+    cash: [4, 4], dock: [8.6, 5.6], truck: [8.6, 9.7], gate: [11.2, 0], buero: [-9.6, 7.8], bueroPad: [-6.4, 7.2], spawn: [2, 1.5],
   };
   const UPS = [
-    { k: 'cap', name: 'Rucksack', icon: '🎒', base: 80, g: 1.75, max: 25, d: (l) => `Trägt ${8 + 4 * l} → ${8 + 4 * (l + 1)} Teile` },
-    { k: 'spd', name: 'Laufschuhe', icon: '👟', base: 100, g: 1.8, max: 20, d: (l) => `Tempo +${7 * l} % → +${7 * (l + 1)} %` },
-    { k: 'mine', name: 'Spitzhacke', icon: '⛏️', base: 120, g: 1.8, max: 25, d: (l) => `Abbauen +${15 * l} % → +${15 * (l + 1)} %` },
-    { k: 'mach', name: 'Maschinen', icon: '⚙️', base: 200, g: 1.85, max: 30, d: (l) => `Verarbeitung +${15 * l} % → +${15 * (l + 1)} %` },
-    { k: 'price', name: 'Verhandeln', icon: '🤝', base: 300, g: 1.9, max: 40, d: (l) => `Verkaufspreis +${10 * l} % → +${10 * (l + 1)} %` },
-    { k: 'help', name: 'Helfer-Training', icon: '👷', base: 250, g: 1.85, max: 25, d: (l) => `Helfer +${10 * l} % → +${10 * (l + 1)} % schneller` },
-    { k: 'off', name: 'Nachtschicht', icon: '🌙', base: 2000, g: 6, max: 3, d: (l) => `Offline-Einnahmen bis ${OFFH[l]} h → ${OFFH[l + 1]} h` },
+    { k: 'cap', name: 'Rucksack', icon: 'bag', base: 80, g: 1.75, max: 25, d: (l) => `Trägt ${8 + 4 * l} → ${8 + 4 * (l + 1)} Teile` },
+    { k: 'spd', name: 'Laufschuhe', icon: 'shoe', base: 100, g: 1.8, max: 20, d: (l) => `Tempo +${7 * l} % → +${7 * (l + 1)} %` },
+    { k: 'mine', name: 'Spitzhacke', icon: 'pick', base: 120, g: 1.8, max: 25, d: (l) => `Abbauen +${15 * l} % → +${15 * (l + 1)} %` },
+    { k: 'mach', name: 'Maschinen', icon: 'gear', base: 200, g: 1.85, max: 30, d: (l) => `Verarbeitung +${15 * l} % → +${15 * (l + 1)} %` },
+    { k: 'price', name: 'Verhandeln', icon: 'tag', base: 300, g: 1.9, max: 40, d: (l) => `Verkaufspreis +${10 * l} % → +${10 * (l + 1)} %` },
+    { k: 'help', name: 'Helfer-Training', icon: 'helmet', base: 250, g: 1.85, max: 25, d: (l) => `Helfer +${10 * l} % → +${10 * (l + 1)} % schneller` },
+    { k: 'off', name: 'Nachtschicht', icon: 'moon', base: 2000, g: 6, max: 3, d: (l) => `Offline-Einnahmen bis ${OFFH[l]} h → ${OFFH[l + 1]} h` },
   ];
   const OFFH = [4, 8, 12, 24];
+  // Eigene Icons (24×24, nur Linien) – im HTML als SVG, auf dem Boden per Path2D gemalt
+  const ICON = {
+    pick: 'M4 8.5 Q12 1.5 20 8.5 M12 5 L12 21',
+    box: 'M4 8 L12 4 L20 8 L20 16 L12 20 L4 16 Z M4 8 L12 12 L20 8 M12 12 L12 20',
+    belt: 'M3 15 H21 M3 19 H21 M3 15 A2 2 0 0 0 3 19 M21 15 A2 2 0 0 1 21 19 M6 15 V11 H10 V15 M13 15 V8 H18 V15',
+    factory: 'M3 21 V12 L8 9 V12 L13 9 V12 L17 9 V3 H20 V21 Z M7 16 H9 M12 16 H14',
+    cash: 'M3 7 H21 V17 H3 Z M12 9.5 A2.5 2.5 0 1 0 12 14.5 A2.5 2.5 0 1 0 12 9.5 M6 10 V14 M18 10 V14',
+    bag: 'M8 7 V5.5 A4 4 0 0 1 16 5.5 V7 M5 9 A2 2 0 0 1 7 7 H17 A2 2 0 0 1 19 9 V20 H5 Z M9 13 H15 V17 H9 Z',
+    shoe: 'M3 17 V8 H8 L10 11 L17 12.5 A4 3.5 0 0 1 21 16 V18 H3 Z M3 15 H21 M11 11 L12 9',
+    gear: 'M12 8.5 A3.5 3.5 0 1 0 12 15.5 A3.5 3.5 0 1 0 12 8.5 M12 2.5 V5.5 M12 18.5 V21.5 M2.5 12 H5.5 M18.5 12 H21.5 M5.3 5.3 L7.4 7.4 M16.6 16.6 L18.7 18.7 M5.3 18.7 L7.4 16.6 M16.6 7.4 L18.7 5.3',
+    tag: 'M3 12 V4 H11 L21 14 L14 21 Z M7.5 7.5 A1 1 0 1 0 7.51 7.5',
+    helmet: 'M4 16 A8 8 0 0 1 20 16 Z M2 16 H22 V19 H2 Z M12 8 V12 M8.5 9.5 L9.5 12 M15.5 9.5 L14.5 12',
+    moon: 'M20 14.5 A8.5 8.5 0 1 1 9.5 4 A6.5 6.5 0 0 0 20 14.5 Z',
+    lock: 'M6 11 H18 V21 H6 Z M8 11 V8 A4 4 0 0 1 16 8 V11 M12 15 V17',
+    unlock: 'M6 11 H18 V21 H6 Z M8 11 V8 A4 4 0 0 1 15.6 6.3 M12 15 V17',
+    chart: 'M3 20 H21 M4 16 L9 11 L13 14 L20 6 M15 6 H20 V11',
+    office: 'M4 21 V3 H14 V21 M14 9 H20 V21 M2 21 H22 M7.5 7 H10.5 M7.5 11 H10.5 M7.5 15 H10.5 M17 13 V14.5 M17 17 V18.5',
+  };
+  const svgI = (k, sw = 2.3) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round"><path d="${ICON[k]}"/></svg>`;
+  function paintIcon(g, k, cx, cy, size, col, lw = 2.4) { g.save(); g.translate(cx - size / 2, cy - size / 2); g.scale(size / 24, size / 24); g.strokeStyle = col; g.lineWidth = lw; g.lineCap = 'round'; g.lineJoin = 'round'; g.stroke(new Path2D(ICON[k])); g.restore(); }
+  const UPCOL = { cap: '#e57373', spd: '#4fc3f7', mine: '#8d6e63', mach: '#78909c', price: '#66bb6a', help: '#ffb300', off: '#5c6bc0' };
   const fresh = (keep) => ({
     v: 1, _t: Date.now(), money: 0, life: keep ? keep.life : 0, aktien: keep ? keep.aktien : 0, ipo: keep ? (keep.ipo || 0) + 1 : 0,
     up: { off: keep ? keep.up.off || 0 : 0 }, tut: keep ? 9 : 0, pos: [L.spawn[0], L.spawn[1]], rate: 0, bag: {},
@@ -270,7 +293,7 @@
 
   // Gesperrte Zone: Schild auf dem Boden + Schranke
   function lockDecal(i) {
-    return decal(12, 4.5, 512, 192, i * ZW, 0, (g, w, h) => { g.fillStyle = 'rgba(30,30,30,.35)'; rrect(g, 8, 8, w - 16, h - 16, 40); g.fill(); g.fillStyle = '#fff'; g.font = '700 70px Fredoka, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('🔒 ' + ZN[i].name + '-Mine', w / 2, h / 2 + 4); });
+    return decal(12, 4.5, 512, 192, i * ZW, 0, (g, w, h) => { g.fillStyle = 'rgba(30,30,30,.35)'; rrect(g, 8, 8, w - 16, h - 16, 40); g.fill(); g.fillStyle = '#fff'; g.font = '700 70px Fredoka, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(ZN[i].name + '-Mine', w / 2 + 34, h / 2 + 4); paintIcon(g, 'lock', w / 2 - g.measureText(ZN[i].name + '-Mine').width / 2 - 20, h / 2, 64, '#fff', 2.6); });
   }
   function buildGate(i) { // Schranke zwischen Zone i und i+1
     const g = new T3.Group(); g.position.set(i * ZW + 13, 0, -1.9); scene.add(g);
@@ -330,7 +353,7 @@
     if (i === 0) {
       const b = new T3.Group(); b.position.set(L.buero[0], 0, L.buero[1]); P.add(b);
       box(3.6, 2, 2.4, 0xe8e2d0, 0, 1, 0, b); box(3.9, 0.3, 2.7, 0x7a4a2c, 0, 2.15, 0, b); box(0.8, 1.3, 0.06, 0x6b4a2c, 0.8, 0.65, 1.21, b); box(1, 0.6, 0.06, 0x9fd3f5, -0.8, 1.2, 1.21, b, false);
-      decal(2, 2, 256, 256, L.bueroPad[0], L.bueroPad[1], (g, w, h) => { g.fillStyle = 'rgba(63,111,240,.6)'; rrect(g, 10, 10, w - 20, h - 20, 36); g.fill(); g.font = '90px serif'; g.textAlign = 'center'; g.fillText('🏢', w / 2, 120); g.fillStyle = '#fff'; g.font = '700 40px Fredoka, sans-serif'; g.fillText('Büro', w / 2, h - 34); }, P);
+      decal(2, 2, 256, 256, L.bueroPad[0], L.bueroPad[1], (g, w, h) => { g.fillStyle = 'rgba(63,111,240,.6)'; rrect(g, 10, 10, w - 20, h - 20, 36); g.fill(); g.textAlign = 'center'; paintIcon(g, 'office', w / 2, 92, 80, '#fff', 2.4); g.fillStyle = '#fff'; g.font = '700 40px Fredoka, sans-serif'; g.fillText('Büro', w / 2, h - 34); }, P);
     }
     // Helfer aus dem Spielstand
     for (const pd of PADS) if (zs.b[pd.k]) addHelper(i, pd.k);
@@ -402,7 +425,7 @@
     const zs = S.zones[i], out = []; if (!zs.u) return out;
     const first = PADS.findIndex((pd) => !zs.b[pd.k]);
     PADS.forEach((pd, j) => { if (!zs.b[pd.k] && j < (first < 0 ? 99 : first + 2)) out.push(pd); });
-    if (i < 4 && !S.zones[i + 1].u) out.push({ k: 'gate', name: 'Tor: ' + ZN[i + 1].name, icon: ZN[i + 1].icon, p: L.gate });
+    if (i < 4 && !S.zones[i + 1].u) out.push({ k: 'gate', name: 'Tor: ' + ZN[i + 1].name, icon: 'unlock', dot: ZN[i + 1].spot, p: L.gate });
     return out;
   }
   function drawPad(i, pd, rec) {
@@ -412,7 +435,7 @@
     g.fillStyle = 'rgba(255,255,255,.18)'; rrect(g, 12, 12, w - 24, h - 24, 34); g.fill();
     if (f > 0) { g.save(); rrect(g, 12, 12, w - 24, h - 24, 34); g.clip(); g.fillStyle = 'rgba(80,200,90,.55)'; g.fillRect(12, 12 + (h - 24) * (1 - f), w - 24, (h - 24) * f); g.restore(); }
     g.setLineDash([22, 14]); g.lineWidth = 9; g.strokeStyle = ok ? '#fff' : 'rgba(255,255,255,.6)'; rrect(g, 12, 12, w - 24, h - 24, 34); g.stroke(); g.setLineDash([]);
-    g.textAlign = 'center'; g.font = '74px serif'; g.fillText(pd.icon, w / 2, 100);
+    g.textAlign = 'center'; paintIcon(g, pd.icon, w / 2, 78, 70, '#fff', 2.6); if (pd.dot != null) { g.fillStyle = '#' + pd.dot.toString(16).padStart(6, '0'); g.beginPath(); g.arc(w / 2 + 40, 104, 13, 0, Math.PI * 2); g.fill(); g.lineWidth = 4; g.strokeStyle = '#fff'; g.stroke(); }
     g.fillStyle = '#fff'; g.font = '700 34px Fredoka, sans-serif'; g.fillText(pd.name, w / 2, 152);
     g.font = '700 42px Fredoka, sans-serif'; g.fillStyle = ok ? '#ffe082' : '#ffffffb0'; g.fillText(fmt(Math.max(0, cost - paid)), w / 2, 206);
     rec.L.tex.needsUpdate = true;
@@ -430,15 +453,15 @@
   function buyPad(i, pd) {
     const zs = S.zones[i]; delete zs.paid[pd.k]; sfx('buy');
     if (pd.k === 'gate') {
-      S.zones[i + 1].u = 1; buildZone(i + 1); toast('🔓 ' + ZN[i + 1].name + '-Mine freigeschaltet!');
+      S.zones[i + 1].u = 1; buildZone(i + 1); toast(ZN[i + 1].name + '-Mine freigeschaltet!');
       if (window.Arcadia && Arcadia.xp) Arcadia.xp(20 + 15 * i, 'Erz-Tycoon'); sfx('unlock');
-      if (i + 1 === 4) toast('💎 Diamant-Mine offen! Im Menü wartet jetzt der Börsengang.');
+      if (i + 1 === 4) toast('Diamant-Mine offen – im Menü wartet jetzt der Börsengang.');
     } else {
       zs.b[pd.k] = 1;
       if (pd.k === 'conv') buildConv(i);
       else if (pd.k === 'mach2') Z[i].mach.push(buildMachine(i, Z[i].cx + L.mach2[0], L.mach2[1], Z[i].grp));
       else addHelper(i, pd.k);
-      toast(pd.icon + ' ' + pd.name + (pd.k === 'conv' ? ' gebaut – Bergarbeiter bringen das Erz jetzt in die Kiste' : pd.k === 'mach2' ? ' gebaut – doppelt so schnell' : ' eingestellt'));
+      toast(pd.name + (pd.k === 'conv' ? ' gebaut – Bergarbeiter bringen das Erz jetzt in die Kiste' : pd.k === 'mach2' ? ' gebaut – doppelt so schnell' : ' eingestellt'));
     }
     fxBurst(Z[i].cx + pd.p[0], pd.p[1]); saveLocal();
   }
@@ -552,7 +575,7 @@
   const v3 = new T3.Vector3();
   function toScreen(x, y, z) { v3.set(x, y, z).project(camera); return [(v3.x + 1) / 2 * vw, (1 - v3.y) / 2 * vh, v3.z < 1]; }
   let toastT = 0; function toast(t) { const el = $('toast'); el.textContent = t; el.style.opacity = 1; toastT = 3.2; }
-  const TUT = ['Lauf zu den Kohle-Felsen – stell dich daneben zum Abbauen ⛏️', 'Bring die Kohle zum Feld „Kohle rein“ am Ofen 🔥', 'Hol die fertigen Briketts beim Feld „Abholen“ ab', 'Bring sie zum grünen Feld „Verkauf“ am LKW 🚚', 'Sammle das Geld am Geldhaufen ein 💵', 'Stell dich auf ein Kauf-Feld, um es zu bauen'];
+  const TUT = ['Lauf zu den Kohle-Felsen – stell dich daneben zum Abbauen', 'Bring die Kohle zum Feld „Kohle rein“ am Ofen', 'Hol die fertigen Briketts beim Feld „Abholen“ ab', 'Bring sie zum grünen Feld „Verkauf“ am LKW', 'Sammle das Geld am Geldhaufen ein', 'Stell dich auf ein Kauf-Feld, um es zu bauen'];
   function setTut(n) { S.tut = n; }
   function tutTarget() {
     const cx = 0;
@@ -620,7 +643,7 @@
     const body = $('pbody');
     if (tab === 'up') {
       body.innerHTML = UPS.map((u) => { const l = U(u.k), mx = l >= u.max, c = upCost(u);
-        return `<div class="up"><div class="ic">${u.icon}</div><div class="tx"><b>${u.name}</b><span class="lv">Stufe ${l}${mx ? ' (max)' : ''}</span><div class="d">${mx ? 'Voll ausgebaut' : u.d(l)}</div></div><button class="buy" data-u="${u.k}" type="button" ${mx || S.money < c ? 'disabled' : ''}>${mx ? 'MAX' : '<i class="coin"></i>' + fmt(c)}</button></div>`; }).join('');
+        return `<div class="up"><div class="ic" style="background:${UPCOL[u.k]}">${svgI(u.icon)}</div><div class="tx"><b>${u.name}</b><span class="lv">Stufe ${l}${mx ? ' (max)' : ''}</span><div class="d">${mx ? 'Voll ausgebaut' : u.d(l)}</div></div><button class="buy" data-u="${u.k}" type="button" ${mx || S.money < c ? 'disabled' : ''}>${mx ? 'MAX' : '<i class="coin"></i>' + fmt(c)}</button></div>`; }).join('');
       body.querySelectorAll('.buy').forEach((b) => (b.onclick = () => { const u = UPS.find((x) => x.k === b.dataset.u), c = upCost(u); if (S.money < c || U(u.k) >= u.max) return; S.money -= c; S.up[u.k] = U(u.k) + 1; sfx('up'); saveLocal(); renderPanel(); }));
     } else if (tab === 'st') {
       const zones = S.zones.filter((z) => z.u).length, rm = S.rate * 60;
@@ -632,7 +655,7 @@
       $('musBtn').onclick = () => { put('tycoon.mus', get('tycoon.mus', 1) ? 0 : 1); renderPanel(); };
     } else {
       const tot = aktTotal(), gain = Math.max(0, tot - S.aktien), open = S.zones[4].u;
-      body.innerHTML = `<div class="big">📈 ${S.aktien} Aktien</div><p class="note" style="text-align:center">Jede Aktie gibt dauerhaft +10 % auf alle Verkäufe.</p>
+      body.innerHTML = `<div class="big"><span class="ico" style="width:32px;height:32px;color:var(--green);vertical-align:-4px">${svgI('chart', 2.6)}</span> ${S.aktien} Aktien</div><p class="note" style="text-align:center">Jede Aktie gibt dauerhaft +10 % auf alle Verkäufe.</p>
         <table class="st"><tr><td>Verdient insgesamt</td><td>${fmt(S.life)}</td></tr><tr><td>Neue Aktien beim Börsengang</td><td>+${gain}</td></tr><tr><td>Nächste Aktie bei</td><td>${fmt(2e6 * Math.pow(tot + 1, 2))}</td></tr></table>
         <p class="note">Beim Börsengang fängst du von vorne an: Geld, Minen, Helfer und Upgrades sind weg (die Nachtschicht bleibt). Dafür bekommst du die neuen Aktien und alles bringt mehr Geld. ${open ? '' : '<b>Erst möglich, wenn die Diamant-Mine offen ist.</b>'}</p>
         <button class="wide" id="ipoBtn" type="button" ${open && gain >= 1 ? '' : 'disabled'}>Börsengang (+${gain} Aktien)</button>`;
@@ -669,7 +692,7 @@
     const el = (Date.now() - (prevT || Date.now())) / 1000; if (el < 60 || !(S.rate > 0)) return;
     const capS = OFFH[U('off')] * 3600, used = Math.min(el, capS), gain = Math.floor(S.rate * used * 0.5); if (gain < 1) return;
     const h = Math.floor(el / 3600), m = Math.floor((el % 3600) / 60);
-    $('dbody').innerHTML = `<div style="text-align:center;font-size:44px">🌙</div><h2 style="text-align:center;margin:4px 0">Willkommen zurück!</h2>
+    $('dbody').innerHTML = `<div style="display:grid;place-items:center"><span class="ico" style="width:48px;height:48px;color:#5c6bc0">${svgI('moon', 2)}</span></div><h2 style="text-align:center;margin:4px 0">Willkommen zurück!</h2>
       <p style="text-align:center;margin:6px 0">Du warst ${h ? h + ' h ' : ''}${m} min weg. Deine Helfer haben weitergearbeitet:</p>
       <div class="big"><i class="coin" style="display:inline-block;width:28px;height:28px;vertical-align:-3px"></i> ${fmt(gain)}</div>
       <p class="note" style="text-align:center">${el > capS ? 'Gezählt werden höchstens ' + OFFH[U('off')] + ' h – mehr mit dem Upgrade „Nachtschicht“. ' : ''}Offline gibt es 50 % der automatischen Einnahmen.</p>
@@ -678,6 +701,7 @@
     $('offOk').onclick = () => { audioOn(); S.money += gain; S.life += gain; sfx('coin'); $('dlg').classList.add('hidden'); uiOpen = false; saveLocal(); };
   }
 
+  document.querySelectorAll('.ico[data-i]').forEach((el) => (el.innerHTML = svgI(el.dataset.i)));
   // ---------- Start ----------
   const loaded = load();
   if (loaded) { S = loaded; P.x = S.pos[0]; P.z = S.pos[1]; }
