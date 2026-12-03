@@ -8,7 +8,7 @@
 <meta name="apple-mobile-web-app-title" content="Arcadia">
 <meta name="description" content="Arcadia – Browserspiele zum Sofort-Losspielen.">
 <title>Arcadia</title>
-<script src="/arcadia.js?v=24"></script>
+<script src="/arcadia.js?v=25"></script>
 <link rel="icon" type="image/png" sizes="64x64" href="/icons/favicon-64.png">
 <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png">
 <link rel="manifest" href="/manifest.webmanifest">
@@ -151,6 +151,13 @@
   @keyframes zw { from { left: -6%; } to { left: 80%; } }
   .zprev b { position: absolute; right: 6%; top: 50%; width: 40px; height: 36px; margin-top: -22px; border: 3px solid var(--pink); border-radius: 6px; box-shadow: 0 0 12px var(--pink); }
   .zprev u { position: absolute; left: 44%; top: 18%; width: 26px; height: 26px; border: 3px solid var(--cyan); border-radius: 8px; box-shadow: 0 0 12px var(--cyan); }
+  .tprev { background: linear-gradient(#0d0520, #1d3a2a); overflow: hidden; }
+  .tprev .belt { position: absolute; left: 8%; right: 30%; top: 58%; height: 14px; border-top: 2px solid rgba(41,240,255,.6); border-bottom: 2px solid rgba(41,240,255,.6); }
+  .tprev i { position: absolute; top: 58%; width: 12px; height: 12px; margin-top: 1px; transform: rotate(45deg); background: #ffd54f; box-shadow: 0 0 10px #ffd54f; animation: tb 3s linear infinite; animation-delay: var(--d); }
+  @keyframes tb { from { left: 8%; } to { left: 66%; } }
+  .tprev b { position: absolute; right: 10%; top: 34%; width: 52px; height: 56px; border: 3px solid var(--pink); border-radius: 6px; box-shadow: 0 0 12px var(--pink); }
+  .tprev b::after { content: ''; position: absolute; right: 6px; top: -30px; width: 12px; height: 28px; border: 3px solid var(--pink); border-bottom: 0; }
+  .tprev u { position: absolute; left: 12%; top: 20%; font-size: 26px; text-decoration: none; filter: drop-shadow(0 0 8px #7cff8a); animation: blink 2.4s infinite; }
   footer { position: relative; z-index: 1; text-align: center; margin-top: 40px; font-size: 13px; letter-spacing: 3px; color: #a99ad8; }
 
   @keyframes blink { 50% { opacity: .35; } }
@@ -258,6 +265,14 @@
         <h2>Zombie Defense</h2>
         <p>Baue Türme und halte die Zombies von deinem Haus fern – Welle für Welle.</p>
         <span class="play">SPIELEN</span> <span class="rec" data-href="/rekorde/#zombie">REKORDE</span>
+      </div>
+    </a>
+    <a class="game" href="/tycoon/">
+      <div class="screen tprev"><span class="belt"></span><i style="--d:0s"></i><i style="--d:-1s"></i><i style="--d:-2s"></i><b></b><u>⛏️</u></div>
+      <div class="info">
+        <h2>Erz-Tycoon</h2>
+        <p>Erz abbauen, schmelzen, verkaufen – und deine Mine zum Imperium ausbauen.</p>
+        <span class="play">SPIELEN</span> <span class="rec" data-href="/rekorde/#tycoon">REKORDE</span>
       </div>
     </a>
     <div class="game soon">

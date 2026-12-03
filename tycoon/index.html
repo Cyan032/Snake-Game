@@ -1,0 +1,771 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#3d4a2c">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Erz-Tycoon – Arcadia</title>
+<script src="/arcadia.js?v=25"></script>
+<link rel="icon" type="image/png" sizes="64x64" href="/icons/favicon-64.png">
+<link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root { --hud: rgba(28,34,22,.72); --ink: #23281c; --muted: #6b7360; --gold: #ffd54f; --green: #43a047; --blue: #3f6ff0; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #6f9a4f; }
+  body { font-family: 'Fredoka', system-ui, sans-serif; color: #fff; touch-action: none;
+    -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
+  button { font-family: inherit; touch-action: manipulation; cursor: pointer; }
+  .hidden { display: none !important; }
+  #cv3, #ov { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+  #ov { pointer-events: none; }
+  #hud { position: fixed; left: 0; right: 0; top: 0; display: flex; align-items: center; gap: 8px; padding: 8px 10px; padding-top: max(8px, env(safe-area-inset-top)); pointer-events: none; z-index: 3; }
+  #hud > * { pointer-events: auto; }
+  .chip { display: flex; align-items: center; gap: 6px; background: var(--hud); border-radius: 14px; padding: 6px 12px; font-size: 20px; font-weight: 700; box-shadow: 0 3px 10px rgba(0,0,0,.2); white-space: nowrap; }
+  .chip small { font-size: 12px; font-weight: 500; opacity: .8; }
+  .coin { width: 20px; height: 20px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #fff3b0, #ffc928 55%, #c98d00); box-shadow: inset 0 -2px 0 rgba(0,0,0,.2); flex: none; }
+  .sp { flex: 1; }
+  .hb { width: 44px; height: 44px; border: 0; border-radius: 14px; background: var(--hud); color: #fff; font-size: 20px; font-weight: 700; box-shadow: 0 3px 10px rgba(0,0,0,.2); display: grid; place-items: center; text-decoration: none; }
+  .hb.off { opacity: .5; }
+  #tip { position: fixed; left: 50%; bottom: max(18px, env(safe-area-inset-bottom)); transform: translateX(-50%); background: rgba(255,255,255,.94); color: var(--ink); padding: 10px 18px; border-radius: 16px; font-weight: 600; font-size: 15px; width: max-content; box-shadow: 0 6px 20px rgba(0,0,0,.25); z-index: 3; max-width: calc(100% - 32px); text-align: center; pointer-events: none; }
+  #toast { position: fixed; left: 50%; top: 72px; transform: translateX(-50%); background: rgba(28,34,22,.88); padding: 10px 18px; border-radius: 14px; font-weight: 600; font-size: 17px; z-index: 4; pointer-events: none; transition: opacity .3s; text-align: center; max-width: calc(100% - 32px); }
+  .modal { position: fixed; inset: 0; background: rgba(10,14,8,.55); display: grid; place-items: center; z-index: 10; padding: 16px; }
+  .box { background: #fff; color: var(--ink); border-radius: 22px; width: min(480px, 100%); max-height: min(82vh, 720px); display: flex; flex-direction: column; box-shadow: 0 20px 50px rgba(0,0,0,.4); overflow: hidden; }
+  .bhead { display: flex; align-items: center; gap: 10px; padding: 14px 16px 6px; }
+  .bhead h2 { margin: 0; font-size: 24px; flex: 1; }
+  .x { width: 38px; height: 38px; border-radius: 50%; border: 0; background: #eef1e8; font-size: 18px; color: var(--ink); }
+  .tabs { display: flex; gap: 4px; padding: 4px 14px 8px; }
+  .tabs button { flex: 1; border: 0; border-radius: 12px; padding: 8px 4px; font-size: 15px; font-weight: 600; background: #eef1e8; color: var(--ink); }
+  .tabs button.on { background: var(--blue); color: #fff; }
+  .bbody { overflow-y: auto; padding: 4px 14px 14px; }
+  .up { display: flex; align-items: center; gap: 10px; padding: 10px; border-radius: 14px; background: #f4f6ef; margin-bottom: 8px; }
+  .up .ic { font-size: 26px; width: 34px; text-align: center; }
+  .up .tx { flex: 1; min-width: 0; }
+  .up b { font-size: 16px; } .up .lv { font-size: 12px; color: var(--muted); margin-left: 4px; }
+  .up .d { font-size: 13px; color: var(--muted); }
+  .buy { border: 0; border-radius: 12px; padding: 8px 12px; min-width: 92px; background: var(--green); color: #fff; font-weight: 700; font-size: 15px; display: flex; align-items: center; justify-content: center; gap: 5px; }
+  .buy:disabled { background: #c9cfc0; cursor: default; }
+  .buy .coin { width: 14px; height: 14px; }
+  table.st { width: 100%; border-collapse: collapse; font-size: 15px; }
+  table.st td { padding: 7px 4px; border-bottom: 1px solid #eef1e8; } table.st td:last-child { text-align: right; font-weight: 600; }
+  .note { font-size: 13px; color: var(--muted); line-height: 1.4; }
+  .big { font-size: 34px; font-weight: 700; text-align: center; margin: 8px 0; }
+  .wide { width: 100%; border: 0; border-radius: 14px; padding: 12px; font-size: 17px; font-weight: 700; background: var(--blue); color: #fff; margin-top: 8px; }
+  .wide:disabled { background: #c9cfc0; }
+  .wide.sec { background: #eef1e8; color: var(--ink); }
+  .home2 { display: block; text-align: center; color: var(--muted); text-decoration: none; font-weight: 600; padding: 10px; border-top: 1px solid #eef1e8; }
+</style>
+</head>
+<body>
+<canvas id="cv3"></canvas>
+<canvas id="ov"></canvas>
+<div id="hud">
+  <a class="hb" href="/" title="Zurück zu Arcadia">‹</a>
+  <div class="chip"><i class="coin"></i><span id="money">0</span></div>
+  <div class="chip" id="aktChip" title="Aktien: dauerhaft mehr Einnahmen">📈 <span id="akt">0</span></div>
+  <div class="chip" id="bagChip" title="Rucksack">🎒 <span id="bag">0/8</span></div>
+  <div class="sp"></div>
+  <button class="hb" id="sndBtn" type="button" title="Ton">♪</button>
+  <button class="hb" id="menuBtn" type="button" title="Menü">☰</button>
+</div>
+<div id="tip" class="hidden"></div>
+<div id="toast" style="opacity:0"></div>
+
+<div id="panel" class="modal hidden">
+  <div class="box">
+    <div class="bhead"><h2 id="ptitle">Büro</h2><button class="x" id="pclose" type="button">✕</button></div>
+    <div class="tabs" id="ptabs"><button data-t="up" type="button">Upgrades</button><button data-t="st" type="button">Statistik</button><button data-t="ipo" type="button">Börsengang</button></div>
+    <div class="bbody" id="pbody"></div>
+    <a class="home2" href="/">‹ Zurück zu Arcadia</a>
+  </div>
+</div>
+<div id="dlg" class="modal hidden"><div class="box"><div class="bbody" id="dbody" style="padding:18px"></div></div></div>
+
+<script src="/vendor/three.min.js"></script>
+<script>
+(() => {
+  'use strict';
+  const $ = (id) => document.getElementById(id);
+  const LS = window.localStorage;
+  const get = (k, d) => { try { const v = LS.getItem(k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } };
+  const put = (k, v) => { try { LS.setItem(k, JSON.stringify(v)); } catch (e) {} };
+  const T3 = THREE;
+  const DBG = /[?&]tdebug/.test(location.search), TS = DBG ? +(new URLSearchParams(location.search).get('ts') || 1) : 1;
+
+  // ---------- Spielwerte ----------
+  const ZW = 26; // Breite einer Zone (Mitte der Zone i liegt bei x = i * ZW)
+  const ZN = [
+    { name: 'Kohle', ore: 'Kohle', prod: 'Briketts', mach: 'Ofen', val: 5, oreC: 0x2d2d31, spot: 0x15151a, prodC: 0x44444c, floor: 0x7b746b, F: 1, icon: '⚫' },
+    { name: 'Eisen', ore: 'Eisenerz', prod: 'Eisenbarren', mach: 'Hochofen', val: 32, oreC: 0x8a8580, spot: 0xa0522d, prodC: 0xb9c0c8, floor: 0x8d7462, F: 12, icon: '🔩' },
+    { name: 'Kupfer', ore: 'Kupfererz', prod: 'Kupferdraht', mach: 'Drahtzieherei', val: 200, oreC: 0x7d7468, spot: 0x2fa58f, prodC: 0xd9813b, floor: 0x93805f, F: 140, icon: '🧵' },
+    { name: 'Gold', ore: 'Golderz', prod: 'Goldbarren', mach: 'Schmelze', val: 1250, oreC: 0x8a7f6c, spot: 0xffc928, prodC: 0xffcf3a, floor: 0xb49d68, F: 1600, icon: '🪙' },
+    { name: 'Diamant', ore: 'Rohdiamant', prod: 'Diamanten', mach: 'Schleiferei', val: 8000, oreC: 0x6e7c88, spot: 0x9fe8ff, prodC: 0x7fe6ff, floor: 0x7f95a3, F: 18000, icon: '💎' },
+  ];
+  const GATE = [1500, 20000, 260000, 3.2e6];
+  // Kauf-Felder pro Zone (Reihenfolge = Freischalt-Reihenfolge), Positionen relativ zur Zonenmitte
+  const PADS = [
+    { k: 'miner1', name: 'Bergarbeiter', icon: '⛏️', cost: 60, p: [-4.2, 1.2] },
+    { k: 'carrier', name: 'Träger', icon: '📦', cost: 150, p: [-1.2, 4.6] },
+    { k: 'conv', name: 'Förderband', icon: '➡️', cost: 400, p: [-1.6, -2.6] },
+    { k: 'mach2', name: '2. Maschine', icon: '🏭', cost: 700, p: [7.4, -5.6] },
+    { k: 'cashier', name: 'Kassierer', icon: '💵', cost: 600, p: [1.4, 6.8] },
+    { k: 'miner2', name: 'Bergarbeiter', icon: '⛏️', cost: 1000, p: [-7.2, 1.2] },
+    { k: 'carrier2', name: 'Träger', icon: '📦', cost: 2500, p: [-4.2, 4.6] },
+    { k: 'miner3', name: 'Bergarbeiter', icon: '⛏️', cost: 3000, p: [-10.2, 1.2] },
+  ];
+  const L = { // feste Orte in jeder Zone
+    mach: [3, -5.6], mach2: [7.4, -5.6], inp: [1.2, -2.6], out: [4.9, -2.6], box: [-2.6, -5.4],
+    cash: [4, 4], dock: [8.6, 5.6], truck: [8.6, 9.7], gate: [11.2, 0], buero: [-9.6, 7.8], bueroPad: [-9.6, 4.6], spawn: [2, 1.5],
+  };
+  const UPS = [
+    { k: 'cap', name: 'Rucksack', icon: '🎒', base: 80, g: 1.75, max: 25, d: (l) => `Trägt ${8 + 4 * l} → ${8 + 4 * (l + 1)} Teile` },
+    { k: 'spd', name: 'Laufschuhe', icon: '👟', base: 100, g: 1.8, max: 20, d: (l) => `Tempo +${7 * l} % → +${7 * (l + 1)} %` },
+    { k: 'mine', name: 'Spitzhacke', icon: '⛏️', base: 120, g: 1.8, max: 25, d: (l) => `Abbauen +${15 * l} % → +${15 * (l + 1)} %` },
+    { k: 'mach', name: 'Maschinen', icon: '⚙️', base: 200, g: 1.85, max: 30, d: (l) => `Verarbeitung +${15 * l} % → +${15 * (l + 1)} %` },
+    { k: 'price', name: 'Verhandeln', icon: '🤝', base: 300, g: 1.9, max: 40, d: (l) => `Verkaufspreis +${10 * l} % → +${10 * (l + 1)} %` },
+    { k: 'help', name: 'Helfer-Training', icon: '👷', base: 250, g: 1.85, max: 25, d: (l) => `Helfer +${10 * l} % → +${10 * (l + 1)} % schneller` },
+    { k: 'off', name: 'Nachtschicht', icon: '🌙', base: 2000, g: 6, max: 3, d: (l) => `Offline-Einnahmen bis ${OFFH[l]} h → ${OFFH[l + 1]} h` },
+  ];
+  const OFFH = [4, 8, 12, 24];
+  const fresh = (keep) => ({
+    v: 1, _t: Date.now(), money: 0, life: keep ? keep.life : 0, aktien: keep ? keep.aktien : 0, ipo: keep ? (keep.ipo || 0) + 1 : 0,
+    up: { off: keep ? keep.up.off || 0 : 0 }, tut: keep ? 9 : 0, pos: [L.spawn[0], L.spawn[1]], rate: 0, bag: {},
+    zones: ZN.map((z, i) => ({ u: i === 0 ? 1 : 0, b: {}, paid: {}, inA: 0, inP: 0, outA: 0, outP: 0, boxA: 0, boxP: 0, cash: 0 })),
+  });
+  let S = fresh();
+  const U = (k) => S.up[k] | 0;
+  const cap = () => 8 + 4 * U('cap');
+  const spd = () => 4.8 * (1 + 0.07 * U('spd'));
+  const mineT = () => 0.42 / (1 + 0.15 * U('mine'));
+  const machRate = () => 0.9 * (1 + 0.15 * U('mach'));
+  const priceM = () => (1 + 0.1 * U('price')) * (1 + 0.1 * S.aktien);
+  const helpM = () => 1 + 0.1 * U('help');
+  const upCost = (u) => Math.round(u.base * Math.pow(u.g, U(u.k)));
+  const padCost = (zi, pd) => (pd.k === 'gate' ? GATE[zi] : pd.cost * ZN[zi].F);
+  const aktTotal = () => Math.floor(Math.sqrt(S.life / 2e6));
+  const fmt = (n) => {
+    n = Math.floor(n); if (n < 1000) return String(n);
+    const u = ['K', 'Mio', 'Mrd', 'Bio', 'Brd', 'Trio']; let i = -1; while (n >= 1000 && i < u.length - 1) { n /= 1000; i++; }
+    return (n < 10 ? n.toFixed(2) : n < 100 ? n.toFixed(1) : Math.floor(n)).toString().replace('.', ',') + ' ' + u[i];
+  };
+  const bagCount = () => Object.values(S.bag).reduce((a, b) => a + b, 0);
+
+  // ---------- 3D ----------
+  const cv = $('cv3'), ov = $('ov'), ctx = ov.getContext('2d');
+  const renderer = new T3.WebGLRenderer({ canvas: cv, antialias: true });
+  renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+  renderer.shadowMap.enabled = true; renderer.shadowMap.type = T3.PCFSoftShadowMap;
+  const scene = new T3.Scene(); scene.background = new T3.Color(0x8fc06a); scene.fog = new T3.Fog(0x8fc06a, 40, 80);
+  const camera = new T3.PerspectiveCamera(42, 1, 0.5, 200);
+  scene.add(new T3.HemisphereLight(0xffffff, 0x5d6b4a, 0.78));
+  const sun = new T3.DirectionalLight(0xfff4e0, 0.75); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
+  Object.assign(sun.shadow.camera, { left: -22, right: 22, top: 22, bottom: -22, near: 1, far: 70 }); scene.add(sun, sun.target);
+
+  const MAT = new Map();
+  const lam = (c, o) => { const key = c + (o ? JSON.stringify(o) : ''); if (!MAT.has(key)) MAT.set(key, new T3.MeshLambertMaterial(Object.assign({ color: c }, o || {}))); return MAT.get(key); };
+  const GEO = new Map();
+  const geo = (k, f) => { if (!GEO.has(k)) GEO.set(k, f()); return GEO.get(k); };
+  function mesh(g, m, x, y, z, parent, sh = true) { const o = new T3.Mesh(g, m); o.position.set(x, y, z); if (sh) { o.castShadow = true; o.receiveShadow = true; } (parent || scene).add(o); return o; }
+  const box = (w, h, d, c, x, y, z, p, sh) => mesh(geo('b' + w + ',' + h + ',' + d, () => new T3.BoxGeometry(w, h, d)), lam(c), x, y, z, p, sh);
+  const cyl = (rt, rb, h, c, x, y, z, p, seg = 12) => mesh(geo('c' + rt + ',' + rb + ',' + h + ',' + seg, () => new T3.CylinderGeometry(rt, rb, h, seg)), lam(c), x, y, z, p);
+  const sph = (r, c, x, y, z, p) => mesh(geo('s' + r, () => new T3.SphereGeometry(r, 12, 9)), lam(c), x, y, z, p);
+
+  // Boden, Wiese, Straße
+  const grass = new T3.Mesh(new T3.PlaneGeometry(400, 200), lam(0x7fb05a)); grass.rotation.x = -Math.PI / 2; grass.position.set(50, -0.02, 0); grass.receiveShadow = true; scene.add(grass);
+  const road = new T3.Mesh(new T3.PlaneGeometry(ZW * 5 + 60, 2.6), lam(0x4b4f55)); road.rotation.x = -Math.PI / 2; road.position.set(ZW * 2, 0.01, 9.7); road.receiveShadow = true; scene.add(road);
+  for (let x = -40; x < ZW * 5 + 20; x += 3) box(1.4, 0.02, 0.16, 0xf2f2e6, x, 0.02, 9.7, scene, false);
+
+  // Text-Schilder als Textur
+  function labelTex(w, h, draw) { const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); draw(g, w, h); const t = new T3.CanvasTexture(c); t.anisotropy = 4; return { tex: t, c, g }; }
+  function decal(w, h, tw, th, x, z, draw, parent) {
+    const L2 = labelTex(tw, th, draw); const m = new T3.Mesh(new T3.PlaneGeometry(w, h), new T3.MeshBasicMaterial({ map: L2.tex, transparent: true, depthWrite: false }));
+    m.rotation.x = -Math.PI / 2; m.position.set(x, 0.03, z); (parent || scene).add(m); m.userData.L = L2; return m;
+  }
+  const rrect = (g, x, y, w, h, r) => { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); };
+
+  // Figuren (Spieler und Helfer)
+  function person(shirt, hat, skin = 0xf1c27d) {
+    const g = new T3.Group(), body = new T3.Group(); g.add(body);
+    const legL = box(0.18, 0.42, 0.2, 0x3b4a6b, -0.12, 0.21, 0, body), legR = box(0.18, 0.42, 0.2, 0x3b4a6b, 0.12, 0.21, 0, body);
+    legL.geometry = geo('leg', () => { const b = new T3.BoxGeometry(0.18, 0.42, 0.2); b.translate(0, -0.21, 0); return b; }); legR.geometry = legL.geometry; legL.position.y = legR.position.y = 0.42;
+    box(0.5, 0.5, 0.32, shirt, 0, 0.66, 0, body);
+    const armG = geo('arm', () => { const b = new T3.BoxGeometry(0.14, 0.44, 0.16); b.translate(0, -0.2, 0); return b; });
+    const armL = mesh(armG, lam(shirt), -0.33, 0.88, 0, body), armR = mesh(armG, lam(shirt), 0.33, 0.88, 0, body);
+    sph(0.22, skin, 0, 1.12, 0, body);
+    const helm = mesh(geo('helm', () => new T3.SphereGeometry(0.25, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2)), lam(hat), 0, 1.16, 0, body);
+    box(0.3, 0.04, 0.16, hat, 0, 1.17, 0.22, body);
+    box(0.06, 0.06, 0.02, 0x222222, -0.08, 1.14, 0.21, body, false); box(0.06, 0.06, 0.02, 0x222222, 0.08, 1.14, 0.21, body, false);
+    const tool = new T3.Group(); armR.add(tool); tool.position.set(0, -0.38, 0.05);
+    box(0.05, 0.05, 0.62, 0x8d6e4b, 0, 0, 0.22, tool); box(0.5, 0.07, 0.08, 0x9aa3ab, 0, 0, 0.52, tool);
+    tool.visible = false; scene.add(g);
+    return { g, body, legL, legR, armL, armR, tool, helm, ph: Math.random() * 6 };
+  }
+  function animPerson(p, walk, work, dt) {
+    p.ph += dt * (walk ? 11 : work ? 9 : 2);
+    const s = walk ? Math.sin(p.ph) * 0.6 : 0;
+    p.legL.rotation.x = s; p.legR.rotation.x = -s; p.armL.rotation.x = -s * 0.8;
+    p.tool.visible = !!work;
+    p.armR.rotation.x = work ? -1.2 - Math.sin(p.ph) * 1.1 : s * 0.8;
+    p.body.position.y = walk ? Math.abs(Math.sin(p.ph)) * 0.06 : 0;
+  }
+
+  // Stapel-Teile: Pool aus fertigen Meshes, jedes Bild neu verteilt
+  const ITEMG = {
+    o: geo('ore', () => new T3.IcosahedronGeometry(0.2, 0)),
+    p0: geo('p0', () => new T3.BoxGeometry(0.32, 0.18, 0.32)),
+    p1: geo('p1', () => new T3.BoxGeometry(0.46, 0.14, 0.22)),
+    p2: geo('p2', () => new T3.CylinderGeometry(0.17, 0.17, 0.2, 10)),
+    p3: geo('p3', () => new T3.BoxGeometry(0.46, 0.14, 0.22)),
+    p4: geo('p4', () => new T3.OctahedronGeometry(0.2, 0)),
+    cash: geo('cash', () => new T3.BoxGeometry(0.5, 0.07, 0.28)),
+  };
+  const itemMat = (kind) => {
+    if (kind === 'cash') return lam(0x5fbf5f);
+    const z = +kind.slice(1); if (kind[0] === 'o') return lam(ZN[z].spot);
+    return z === 3 ? lam(ZN[z].prodC, { emissive: 0x6b4a00 }) : z === 4 ? lam(ZN[z].prodC, { emissive: 0x1d5866 }) : lam(ZN[z].prodC);
+  };
+  const POOL = new Map(); let poolUsed = new Map();
+  function item(kind, x, y, z, ry = 0) {
+    let arr = POOL.get(kind); if (!arr) POOL.set(kind, (arr = []));
+    const n = poolUsed.get(kind) || 0; poolUsed.set(kind, n + 1);
+    let m = arr[n];
+    if (!m) { m = new T3.Mesh(kind[0] === 'o' ? ITEMG.o : ITEMG[kind === 'cash' ? 'cash' : 'p' + kind.slice(1)], itemMat(kind)); m.castShadow = true; scene.add(m); arr.push(m); }
+    m.visible = true; m.position.set(x, y, z); m.rotation.set(0, ry, 0); return m;
+  }
+  function poolEnd() { for (const [k, arr] of POOL) { const n = poolUsed.get(k) || 0; for (let i = n; i < arr.length; i++) arr[i].visible = false; } poolUsed = new Map(); }
+  const itemH = (kind) => (kind[0] === 'o' ? 0.3 : kind === 'cash' ? 0.08 : kind === 'p4' ? 0.3 : kind === 'p2' ? 0.21 : kind === 'p0' ? 0.19 : 0.15);
+  function pile(kind, n, x, z, cols = 3, rows = 3, max = 45) {
+    n = Math.min(n, max); const h = itemH(kind), sp = kind[0] === 'o' ? 0.38 : kind === 'cash' ? 0.56 : 0.5;
+    for (let i = 0; i < n; i++) { const per = cols * rows, l = Math.floor(i / per), j = i % per, c = j % cols, r = Math.floor(j / cols);
+      item(kind, x + (c - (cols - 1) / 2) * sp, 0.12 + l * h + (kind[0] === 'o' ? 0.08 : 0), z + (r - (rows - 1) / 2) * sp * (kind === 'cash' ? 0.6 : 1), (l % 2) * 0.3); }
+  }
+
+  // ---------- Welt bauen ----------
+  const Z = ZN.map((zn, i) => ({ i, cx: i * ZW, built: false, rocks: [], belt: [], dock: [], helpers: [], acc: 0, sellT: 0, truckX: 0, truckSold: 0, truckSt: 0, pads: {}, mach: [], work: 0, grp: new T3.Group(), lockDecal: null, gate: null, gateA: 0 }));
+  Z.forEach((zr) => scene.add(zr.grp));
+  // Böden und Zäune
+  ZN.forEach((zn, i) => {
+    const cx = i * ZW, fl = new T3.Mesh(new T3.PlaneGeometry(ZW - 0.2, 19.6), lam(zn.floor)); fl.rotation.x = -Math.PI / 2; fl.position.set(cx, 0.005, -0.9); fl.receiveShadow = true; scene.add(fl);
+    Z[i].floor = fl;
+  });
+  const fenceAt = (x1, z1, x2, z2, gapC, gap) => { // Pfosten und Latten
+    const len = Math.hypot(x2 - x1, z2 - z1), n = Math.round(len / 2), dx = (x2 - x1) / n, dz = (z2 - z1) / n;
+    for (let k = 0; k <= n; k++) { const x = x1 + dx * k, z = z1 + dz * k; if (gap && Math.abs((x1 === x2 ? z : x) - gapC) < gap) continue; cyl(0.09, 0.11, 1.1, 0x8a6a45, x, 0.55, z, scene, 6); }
+    for (let k = 0; k < n; k++) { const x = x1 + dx * (k + 0.5), z = z1 + dz * (k + 0.5); if (gap && Math.abs((x1 === x2 ? z : x) - gapC) < gap + 0.9) continue;
+      for (const y of [0.45, 0.85]) { const r = box(x1 === x2 ? 0.06 : 2, 0.1, x1 === x2 ? 2 : 0.06, 0xa07c52, x, y, z); r.castShadow = false; } }
+  };
+  fenceAt(-13, -10.8, ZW * 4 + 13, -10.8); fenceAt(-13, 8.6, ZW * 4 + 13, 8.6, 0, 0);
+  fenceAt(-13, -10.8, -13, 8.6); fenceAt(ZW * 4 + 13, -10.8, ZW * 4 + 13, 8.6);
+  for (let i = 0; i < 4; i++) fenceAt(i * ZW + 13, -10.8, i * ZW + 13, 8.6, 0, 2);
+  // Dock-Durchgänge im unteren Zaun stören nicht (Zaun ist nur Deko-Höhe)
+  // Bäume und Steine außen herum
+  { let seed = 7; const rnd = () => ((seed = (seed * 9301 + 49297) % 233280) / 233280);
+    for (let k = 0; k < 110; k++) { const x = -30 + rnd() * (ZW * 5 + 50), z = rnd() < 0.5 ? -13 - rnd() * 16 : 12 + rnd() * 14; if (x > -14 && x < ZW * 4 + 14 && z > -12 && z < 11.5) continue;
+      if (rnd() < 0.7) { const t = new T3.Group(); t.position.set(x, 0, z); scene.add(t); cyl(0.15, 0.2, 0.9, 0x7a5532, 0, 0.45, 0, t, 6); const s = 0.8 + rnd() * 0.6;
+        mesh(geo('tree', () => new T3.ConeGeometry(0.9, 1.8, 7)), lam(rnd() < 0.5 ? 0x3f7d3a : 0x4f8f3c), 0, 1.6 * s, 0, t).scale.setScalar(s); }
+      else mesh(geo('stone', () => new T3.DodecahedronGeometry(0.5, 0)), lam(0x9a9a92), x, 0.25, z).scale.set(1 + rnd(), 0.6 + rnd() * 0.5, 1 + rnd()); } }
+
+  // Gesperrte Zone: Schild auf dem Boden + Schranke
+  function lockDecal(i) {
+    return decal(12, 4.5, 512, 192, i * ZW, 0, (g, w, h) => { g.fillStyle = 'rgba(30,30,30,.35)'; rrect(g, 8, 8, w - 16, h - 16, 40); g.fill(); g.fillStyle = '#fff'; g.font = '700 70px Fredoka, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('🔒 ' + ZN[i].name + '-Mine', w / 2, h / 2 + 4); });
+  }
+  function buildGate(i) { // Schranke zwischen Zone i und i+1
+    const g = new T3.Group(); g.position.set(i * ZW + 13, 0, -1.9); scene.add(g);
+    cyl(0.14, 0.16, 1.3, 0xd0d0d0, 0, 0.65, 0, g, 8);
+    const arm = new T3.Group(); arm.position.set(0, 1.05, 0); g.add(arm);
+    for (let k = 0; k < 4; k++) box(0.14, 0.14, 0.95, k % 2 ? 0xffffff : 0xe53935, 0, 0, 0.5 + k * 0.95, arm);
+    cyl(0.14, 0.16, 1.0, 0xd0d0d0, 0, 0.5, 3.8, g, 8);
+    return arm;
+  }
+
+  // Maschinenmodelle (je Zone anders)
+  function buildMachine(i, x, z, parent) {
+    const g = new T3.Group(); g.position.set(x, 0, z); parent.add(g); const m = { g, glow: null, spin: null, smoke: [] };
+    const glowMat = new T3.MeshBasicMaterial({ color: 0xff7a1a });
+    box(3, 0.25, 2.4, 0x5a5f66, 0, 0.12, 0, g);
+    if (i === 0) { box(2.6, 1.6, 2, 0xa8553a, 0, 1.05, 0, g); box(2.7, 0.2, 2.1, 0x7d3b28, 0, 1.9, 0, g); cyl(0.3, 0.36, 1.8, 0x6b3a2a, 0.8, 2.8, -0.4, g, 10); m.glow = mesh(geo('door', () => new T3.PlaneGeometry(0.9, 0.7)), glowMat, 0, 0.75, 1.01, g, false); }
+    else if (i === 1) { cyl(0.9, 1.15, 2.6, 0x6f6f78, 0, 1.55, 0, g, 14); cyl(0.95, 0.95, 0.2, 0x4a4a52, 0, 2.9, 0, g, 14); box(0.9, 0.9, 0.5, 0x55555c, 0.9, 0.7, 0.8, g); cyl(0.22, 0.26, 1.4, 0x5b5b62, -0.8, 3.4, -0.5, g, 8); m.glow = mesh(geo('door2', () => new T3.PlaneGeometry(0.6, 0.5)), glowMat, 0.9, 0.7, 1.06, g, false); }
+    else if (i === 2) { box(2.6, 1.3, 1.9, 0x3d7f74, 0, 0.9, 0, g); m.spin = new T3.Group(); m.spin.position.set(0, 1.85, 0.2); g.add(m.spin);
+      for (const sx of [-0.7, 0.7]) { const s = cyl(0.35, 0.35, 0.5, 0xd9813b, sx, 0, 0, m.spin, 12); s.rotation.z = Math.PI / 2; } box(2.4, 0.12, 0.12, 0x9aa3ab, 0, 1.85, 0.2, g); }
+    else if (i === 3) { box(2.6, 0.9, 2, 0x6d5b3a, 0, 0.6, 0, g); cyl(0.75, 0.55, 1.0, 0x3d3d42, 0, 1.5, 0, g, 14); m.glow = mesh(geo('melt', () => new T3.CircleGeometry(0.68, 16)), new T3.MeshBasicMaterial({ color: 0xffb300 }), 0, 2.01, 0, g, false); m.glow.rotation.x = -Math.PI / 2; cyl(0.25, 0.3, 1.6, 0x55555c, -0.9, 1.9, -0.6, g, 8); }
+    else { box(2.6, 1.1, 2, 0x5b6f86, 0, 0.8, 0, g); box(2.2, 0.1, 1.6, 0xc9d6e3, 0, 1.4, 0, g); m.spin = new T3.Group(); m.spin.position.set(0, 1.8, 0); g.add(m.spin);
+      const d = cyl(0.65, 0.65, 0.12, 0xdfe8ef, 0, 0, 0, m.spin, 18); d.rotation.x = Math.PI / 2; box(0.08, 1.1, 0.14, 0x8899aa, 0, 0, 0.02, m.spin); }
+    return m;
+  }
+
+  function buildZone(i) {
+    const zr = Z[i], zs = S.zones[i], cx = zr.cx, P = zr.grp;
+    if (zr.built) return; zr.built = true;
+    if (zr.lockDecal) { scene.remove(zr.lockDecal); zr.lockDecal = null; }
+    zr.floor.material = lam(ZN[i].floor);
+    // Erz-Felsen
+    for (let c = 0; c < 3; c++) for (let r = 0; r < 3; r++) {
+      const x = cx - 10 + c * 2.6, z = -8 + r * 2.6, g = new T3.Group(); g.position.set(x, 0, z); g.rotation.y = (c * 3 + r) * 1.3; P.add(g);
+      mesh(geo('rock', () => new T3.DodecahedronGeometry(0.75, 0)), lam(ZN[i].oreC), 0, 0.5, 0, g).scale.set(1, 0.8, 1);
+      for (let s = 0; s < 4; s++) { const a = s * 1.7; mesh(ITEMG.o, lam(ZN[i].spot), Math.cos(a) * 0.5, 0.55 + (s % 2) * 0.25, Math.sin(a) * 0.5, g).scale.setScalar(0.8); }
+      zr.rocks.push({ x, z, hp: 5, max: 5, t: 0, g, hit: 0 });
+    }
+    // Maschine(n)
+    zr.mach.push(buildMachine(i, cx + L.mach[0], L.mach[1], P));
+    if (zs.b.mach2) zr.mach.push(buildMachine(i, cx + L.mach2[0], L.mach2[1], P));
+    // Felder: Erz rein, Abholen, Verkauf, Geld
+    const spot = (x, z, text, col) => decal(2, 2, 256, 256, cx + x, z, (g, w, h) => { g.fillStyle = col; rrect(g, 10, 10, w - 20, h - 20, 36); g.fill(); g.fillStyle = '#fff'; g.textAlign = 'center'; let fs = 40; do { g.font = '700 ' + fs + 'px Fredoka, sans-serif'; } while (g.measureText(text).width > w - 36 && --fs > 18); g.fillText(text, w / 2, h - 34); }, P);
+    spot(L.inp[0], L.inp[1], ZN[i].ore + ' rein', 'rgba(60,60,70,.55)');
+    spot(L.out[0], L.out[1], 'Abholen', 'rgba(40,110,200,.5)');
+    spot(L.dock[0], L.dock[1], 'Verkauf', 'rgba(40,150,60,.55)');
+    spot(L.cash[0], L.cash[1], 'Geld', 'rgba(230,180,40,.4)');
+    // Rampe zum LKW
+    box(1.2, 0.12, 2.6, 0x6d6d72, cx + L.dock[0], 0.06, 7.6, P);
+    // LKW
+    const tk = new T3.Group(); tk.position.set(cx + L.truck[0], 0, L.truck[1]); P.add(tk);
+    box(3.2, 0.25, 1.7, 0x333338, 0, 0.45, 0, tk); box(2.2, 1.0, 1.6, [0xe53935, 0x1e88e5, 0xfb8c00, 0x8e24aa, 0x00897b][i], -0.4, 1.1, 0, tk); box(1, 1.1, 1.6, 0xf5f5f5, 1.25, 1.05, 0, tk); box(0.05, 0.45, 1.3, 0x9fd3f5, 1.76, 1.25, 0, tk, false);
+    for (const [wx, wz] of [[-1, 0.8], [-1, -0.8], [1.1, 0.8], [1.1, -0.8]]) { const w = cyl(0.3, 0.3, 0.22, 0x1d1d1d, wx, 0.3, wz, tk, 10); w.rotation.x = Math.PI / 2; }
+    zr.truck = tk; zr.truckX = cx + L.truck[0];
+    // Förderband
+    if (zs.b.conv) buildConv(i);
+    // Büro (nur erste Zone)
+    if (i === 0) {
+      const b = new T3.Group(); b.position.set(L.buero[0], 0, L.buero[1]); P.add(b);
+      box(3.6, 2, 2.4, 0xe8e2d0, 0, 1, 0, b); box(3.9, 0.3, 2.7, 0x7a4a2c, 0, 2.15, 0, b); box(0.8, 1.3, 0.06, 0x6b4a2c, 0.8, 0.65, 1.21, b); box(1, 0.6, 0.06, 0x9fd3f5, -0.8, 1.2, 1.21, b, false);
+      decal(2, 2, 256, 256, L.bueroPad[0], L.bueroPad[1], (g, w, h) => { g.fillStyle = 'rgba(63,111,240,.6)'; rrect(g, 10, 10, w - 20, h - 20, 36); g.fill(); g.font = '90px serif'; g.textAlign = 'center'; g.fillText('🏢', w / 2, 120); g.fillStyle = '#fff'; g.font = '700 40px Fredoka, sans-serif'; g.fillText('Büro', w / 2, h - 34); }, P);
+    }
+    // Helfer aus dem Spielstand
+    for (const pd of PADS) if (zs.b[pd.k]) addHelper(i, pd.k);
+    if (i < 4 && !S.zones[i + 1].u && !Z[i].gate) Z[i].gate = buildGate(i);
+  }
+  function buildConv(i) {
+    const zr = Z[i], cx = zr.cx, P = zr.grp; if (zr.conv) return;
+    const g = new T3.Group(); P.add(g); zr.conv = g;
+    const x0 = cx + L.box[0] + 0.5, x1 = cx + L.mach[0] - 1.5, len = x1 - x0;
+    box(len, 0.1, 0.8, 0x2f3135, (x0 + x1) / 2, 0.5, L.box[1], g); box(len, 0.32, 0.08, 0x8a8f96, (x0 + x1) / 2, 0.42, L.box[1] - 0.44, g); box(len, 0.32, 0.08, 0x8a8f96, (x0 + x1) / 2, 0.42, L.box[1] + 0.44, g);
+    for (let x = x0 + 0.4; x < x1; x += 1.2) box(0.1, 0.45, 0.8, 0x555a60, x, 0.22, L.box[1], g);
+    // Sammelkiste
+    const k = new T3.Group(); k.position.set(cx + L.box[0], 0, L.box[1]); g.add(k);
+    box(1.1, 0.12, 1.1, 0x8d6e4b, 0, 0.06, 0, k); for (const [x, z, w, d] of [[0, 0.5, 1.1, 0.1], [0, -0.5, 1.1, 0.1], [0.5, 0, 0.1, 1.1], [-0.5, 0, 0.1, 1.1]]) box(w, 0.5, d, 0xa07c52, x, 0.3, z, k);
+    zr.convX0 = x0; zr.convX1 = x1;
+  }
+
+  // ---------- Helfer ----------
+  const HCOL = { miner: [0x3b6fb6, 0xffc928], carrier: [0x2e7d32, 0xe53935], cashier: [0xf5f5f5, 0x43a047] };
+  function addHelper(i, k) {
+    const kind = k.startsWith('miner') ? 'miner' : k.startsWith('carrier') ? 'carrier' : k === 'cashier' ? 'cashier' : null; if (!kind) return;
+    const zr = Z[i], p = person(...HCOL[kind]);
+    const h = { kind, zone: i, x: zr.cx + (kind === 'cashier' ? L.cash[0] + 1.3 : L.spawn[0]), z: kind === 'cashier' ? L.cash[1] + 1.2 : L.spawn[1], st: kind === 'miner' ? 'mine' : 'load', n: 0, a: 0, t: 0, wait: 0, p, ang: 0, walk: false, work: false, rock: null };
+    p.g.position.set(h.x, 0, h.z); zr.helpers.push(h); return h;
+  }
+  function moveTo(h, x, z, sp, dt, r = 0.5) {
+    const dx = x - h.x, dz = z - h.z, d = Math.hypot(dx, dz);
+    if (d <= r) { h.walk = false; return true; }
+    const s = Math.min(d - r * 0.6, sp * dt); h.x += (dx / d) * s; h.z += (dz / d) * s; h.ang = Math.atan2(dx, dz); h.walk = true; return false;
+  }
+  function nearestRock(zr, x, z, h) {
+    let best = null, bd = 1e9;
+    for (const r of zr.rocks) { if (r.hp <= 0) continue; const taken = zr.helpers.some((o) => o !== h && o.rock === r); const d = Math.hypot(r.x - x, r.z - z) + (taken ? 30 : 0); if (d < bd) { bd = d; best = r; } }
+    return best;
+  }
+  function stepHelper(h, dt) {
+    const zr = Z[h.zone], zs = S.zones[h.zone], cx = zr.cx, sp = 3.1 * helpM(); h.work = false;
+    if (h.kind === 'miner') {
+      if (h.st === 'mine') {
+        if (h.n >= 6) h.st = 'drop';
+        else { let r = h.rock; if (!r || r.hp <= 0) r = h.rock = nearestRock(zr, h.x, h.z, h);
+          if (!r) { if (h.n > 0) h.st = 'drop'; h.walk = false; }
+          else if (moveTo(h, r.x, r.z, sp, dt, 1.15)) { h.ang = Math.atan2(r.x - h.x, r.z - h.z); h.work = true; h.t += dt; if (h.t >= 0.85 / helpM()) { h.t = 0; r.hp--; r.hit = 0.15; h.n++; h.a++; } } }
+      } else {
+        const tg = zs.b.conv ? [cx + L.box[0] + 1.0, L.box[1] + 0.9] : [cx + L.inp[0], L.inp[1]];
+        if (moveTo(h, tg[0], tg[1], sp, dt, 0.5)) { h.t += dt; if (h.t > 0.08) { h.t = 0; if (h.n > 0) { h.n--; h.a = Math.max(0, h.a - 1); if (zs.b.conv) zs.boxA++; else zs.inA++; } else { h.st = 'mine'; h.rock = null; } } }
+      }
+    } else if (h.kind === 'carrier') {
+      if (h.st === 'load') {
+        if (moveTo(h, cx + L.out[0], L.out[1] + 0.3, sp, dt, 0.5)) {
+          h.t += dt; h.wait += dt;
+          if (h.t > 0.1 && h.n < 10 && zs.outA + zs.outP > 0) { h.t = 0; h.wait = 0; h.n++; if (zs.outA > 0) { zs.outA--; h.a++; } else zs.outP--; }
+          if (h.n >= 10 || (h.n > 0 && h.wait > 1.2)) { h.st = 'deliver'; h.wait = 0; }
+        }
+      } else if (moveTo(h, cx + L.dock[0] - 0.6, L.dock[1], sp, dt, 0.5)) {
+        h.t += dt; if (h.t > 0.08) { h.t = 0; if (h.n > 0) { h.n--; const au = h.a > 0; if (au) h.a--; zr.dock.push({ z: h.zone, a: au }); } else h.st = 'load'; }
+      }
+    } else if (h.kind === 'cashier') {
+      h.ang = Math.atan2(cx + L.cash[0] - h.x, L.cash[1] - h.z); h.t += dt;
+      if (h.t > 1 && zs.cash > 0) { h.t = 0; earn(zs.cash, cx + L.cash[0], L.cash[1], false); zs.cash = 0; h.work = true; }
+    }
+    h.p.g.position.set(h.x, 0, h.z);
+    h.p.g.rotation.y += (((h.ang - h.p.g.rotation.y + Math.PI * 3) % (Math.PI * 2)) - Math.PI) * Math.min(1, dt * 12);
+    animPerson(h.p, h.walk, h.work && h.kind === 'miner', dt);
+  }
+
+  // ---------- Kauf-Felder ----------
+  function padList(i) {
+    const zs = S.zones[i], out = []; if (!zs.u) return out;
+    const first = PADS.findIndex((pd) => !zs.b[pd.k]);
+    PADS.forEach((pd, j) => { if (!zs.b[pd.k] && j < (first < 0 ? 99 : first + 2)) out.push(pd); });
+    if (i < 4 && !S.zones[i + 1].u) out.push({ k: 'gate', name: 'Tor: ' + ZN[i + 1].name, icon: ZN[i + 1].icon, p: L.gate });
+    return out;
+  }
+  function drawPad(i, pd, rec) {
+    const cost = padCost(i, pd), paid = S.zones[i].paid[pd.k] || 0, f = Math.min(1, paid / cost), ok = S.money + paid >= cost;
+    const key = Math.round(f * 60) + '|' + ok; if (rec.key === key) return; rec.key = key;
+    const g = rec.L.g, w = 256, h = 256; g.clearRect(0, 0, w, h);
+    g.fillStyle = 'rgba(255,255,255,.18)'; rrect(g, 12, 12, w - 24, h - 24, 34); g.fill();
+    if (f > 0) { g.save(); rrect(g, 12, 12, w - 24, h - 24, 34); g.clip(); g.fillStyle = 'rgba(80,200,90,.55)'; g.fillRect(12, 12 + (h - 24) * (1 - f), w - 24, (h - 24) * f); g.restore(); }
+    g.setLineDash([22, 14]); g.lineWidth = 9; g.strokeStyle = ok ? '#fff' : 'rgba(255,255,255,.6)'; rrect(g, 12, 12, w - 24, h - 24, 34); g.stroke(); g.setLineDash([]);
+    g.textAlign = 'center'; g.font = '74px serif'; g.fillText(pd.icon, w / 2, 100);
+    g.fillStyle = '#fff'; g.font = '700 34px Fredoka, sans-serif'; g.fillText(pd.name, w / 2, 152);
+    g.font = '700 42px Fredoka, sans-serif'; g.fillStyle = ok ? '#ffe082' : '#ffffffb0'; g.fillText(fmt(Math.max(0, cost - paid)), w / 2, 206);
+    rec.L.tex.needsUpdate = true;
+  }
+  function syncPads() {
+    for (let i = 0; i < 5; i++) {
+      const zr = Z[i], want = padList(i), keys = new Set(want.map((p) => p.k));
+      for (const k in zr.pads) if (!keys.has(k)) { const r = zr.pads[k]; zr.grp.remove(r.m); r.m.geometry.dispose(); r.m.material.map.dispose(); r.m.material.dispose(); delete zr.pads[k]; }
+      for (const pd of want) {
+        if (!zr.pads[pd.k]) { const m = decal(2, 2, 256, 256, zr.cx + pd.p[0], pd.p[1], () => {}, zr.grp); m.position.y = 0.04; zr.pads[pd.k] = { m, L: m.userData.L, pd, key: '' }; }
+        drawPad(i, pd, zr.pads[pd.k]);
+      }
+    }
+  }
+  function buyPad(i, pd) {
+    const zs = S.zones[i]; delete zs.paid[pd.k]; sfx('buy');
+    if (pd.k === 'gate') {
+      S.zones[i + 1].u = 1; buildZone(i + 1); toast('🔓 ' + ZN[i + 1].name + '-Mine freigeschaltet!');
+      if (window.Arcadia && Arcadia.xp) Arcadia.xp(20 + 15 * i, 'Erz-Tycoon'); sfx('unlock');
+      if (i + 1 === 4) toast('💎 Diamant-Mine offen! Im Menü wartet jetzt der Börsengang.');
+    } else {
+      zs.b[pd.k] = 1;
+      if (pd.k === 'conv') buildConv(i);
+      else if (pd.k === 'mach2') Z[i].mach.push(buildMachine(i, Z[i].cx + L.mach2[0], L.mach2[1], Z[i].grp));
+      else addHelper(i, pd.k);
+      toast(pd.icon + ' ' + pd.name + (pd.k === 'conv' ? ' gebaut – Bergarbeiter bringen das Erz jetzt in die Kiste' : pd.k === 'mach2' ? ' gebaut – doppelt so schnell' : ' eingestellt'));
+    }
+    fxBurst(Z[i].cx + pd.p[0], pd.p[1]); saveLocal();
+  }
+
+  // ---------- Spieler ----------
+  const P = { x: L.spawn[0], z: L.spawn[1], ang: 0, walk: false, work: false, p: person(0xf57c00, 0xffc928), mineT: 0, xferT: 0, onBuero: false };
+  const keys = {};
+  addEventListener('keydown', (e) => { if (e.target && /input/i.test(e.target.tagName)) return; keys[e.code] = true; if (/Arrow/.test(e.code)) e.preventDefault(); audioOn(); });
+  addEventListener('keyup', (e) => { keys[e.code] = false; });
+  addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
+  // Joystick: erscheint dort, wo man den Finger aufsetzt
+  const joy = { id: null, x0: 0, y0: 0, x: 0, y: 0 }; const pts = new Map(); let pinch0 = 0, zoom0 = 1, zoom = 1.2;
+  cv.addEventListener('pointerdown', (e) => { audioOn(); pts.set(e.pointerId, [e.clientX, e.clientY]); cv.setPointerCapture(e.pointerId);
+    if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch0 = Math.hypot(a[0] - b[0], a[1] - b[1]); zoom0 = zoom; joy.id = null; }
+    else if (joy.id === null) Object.assign(joy, { id: e.pointerId, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY }); });
+  cv.addEventListener('pointermove', (e) => { if (!pts.has(e.pointerId)) return; pts.set(e.pointerId, [e.clientX, e.clientY]);
+    if (pts.size === 2 && pinch0) { const [a, b] = [...pts.values()]; zoom = Math.max(0.6, Math.min(1.7, zoom0 * pinch0 / Math.max(20, Math.hypot(a[0] - b[0], a[1] - b[1])))); }
+    else if (e.pointerId === joy.id) { joy.x = e.clientX; joy.y = e.clientY; } });
+  const up = (e) => { pts.delete(e.pointerId); if (e.pointerId === joy.id) joy.id = null; if (pts.size < 2) pinch0 = 0; };
+  cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+  cv.addEventListener('wheel', (e) => { e.preventDefault(); zoom = Math.max(0.6, Math.min(1.7, zoom * (e.deltaY > 0 ? 1.08 : 0.93))); }, { passive: false });
+
+  const zoneOf = (x) => Math.max(0, Math.min(4, Math.round(x / ZW)));
+  const onPad = (x, z, px, pz) => Math.abs(x - px) < 1.05 && Math.abs(z - pz) < 1.05;
+  let uiOpen = false;
+  function stepPlayer(dt) {
+    let mx = 0, mz = 0;
+    if (!uiOpen) {
+      if (keys.KeyW || keys.ArrowUp) mz -= 1; if (keys.KeyS || keys.ArrowDown) mz += 1; if (keys.KeyA || keys.ArrowLeft) mx -= 1; if (keys.KeyD || keys.ArrowRight) mx += 1;
+      if (joy.id !== null) { const dx = joy.x - joy.x0, dy = joy.y - joy.y0, d = Math.hypot(dx, dy); if (d > 8) { const k = Math.min(1, d / 55); mx = (dx / d) * k; mz = (dy / d) * k; } }
+    }
+    const ml = Math.hypot(mx, mz); P.walk = ml > 0.05;
+    if (P.walk) { if (ml > 1) { mx /= ml; mz /= ml; } const s = spd() * dt, nx = P.x + mx * s, nz = P.z + mz * s; P.ang = Math.atan2(mx, mz);
+      // Zäune: nur durch offene Tore in die nächste Zone
+      let maxZone = 0; while (maxZone < 4 && S.zones[maxZone + 1].u) maxZone++;
+      let x2 = Math.max(-12.4, Math.min(maxZone * ZW + 12.4, nx)), z2 = Math.max(-10.2, Math.min(8.1, nz));
+      for (let i = 0; i < maxZone; i++) { const b = i * ZW + 13; if ((P.x - b) * (x2 - b) <= 0 && Math.abs(z2) > 1.5) x2 = P.x < b ? b - 0.35 : b + 0.35; if (Math.abs(x2 - b) < 0.35 && Math.abs(z2) > 1.5) x2 = P.x < b ? b - 0.35 : b + 0.35; }
+      P.x = x2; P.z = z2;
+      // Hindernisse wegschieben
+      const zr = Z[zoneOf(P.x)], obs = zr.built ? zr.rocks.map((r) => [r.x, r.z, 0.95]) : [];
+      if (zr.built) { obs.push([zr.cx + L.mach[0], L.mach[1], 1.75]); if (S.zones[zr.i].b.mach2) obs.push([zr.cx + L.mach2[0], L.mach2[1], 1.75]); if (zr.i === 0) obs.push([L.buero[0], L.buero[1], 2]); if (zr.conv) obs.push([zr.cx + L.box[0], L.box[1], 0.75]); }
+      for (const [ox, oz, r] of obs) { const dx = P.x - ox, dz = P.z - oz, d = Math.hypot(dx, dz); if (d < r && d > 0.001) { P.x = ox + (dx / d) * r; P.z = oz + (dz / d) * r; } }
+    }
+    // Arbeiten durch Hinlaufen
+    const i = zoneOf(P.x), zr = Z[i], zs = S.zones[i], cx = zr.cx; P.work = false;
+    if (!zr.built) return;
+    const n = bagCount(), full = n >= cap();
+    if (!full) { let best = null, bd = 1.55; for (const r of zr.rocks) if (r.hp > 0) { const d = Math.hypot(r.x - P.x, r.z - P.z); if (d < bd) { bd = d; best = r; } }
+      if (best) { P.work = true; if (!P.walk) P.ang = Math.atan2(best.x - P.x, best.z - P.z); P.mineT += dt; if (P.mineT >= mineT()) { P.mineT = 0; best.hp--; best.hit = 0.15; S.bag['o' + i] = (S.bag['o' + i] || 0) + 1; sfx('pick'); if (S.tut === 0) setTut(1); } }
+      else P.mineT = 0; }
+    P.xferT += dt;
+    if (P.xferT >= 0.05) {
+      P.xferT = 0; const ok = 'o' + i;
+      if (onPad(P.x, P.z, cx + L.inp[0], L.inp[1]) && S.bag[ok] > 0) { S.bag[ok]--; zs.inP++; sfx('drop'); if (S.tut === 1) setTut(2); }
+      else if (zr.conv && Math.hypot(P.x - cx - L.box[0], P.z - L.box[1]) < 1.6 && S.bag[ok] > 0) { S.bag[ok]--; zs.boxP++; sfx('drop'); if (S.tut === 1) setTut(2); }
+      else if (onPad(P.x, P.z, cx + L.out[0], L.out[1]) && !full && zs.outA + zs.outP > 0) { if (zs.outP > 0) zs.outP--; else zs.outA--; S.bag['p' + i] = (S.bag['p' + i] || 0) + 1; sfx('drop'); if (S.tut === 2) setTut(3); }
+      else if (onPad(P.x, P.z, cx + L.dock[0], L.dock[1])) { for (let j = 4; j >= 0; j--) if (S.bag['p' + j] > 0) { S.bag['p' + j]--; zr.dock.push({ z: j, a: false }); sfx('drop'); if (S.tut === 3) setTut(4); break; } }
+    }
+    if (Math.hypot(P.x - cx - L.cash[0], P.z - L.cash[1]) < 1.7 && zs.cash > 0) { earn(zs.cash, cx + L.cash[0], L.cash[1], true); zs.cash = 0; if (S.tut === 4) setTut(5); }
+    // Kauf-Felder: Geld fließt hinein
+    for (const k in zr.pads) {
+      const r = zr.pads[k], pd = r.pd; if (!onPad(P.x, P.z, cx + pd.p[0], pd.p[1])) continue;
+      const cost = padCost(i, pd), paid = zs.paid[k] || 0, left = cost - paid;
+      if (S.money > 0 && left > 0) { const pay = Math.min(S.money, left, Math.max(cost * dt / 1.3, 30 * dt)); S.money -= pay; zs.paid[k] = paid + pay; payT += dt; if (payT > 0.09) { payT = 0; sfx('pay'); } }
+      if ((zs.paid[k] || 0) >= cost - 1e-6) { buyPad(i, pd); if (S.tut === 5) setTut(9); }
+    }
+    // Büro
+    const ob = i === 0 && onPad(P.x, P.z, L.bueroPad[0], L.bueroPad[1]);
+    if (ob && !P.onBuero && !P.walkedOff) openPanel('up'); P.onBuero = ob; if (!ob) P.walkedOff = false;
+  }
+  let payT = 0;
+
+  function earn(v, x, z, byPlayer) {
+    S.money += v; addFloat('+' + fmt(v), x, 1.4, z, '#ffe082'); sfx('coin');
+  }
+  function sell(zr, it) { const v = ZN[it.z].val * priceM(); S.zones[zr.i].cash += v; S.life += v; if (it.a) autoAcc += v; zr.truckSold++; }
+  let autoAcc = 0, rateT = 0;
+
+  // ---------- Simulation ----------
+  function stepZone(zr, dt) {
+    const zs = S.zones[zr.i]; if (!zr.built) return;
+    // Felsen wachsen nach
+    for (const r of zr.rocks) { if (r.hp <= 0) { r.t += dt; if (r.t > 7) { r.hp = r.max; r.t = 0; } } const s = r.hp <= 0 ? 0.32 : 0.55 + 0.45 * (r.hp / r.max); r.g.scale.setScalar(s * (1 + (r.hit > 0 ? 0.12 : 0))); r.hit = Math.max(0, r.hit - dt); }
+    // Förderband: Kiste → Maschine
+    if (zr.conv) {
+      zr.beltT = (zr.beltT || 0) + dt;
+      if (zr.beltT > 0.35 && zs.boxA + zs.boxP > 0) { zr.beltT = 0; const a = zs.boxA > 0; if (a) zs.boxA--; else zs.boxP--; zr.belt.push({ p: 0, a }); }
+      for (const b of zr.belt) b.p += dt * 0.42;
+      while (zr.belt.length && zr.belt[0].p >= 1) { const b = zr.belt.shift(); if (b.a) zs.inA++; else zs.inP++; }
+    }
+    // Maschine verarbeitet
+    const rate = zr.mach.length * machRate(); zr.acc += dt * rate; zr.work = Math.max(0, zr.work - dt);
+    while (zr.acc >= 1) { if (zs.inA + zs.inP <= 0 || zs.outA + zs.outP >= 120) { zr.acc = Math.min(zr.acc, 1); break; } zr.acc -= 1; zr.work = 0.6; if (zs.inA > 0) { zs.inA--; zs.outA++; } else { zs.inP--; zs.outP++; } }
+    // Verkauf am Dock
+    zr.sellT += dt;
+    while (zr.dock.length && zr.sellT >= 0.18) { zr.sellT -= 0.18; sell(zr, zr.dock.shift()); }
+    if (!zr.dock.length) zr.sellT = Math.min(zr.sellT, 0.18);
+    // LKW fährt ab und kommt wieder (nur Optik)
+    const home = zr.cx + L.truck[0];
+    if (zr.truckSt === 0 && zr.truckSold >= 12) { zr.truckSt = 1; zr.truckSold = 0; sfx('truck'); }
+    if (zr.truckSt === 1) { zr.truckX += dt * 14; if (zr.truckX > home + 30) { zr.truckSt = 2; zr.truckX = home - 30; } }
+    else if (zr.truckSt === 2) { zr.truckX = Math.min(home, zr.truckX + dt * 14); if (zr.truckX >= home) zr.truckSt = 0; }
+    zr.truck.position.x = zr.truckX;
+    for (const h of zr.helpers) stepHelper(h, dt);
+  }
+
+  // ---------- Effekte, Texte ----------
+  const floats = [], bursts = [];
+  function addFloat(t, x, y, z, c) { floats.push({ t, x, y, z, c, life: 1.2 }); if (floats.length > 30) floats.shift(); }
+  function fxBurst(x, z) { for (let k = 0; k < 16; k++) { const a = k / 16 * Math.PI * 2; bursts.push({ x, y: 0.4, z, vx: Math.cos(a) * 3, vy: 4 + Math.random() * 2, vz: Math.sin(a) * 3, life: 0.9, c: ['#ffe082', '#81c784', '#64b5f6', '#ffffff'][k % 4] }); } }
+  const v3 = new T3.Vector3();
+  function toScreen(x, y, z) { v3.set(x, y, z).project(camera); return [(v3.x + 1) / 2 * vw, (1 - v3.y) / 2 * vh, v3.z < 1]; }
+  let toastT = 0; function toast(t) { const el = $('toast'); el.textContent = t; el.style.opacity = 1; toastT = 3.2; }
+  const TUT = ['Lauf zu den Kohle-Felsen – stell dich daneben zum Abbauen ⛏️', 'Bring die Kohle zum Feld „Kohle rein“ am Ofen 🔥', 'Hol die fertigen Briketts beim Feld „Abholen“ ab', 'Bring sie zum grünen Feld „Verkauf“ am LKW 🚚', 'Sammle das Geld am Geldhaufen ein 💵', 'Stell dich auf ein Kauf-Feld, um es zu bauen'];
+  function setTut(n) { S.tut = n; }
+  function tutTarget() {
+    const cx = 0;
+    switch (S.tut) { case 0: return [cx - 7.4, -5.4]; case 1: return Z[0].conv ? [L.box[0], L.box[1]] : [L.inp[0], L.inp[1]]; case 2: return [L.out[0], L.out[1]]; case 3: return [L.dock[0], L.dock[1]]; case 4: return [L.cash[0], L.cash[1]]; case 5: return PADS[0].p; default: return null; }
+  }
+  // Hinweis-Pfeil: zum nächsten bezahlbaren Kauf-Feld
+  function hintTarget() {
+    if (S.tut < 6) return tutTarget();
+    let best = null, bd = 1e9;
+    for (let i = 0; i < 5; i++) for (const k in Z[i].pads) { const r = Z[i].pads[k], c = padCost(i, r.pd) - (S.zones[i].paid[k] || 0); if (c <= S.money) { const x = Z[i].cx + r.pd.p[0], z = r.pd.p[1], d = Math.hypot(x - P.x, z - P.z); if (d < bd) { bd = d; best = [x, z]; } } }
+    return best && bd > 4 ? best : null;
+  }
+
+  // ---------- Ton ----------
+  let AC = null, master = null, musicBus = null, snd = get('tycoon.snd', 1);
+  function audioOn() {
+    if (AC) { if (AC.state === 'suspended') AC.resume(); return; }
+    try { AC = new (window.AudioContext || window.webkitAudioContext)(); master = AC.createGain(); master.gain.value = snd ? 0.5 : 0; master.connect(AC.destination); musicBus = AC.createGain(); musicBus.gain.value = 0.16; musicBus.connect(master); } catch (e) { AC = null; }
+  }
+  function tone(f, d, type = 'sine', v = 0.2, t0 = 0, dest) {
+    if (!AC || !snd) return; const t = AC.currentTime + t0, o = AC.createOscillator(), g = AC.createGain();
+    o.type = type; o.frequency.setValueAtTime(f, t); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(v, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+    o.connect(g).connect(dest || master); o.start(t); o.stop(t + d + 0.02);
+  }
+  function noise(d, v = 0.2, f = 1200) {
+    if (!AC || !snd) return; const t = AC.currentTime, len = Math.ceil(AC.sampleRate * d), buf = AC.createBuffer(1, len, AC.sampleRate), dt2 = buf.getChannelData(0);
+    for (let k = 0; k < len; k++) dt2[k] = (Math.random() * 2 - 1) * (1 - k / len);
+    const s = AC.createBufferSource(), fl = AC.createBiquadFilter(), g = AC.createGain(); s.buffer = buf; fl.type = 'bandpass'; fl.frequency.value = f; g.gain.value = v; s.connect(fl).connect(g).connect(master); s.start(t);
+  }
+  const lastS = {};
+  function sfx(k) {
+    const now = performance.now(); if (lastS[k] && now - lastS[k] < ({ pick: 60, drop: 45, coin: 90, pay: 80 }[k] || 0)) return; lastS[k] = now;
+    if (k === 'pick') { noise(0.07, 0.35, 2400); tone(320, 0.06, 'square', 0.04); }
+    else if (k === 'drop') tone(520 + Math.random() * 80, 0.06, 'triangle', 0.08);
+    else if (k === 'coin') { tone(1320, 0.08, 'square', 0.05); tone(1760, 0.12, 'square', 0.05, 0.06); }
+    else if (k === 'pay') tone(880, 0.05, 'triangle', 0.06);
+    else if (k === 'buy') [523, 659, 784, 1047].forEach((f, j) => tone(f, 0.18, 'triangle', 0.12, j * 0.07));
+    else if (k === 'unlock') [392, 523, 659, 784, 1047].forEach((f, j) => tone(f, 0.3, 'square', 0.06, j * 0.1));
+    else if (k === 'truck') { tone(90, 0.5, 'sawtooth', 0.04); tone(70, 0.6, 'sawtooth', 0.03, 0.1); }
+    else if (k === 'up') [659, 880].forEach((f, j) => tone(f, 0.14, 'triangle', 0.12, j * 0.06));
+  }
+  // ruhige Hintergrundmusik: weiche Akkorde
+  const CHORDS = [[220, 277, 330, 415], [196, 247, 294, 370], [175, 220, 262, 330], [196, 247, 294, 349]];
+  let musT = 0, musI = 0;
+  function music(dt) {
+    if (!AC || !snd || get('tycoon.mus', 1) === 0) return; musT -= dt; if (musT > 0) return; musT = 3.2;
+    const ch = CHORDS[musI++ % CHORDS.length];
+    ch.forEach((f, j) => { const t = AC.currentTime + j * 0.05, o = AC.createOscillator(), g = AC.createGain(); o.type = 'sine'; o.frequency.value = f; g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.09, t + 0.8); g.gain.linearRampToValueAtTime(0.0001, t + 3.4); o.connect(g).connect(musicBus); o.start(t); o.stop(t + 3.5); });
+    [0, 0.8, 1.6, 2.4].forEach((d, j) => { if (Math.random() < 0.6) tone(ch[(j + musI) % 4] * 2, 0.5, 'triangle', 0.05, d, musicBus); });
+  }
+  $('sndBtn').onclick = () => { audioOn(); snd = snd ? 0 : 1; put('tycoon.snd', snd); if (master) master.gain.value = snd ? 0.5 : 0; $('sndBtn').classList.toggle('off', !snd); };
+  $('sndBtn').classList.toggle('off', !snd);
+
+  // ---------- Menü ----------
+  let tab = 'up';
+  function openPanel(t) { tab = t || tab; uiOpen = true; joy.id = null; $('panel').classList.remove('hidden'); renderPanel(); }
+  function closePanel() { uiOpen = false; $('panel').classList.add('hidden'); P.walkedOff = true; }
+  $('menuBtn').onclick = () => { audioOn(); openPanel(); };
+  $('pclose').onclick = closePanel;
+  $('panel').addEventListener('pointerdown', (e) => { if (e.target === $('panel')) closePanel(); });
+  $('ptabs').onclick = (e) => { const b = e.target.closest('button'); if (b) { tab = b.dataset.t; renderPanel(); } };
+  function renderPanel() {
+    document.querySelectorAll('#ptabs button').forEach((b) => b.classList.toggle('on', b.dataset.t === tab));
+    $('ptitle').textContent = tab === 'up' ? 'Büro' : tab === 'st' ? 'Statistik' : 'Börsengang';
+    const body = $('pbody');
+    if (tab === 'up') {
+      body.innerHTML = UPS.map((u) => { const l = U(u.k), mx = l >= u.max, c = upCost(u);
+        return `<div class="up"><div class="ic">${u.icon}</div><div class="tx"><b>${u.name}</b><span class="lv">Stufe ${l}${mx ? ' (max)' : ''}</span><div class="d">${mx ? 'Voll ausgebaut' : u.d(l)}</div></div><button class="buy" data-u="${u.k}" type="button" ${mx || S.money < c ? 'disabled' : ''}>${mx ? 'MAX' : '<i class="coin"></i>' + fmt(c)}</button></div>`; }).join('');
+      body.querySelectorAll('.buy').forEach((b) => (b.onclick = () => { const u = UPS.find((x) => x.k === b.dataset.u), c = upCost(u); if (S.money < c || U(u.k) >= u.max) return; S.money -= c; S.up[u.k] = U(u.k) + 1; sfx('up'); saveLocal(); renderPanel(); }));
+    } else if (tab === 'st') {
+      const zones = S.zones.filter((z) => z.u).length, rm = S.rate * 60;
+      body.innerHTML = `<table class="st"><tr><td>Geld</td><td>${fmt(S.money)}</td></tr><tr><td>Verdient insgesamt</td><td>${fmt(S.life)}</td></tr><tr><td>Minen offen</td><td>${zones} / 5</td></tr>
+        <tr><td>Automatische Einnahmen</td><td>${fmt(rm)} / min</td></tr><tr><td>Offline-Einnahmen</td><td>bis ${OFFH[U('off')]} h (50 %)</td></tr><tr><td>Aktien</td><td>${S.aktien} (+${S.aktien * 10} %)</td></tr><tr><td>Börsengänge</td><td>${S.ipo || 0}</td></tr>
+        <tr><td>Verkaufspreis</td><td>×${priceM().toFixed(2).replace('.', ',')}</td></tr></table>
+        <p class="note">Automatische Einnahmen entstehen, wenn Bergarbeiter, Maschine und Träger zusammen eine ganze Kette ohne dich schaffen. Nur die zählen für die Offline-Einnahmen.</p>
+        <button class="wide sec" id="musBtn" type="button">Musik: ${get('tycoon.mus', 1) ? 'an' : 'aus'}</button>`;
+      $('musBtn').onclick = () => { put('tycoon.mus', get('tycoon.mus', 1) ? 0 : 1); renderPanel(); };
+    } else {
+      const tot = aktTotal(), gain = Math.max(0, tot - S.aktien), open = S.zones[4].u;
+      body.innerHTML = `<div class="big">📈 ${S.aktien} Aktien</div><p class="note" style="text-align:center">Jede Aktie gibt dauerhaft +10 % auf alle Verkäufe.</p>
+        <table class="st"><tr><td>Verdient insgesamt</td><td>${fmt(S.life)}</td></tr><tr><td>Neue Aktien beim Börsengang</td><td>+${gain}</td></tr><tr><td>Nächste Aktie bei</td><td>${fmt(2e6 * Math.pow(tot + 1, 2))}</td></tr></table>
+        <p class="note">Beim Börsengang fängst du von vorne an: Geld, Minen, Helfer und Upgrades sind weg (die Nachtschicht bleibt). Dafür bekommst du die neuen Aktien und alles bringt mehr Geld. ${open ? '' : '<b>Erst möglich, wenn die Diamant-Mine offen ist.</b>'}</p>
+        <button class="wide" id="ipoBtn" type="button" ${open && gain >= 1 ? '' : 'disabled'}>Börsengang (+${gain} Aktien)</button>`;
+      $('ipoBtn').onclick = () => { if (!confirm('Wirklich an die Börse? Du fängst mit +' + gain + ' Aktien von vorne an.')) return; doIpo(); };
+    }
+  }
+  function doIpo() {
+    const keep = { life: S.life, aktien: aktTotal(), up: S.up, ipo: S.ipo };
+    if (window.Arcadia && Arcadia.xp) Arcadia.xp(60, 'Erz-Tycoon');
+    S = fresh(keep); saveLocal(); saveCloud(); location.reload();
+  }
+
+  // ---------- Speichern ----------
+  function snapshot() {
+    const o = JSON.parse(JSON.stringify(S)); o._t = Date.now(); o.pos = [+P.x.toFixed(2), +P.z.toFixed(2)];
+    // Teile unterwegs (Band, Dock, Helfer) werden beim Speichern gutgeschrieben
+    Z.forEach((zr, i) => { const z = o.zones[i]; for (const b of zr.belt) z.inA++; let dv = 0; for (const it of zr.dock) dv += ZN[it.z].val * priceM(); z.cash += dv;
+      for (const h of zr.helpers) if (h.n > 0) { if (h.kind === 'miner') z.inA += h.n; else z.outA += h.n; } });
+    return o;
+  }
+  let reloading = false;
+  function saveLocal() { if (reloading) return; S._t = Date.now(); put('tycoon.local', snapshot()); }
+  function saveCloud() { if (reloading) return; const s = snapshot(); put('tycoon.local', s); put('tycoon.save', s); const r = Math.floor(S.life); if (r > get('tycoon.rec', 0)) put('tycoon.rec', r); }
+  function load() {
+    const a = get('tycoon.local', null), b = get('tycoon.save', null), sv = a && b ? ((a._t || 0) >= (b._t || 0) ? a : b) : a || b;
+    if (!sv || sv.v !== 1 || !Array.isArray(sv.zones)) return null;
+    const base = fresh(); Object.assign(base, sv); base.up = Object.assign({}, sv.up || {}); base.bag = Object.assign({}, sv.bag || {});
+    base.zones = ZN.map((zn, i) => Object.assign(fresh().zones[i], (sv.zones[i] || {})));
+    for (const z of base.zones) { z.b = Object.assign({}, z.b || {}); z.paid = Object.assign({}, z.paid || {}); }
+    return base;
+  }
+  // Offline-Einnahmen
+  function offline(prevT) {
+    const el = (Date.now() - (prevT || Date.now())) / 1000; if (el < 60 || !(S.rate > 0)) return;
+    const capS = OFFH[U('off')] * 3600, used = Math.min(el, capS), gain = Math.floor(S.rate * used * 0.5); if (gain < 1) return;
+    const h = Math.floor(el / 3600), m = Math.floor((el % 3600) / 60);
+    $('dbody').innerHTML = `<div style="text-align:center;font-size:44px">🌙</div><h2 style="text-align:center;margin:4px 0">Willkommen zurück!</h2>
+      <p style="text-align:center;margin:6px 0">Du warst ${h ? h + ' h ' : ''}${m} min weg. Deine Helfer haben weitergearbeitet:</p>
+      <div class="big"><i class="coin" style="display:inline-block;width:28px;height:28px;vertical-align:-3px"></i> ${fmt(gain)}</div>
+      <p class="note" style="text-align:center">${el > capS ? 'Gezählt werden höchstens ' + OFFH[U('off')] + ' h – mehr mit dem Upgrade „Nachtschicht“. ' : ''}Offline gibt es 50 % der automatischen Einnahmen.</p>
+      <button class="wide" id="offOk" type="button">Einsammeln</button>`;
+    $('dlg').classList.remove('hidden'); uiOpen = true;
+    $('offOk').onclick = () => { audioOn(); S.money += gain; S.life += gain; sfx('coin'); $('dlg').classList.add('hidden'); uiOpen = false; saveLocal(); };
+  }
+
+  // ---------- Start ----------
+  const loaded = load();
+  if (loaded) { S = loaded; P.x = S.pos[0]; P.z = S.pos[1]; }
+  for (let i = 0; i < 5; i++) { if (S.zones[i].u) buildZone(i); else { Z[i].lockDecal = lockDecal(i); Z[i].floor.material = lam(0x8d9081); } }
+  for (let i = 0; i < 4; i++) if (S.zones[i].u && !S.zones[i + 1].u && !Z[i].gate) Z[i].gate = buildGate(i);
+  if (loaded) offline(loaded._t);
+  // Neuer Spielstand aus der Cloud (anderes Gerät, neuer): übernehmen
+  addEventListener('arcadia:save', () => { const b = get('tycoon.save', null); if (b && (b._t || 0) > (S._t || 0) + 5000) { reloading = true; put('tycoon.local', b); location.reload(); } });
+
+  let vw = 0, vh = 0, dpr = 1;
+  function resize() { vw = innerWidth; vh = innerHeight; dpr = Math.min(2, window.devicePixelRatio || 1); renderer.setSize(vw, vh, false); camera.aspect = vw / vh; camera.updateProjectionMatrix(); ov.width = vw * dpr; ov.height = vh * dpr; }
+  addEventListener('resize', resize); resize();
+  const camT = new T3.Vector3(P.x, 0, P.z);
+
+  let last = performance.now(), saveT = 0, cloudT = 0, padT = 0;
+  function frame(now) {
+    const dt = Math.min(0.05, (now - last) / 1000); last = now;
+    for (let k = 0; k < TS; k++) { stepPlayer(dt); for (const zr of Z) stepZone(zr, dt); }
+    rateT += dt; if (rateT >= 1) { S.rate = S.rate * 0.97 + (autoAcc / rateT) * 0.03; autoAcc = 0; rateT = 0; }
+    padT += dt; if (padT > 0.08) { padT = 0; syncPads(); }
+    saveT += dt; if (saveT > 5) { saveT = 0; saveLocal(); }
+    cloudT += dt; if (cloudT > 120) { cloudT = 0; saveCloud(); }
+    music(dt);
+    if (toastT > 0 && (toastT -= dt) <= 0) $('toast').style.opacity = 0;
+    // Gates öffnen sich
+    for (let i = 0; i < 4; i++) if (Z[i].gate && S.zones[i + 1].u) { Z[i].gateA = Math.min(1, Z[i].gateA + dt * 1.5); Z[i].gate.rotation.x = -Z[i].gateA * Math.PI / 2; }
+    // Spieler darstellen
+    P.p.g.position.set(P.x, 0, P.z);
+    P.p.g.rotation.y += (((P.ang - P.p.g.rotation.y + Math.PI * 3) % (Math.PI * 2)) - Math.PI) * Math.min(1, dt * 14);
+    animPerson(P.p, P.walk, P.work, dt);
+    // Stapel
+    { let h = 0; const a = P.p.g.rotation.y, bx = P.x - Math.sin(a) * 0.42, bz = P.z - Math.cos(a) * 0.42, sway = P.walk ? Math.sin(P.p.ph) * 0.02 : 0;
+      for (let j = 4; j >= 0; j--) for (const t of ['o', 'p']) { const k = t + j, n = Math.min(S.bag[k] || 0, 40 - Math.round(h / 0.2)); for (let q = 0; q < n; q++) { const ih = itemH(k); item(k, bx + sway * h * 4, 0.95 + h, bz, a); h += ih; } } }
+    for (const zr of Z) {
+      if (!zr.built) continue; const zs = S.zones[zr.i], cx = zr.cx, oi = 'o' + zr.i, pi = 'p' + zr.i;
+      pile(oi, zs.inA + zs.inP, cx + L.inp[0], L.inp[1], 3, 3, 36);
+      pile(pi, zs.outA + zs.outP, cx + L.out[0], L.out[1], 3, 3, 45);
+      if (zr.conv) { pile(oi, zs.boxA + zs.boxP, cx + L.box[0], L.box[1], 2, 2, 12); for (const b of zr.belt) item(oi, zr.convX0 + (zr.convX1 - zr.convX0) * b.p, 0.68, L.box[1], b.p * 9); }
+      { const byZ = {}; for (const it of zr.dock) byZ[it.z] = (byZ[it.z] || 0) + 1; let off = 0; for (const z2 in byZ) { pile('p' + z2, byZ[z2], cx + L.dock[0] + off, L.dock[1], 2, 3, 30); off += 0.25; } }
+      if (zs.cash > 0) pile('cash', Math.min(40, Math.ceil(zs.cash / (ZN[zr.i].val * priceM() * 2))), cx + L.cash[0], L.cash[1], 3, 4, 40);
+      for (const h of zr.helpers) { if (h.n <= 0) continue; const a = h.p.g.rotation.y, k = h.kind === 'miner' ? oi : pi; for (let q = 0; q < Math.min(h.n, 12); q++) item(k, h.x - Math.sin(a) * 0.42, 0.95 + q * itemH(k), h.z - Math.cos(a) * 0.42, a); }
+      for (const m of zr.mach) { const w = zr.work > 0; if (m.glow) m.glow.material.color.setHex(w ? (zr.i === 3 ? 0xffd54f : 0xff8a1a) : 0x5a3a2a); if (m.spin) m.spin.rotation[zr.i === 4 ? 'z' : 'x'] += dt * (w ? 12 : 0.5); }
+    }
+    poolEnd();
+    // Kamera
+    camT.lerp(v3.set(P.x, 0, P.z), Math.min(1, dt * 6));
+    const za = zoom * (vw < vh ? 1.45 : 1); camera.position.set(camT.x, 15.5 * za, camT.z + 11.5 * za); camera.lookAt(camT.x, 0, camT.z - 0.5);
+    sun.position.set(camT.x + 9, 22, camT.z + 7); sun.target.position.set(camT.x, 0, camT.z);
+    renderer.render(scene, camera);
+    drawOverlay(dt);
+    hud();
+    requestAnimationFrame(frame);
+  }
+  let hudT = 0;
+  function hud() {
+    hudT++; if (hudT % 6) return;
+    $('money').textContent = fmt(S.money); $('akt').textContent = S.aktien; $('aktChip').classList.toggle('hidden', !S.aktien);
+    const n = bagCount(), c = cap(); $('bag').textContent = n + '/' + c; $('bagChip').style.color = n >= c ? '#ffab91' : '';
+    const tip = $('tip'); if (S.tut < 6 && !uiOpen) { tip.textContent = TUT[S.tut]; tip.classList.remove('hidden'); } else tip.classList.add('hidden');
+    if (uiOpen && tab === 'up' && !$('panel').classList.contains('hidden') && hudT % 30 === 0) renderPanel();
+  }
+  function drawOverlay(dt) {
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, vw, vh);
+    ctx.textAlign = 'center';
+    for (const f of floats) { f.life -= dt; f.y += dt * 1.2; const [sx, sy, ok] = toScreen(f.x, f.y, f.z); if (!ok) continue; ctx.globalAlpha = Math.max(0, Math.min(1, f.life * 1.5)); ctx.font = '700 22px Fredoka, sans-serif'; ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(0,0,0,.45)'; ctx.strokeText(f.t, sx, sy); ctx.fillStyle = f.c; ctx.fillText(f.t, sx, sy); }
+    for (let k = floats.length - 1; k >= 0; k--) if (floats[k].life <= 0) floats.splice(k, 1);
+    ctx.globalAlpha = 1;
+    for (const b of bursts) { b.life -= dt; b.vy -= 12 * dt; b.x += b.vx * dt; b.y = Math.max(0, b.y + b.vy * dt); b.z += b.vz * dt; const [sx, sy] = toScreen(b.x, b.y, b.z); ctx.globalAlpha = Math.max(0, b.life); ctx.fillStyle = b.c; ctx.fillRect(sx - 4, sy - 4, 8, 8); }
+    for (let k = bursts.length - 1; k >= 0; k--) if (bursts[k].life <= 0) bursts.splice(k, 1);
+    ctx.globalAlpha = 1;
+    // Rucksack voll
+    if (bagCount() >= cap()) { const [sx, sy] = toScreen(P.x, 3.2, P.z); ctx.font = '700 15px Fredoka, sans-serif'; ctx.fillStyle = '#fff'; ctx.strokeStyle = 'rgba(0,0,0,.5)'; ctx.lineWidth = 4; ctx.strokeText('VOLL', sx, sy); ctx.fillText('VOLL', sx, sy); }
+    // Hinweis-Pfeil
+    const tg = !uiOpen && hintTarget();
+    if (tg) {
+      const [px, py] = toScreen(P.x, 0.1, P.z), [tx, ty, ok] = toScreen(tg[0], 0.1, tg[1]); const a = Math.atan2(ty - py, tx - px), d = Math.hypot(tx - px, ty - py);
+      if (ok && d > 70) { const r = 62, ax = px + Math.cos(a) * r, ay = py + Math.sin(a) * r, pul = 1 + Math.sin(performance.now() / 180) * 0.12;
+        ctx.save(); ctx.translate(ax, ay); ctx.rotate(a); ctx.scale(pul, pul); ctx.beginPath(); ctx.moveTo(16, 0); ctx.lineTo(-8, -11); ctx.lineTo(-3, 0); ctx.lineTo(-8, 11); ctx.closePath(); ctx.fillStyle = '#ffe082'; ctx.strokeStyle = 'rgba(0,0,0,.45)'; ctx.lineWidth = 3; ctx.stroke(); ctx.fill(); ctx.restore(); }
+      if (ok && S.tut < 6) { const pul = 0.6 + Math.sin(performance.now() / 200) * 0.25; ctx.globalAlpha = pul; ctx.strokeStyle = '#ffe082'; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(tx, ty, 26, 0, Math.PI * 2); ctx.stroke(); ctx.globalAlpha = 1; }
+    }
+    // Joystick
+    if (joy.id !== null) { ctx.globalAlpha = 0.5; ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(joy.x0, joy.y0, 52, 0, Math.PI * 2); ctx.fill(); const dx = joy.x - joy.x0, dy = joy.y - joy.y0, d = Math.hypot(dx, dy), k = d > 52 ? 52 / d : 1; ctx.globalAlpha = 0.85; ctx.fillStyle = '#3f6ff0'; ctx.beginPath(); ctx.arc(joy.x0 + dx * k, joy.y0 + dy * k, 24, 0, Math.PI * 2); ctx.fill(); ctx.globalAlpha = 1; }
+  }
+  addEventListener('pagehide', saveCloud);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) saveCloud(); else if (S._t) { /* zurück im Tab */ } });
+  if (DBG) window.__t = { get S() { return S; }, P, Z, saveLocal, saveCloud, give: (n) => { S.money += n; }, set tut(v) { S.tut = v; }, buyPad: (i, k) => buyPad(i, k === 'gate' ? { k: 'gate', p: L.gate, name: '', icon: '' } : PADS.find((p) => p.k === k)), ipo: doIpo, aktTotal };
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

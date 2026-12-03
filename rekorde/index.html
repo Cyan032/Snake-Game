@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#0d0520">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>Rekorde – Arcadia</title>
-<script src="/arcadia.js?v=24"></script>
+<script src="/arcadia.js?v=25"></script>
 <link rel="icon" type="image/png" sizes="64x64" href="/icons/favicon-64.png">
 <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png">
 <link rel="manifest" href="/manifest.webmanifest">
@@ -78,6 +78,7 @@
   const get = (k, d) => { try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } };
   const fmt = (s) => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
   const fmtMs = (s) => s < 60 ? s.toFixed(1) + ' s' : fmt(s);
+  const fmtBig = (n) => { n = Math.floor(n); if (n < 1000) return String(n); const u = ['K', 'Mio', 'Mrd', 'Bio', 'Brd']; let i = -1; while (n >= 1000 && i < u.length - 1) { n /= 1000; i++; } return (n < 10 ? n.toFixed(2) : n < 100 ? n.toFixed(1) : String(Math.floor(n))).replace('.', ',') + ' ' + u[i]; };
   const esc = (s) => String(s).replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
   const out = [];
   const tile = (label, value, note = '') => `<div class="tile"><div class="l">${label}</div><div class="v">${value}</div><div class="n">${note}</div></div>`;
@@ -120,6 +121,13 @@
     card('Zombie Defense', '/zombie/', `<div class="big">${tile('Rekord', get('zombie2.rec', 0) ? get('zombie2.rec', 0) + ' Wellen' : '–', 'im Rekord-Modus')}${tile('Koop-Rekord', get('zcoop2.rec', 0) ? get('zcoop2.rec', 0) + ' Wellen' : '–', 'zu zweit online')}${tile('Spiel-Level', L, xp + ' XP')}</div>
       <table>${names.map((n, i) => `<tr><td>${n}</td><td><span class="stars">${'★'.repeat(st[i] || 0)}<i>${'★'.repeat(3 - (st[i] || 0))}</i></span></td></tr>`).join('')}</table>
       <p class="note">Rekord-Modus: Karte Brezel (groß, 6 Portale, davon 4–5 offen), Endlos, Normal, 250 Start-Coins, alle Türme frei. Gewertet wird die erreichte Welle. Rekorde zählen seit dem Portal-Wechsel (Dezember 2026). Sterne gibt es für geschaffte Kampagnen.</p>`);
+  }
+
+  // ---------- Erz-Tycoon ----------
+  {
+    const sv = get('tycoon.save', null) || get('tycoon.local', null), life = get('tycoon.rec', 0);
+    card('Erz-Tycoon', '/tycoon/', `<div class="big">${tile('Verdient', life ? fmtBig(life) : '–', 'insgesamt')}${tile('Aktien', sv ? sv.aktien || 0 : 0, sv && sv.ipo ? sv.ipo + '× Börsengang' : 'noch kein Börsengang')}${tile('Minen', sv && sv.zones ? sv.zones.filter((z) => z.u).length + ' / 5' : '–', 'freigeschaltet')}</div>
+      <p class="note">Gewertet wird alles, was du insgesamt verdient hast – auch über Börsengänge hinweg.</p>`);
   }
 
   // ---------- Vier in Reihe und Tic Tac Toe: Siegesserie ----------
@@ -185,7 +193,7 @@
 
   // ---------- Weltweite Bestenliste ----------
   const WB = [['snake', 'Snake', ' Pkt.'], ['flug', 'Flappy Bird', ' Pkt.'], ['dino', 'Dino Runner', ' m'],
-    ['block', 'Blockfall', ' Pkt.'], ['fruit', 'Fruit Drop', ' Pkt.'], ['stack', 'Stack', ' Blöcke'], ['up', 'Only Up', ' m'], ['zombie2', 'Zombie Defense', ' Wellen'], ['zcoop2', 'Zombie Koop', ' Wellen'], ['vier', 'Vier in Reihe', ' in Folge'],
+    ['block', 'Blockfall', ' Pkt.'], ['fruit', 'Fruit Drop', ' Pkt.'], ['stack', 'Stack', ' Blöcke'], ['up', 'Only Up', ' m'], ['zombie2', 'Zombie Defense', ' Wellen'], ['zcoop2', 'Zombie Koop', ' Wellen'], ['tycoon', 'Erz-Tycoon', '$'], ['vier', 'Vier in Reihe', ' in Folge'],
     ['ttt', 'Tic Tac Toe', ' in Folge'], ['sol', 'Solitaire', 't']];
   let wdata = null, wsel = 'snake';
   try { wsel = sessionStorage.getItem('rek.welt') || wsel; } catch (e) {}
@@ -197,7 +205,7 @@
     if (!wdata) return;
     if (wdata.error) { box.innerHTML = `<p class="none">${esc(wdata.error)}</p>`; return; }
     const rows = wdata[wsel] || [], unit = WB.find((w) => w[0] === wsel)[2], me = A && A.id;
-    box.innerHTML = rows.length ? `<table>${rows.map((r, i) => `<tr class="${r.id === me ? 'me' : ''}"><td class="rk">${i + 1}.</td><td>${esc(r.name)}${r.id === me ? ' (du)' : ''} <span class="n">Lv ${r.lv || 1}</span></td><td>${unit === 't' ? fmtMs(r.score) : r.score + unit}</td></tr>`).join('')}</table>`
+    box.innerHTML = rows.length ? `<table>${rows.map((r, i) => `<tr class="${r.id === me ? 'me' : ''}"><td class="rk">${i + 1}.</td><td>${esc(r.name)}${r.id === me ? ' (du)' : ''} <span class="n">Lv ${r.lv || 1}</span></td><td>${unit === 't' ? fmtMs(r.score) : unit === '$' ? fmtBig(r.score) : r.score + unit}</td></tr>`).join('')}</table>`
       : `<p class="none">Noch niemand drin. Sei der Erste!</p>`;
   }
   async function welt(fresh) {
