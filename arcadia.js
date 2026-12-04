@@ -13,7 +13,7 @@
   function localBest() {
     const out = {};
     const sn = +get('snake.rec.rekord', 0); if (sn > 0) out.snake = sn; // nur der Snake-Spielmodus „Rekord“
-    for (const g of ['flug', 'dino', 'block', 'fruit', 'stack', 'up', 'vier', 'ttt', 'zombie2', 'zcoop2', 'tycoon']) { const v = +get(g + '.rec', 0); if (v > 0) out[g] = v; }
+    for (const g of ['flug', 'dino', 'block', 'fruit', 'stack', 'up', 'vier', 'ttt', 'zombie2', 'zcoop2', 'tycoon2']) { const v = +get(g + '.rec', 0); if (v > 0) out[g] = v; }
     const sol = +get('sol.rec', 0); if (sol > 0) out.sol = Math.round(sol * 10) / 10;
     return out;
   }
@@ -139,7 +139,7 @@
   // ---------- Cloud-Spielstand ----------
   // Fortschritt, Rekorde und Statistiken aller Spiele werden mit dem Konto gespeichert und zusammengeführt.
   // Einstellungen (Farbe, Welt, Steuerung …) bleiben bewusst pro Gerät.
-  const SAVE_RX = /^(snake\.rec\.[a-z]+$|snake\.park$|(flug|dino|block|fruit|stack|up|vier|ttt|sol|zombie2|zcoop2|tycoon)\.rec$|(sol|vier|ttt)\.stats$|zombie\.(xp|stars|research)$|tycoon\.save$)/;
+  const SAVE_RX = /^(snake\.rec\.[a-z]+$|snake\.park$|(flug|dino|block|fruit|stack|up|vier|ttt|sol|zombie2|zcoop2|tycoon2)\.rec$|(sol|vier|ttt)\.stats$|zombie\.(xp|stars|research)$|tycoon2\.save$)/;
   const origSet = Storage.prototype.setItem;
   function collect() {
     const out = {};
@@ -165,7 +165,7 @@
     }
     if (k === 'zombie.stars') { const o = { ...a }; for (const x in b) o[x] = Math.max(o[x] || 0, b[x] || 0); return o; }
     if (k === 'zombie.research') { const n = ((b && b._t) || 0) > ((a && a._t) || 0) ? { ...b } : { ...a }; if (a && b && a.e && a.e === b.e) n.b = Math.max(a.b || 0, b.b || 0); return n; }
-    if (k === 'tycoon.save') return ((b && b._t) || 0) > ((a && a._t) || 0) ? b : a;
+    if (k === 'tycoon2.save') return ((b && b._t) || 0) > ((a && a._t) || 0) ? b : a;
     if (k === 'sol.rec') return Math.min(+a || Infinity, +b || Infinity) === Infinity ? 0 : Math.min(+a || Infinity, +b || Infinity);
     return Math.max(+a || 0, +b || 0);
   }
@@ -194,7 +194,7 @@
 
   // Wenn ein Spiel etwas speichert: kurz danach Rekorde hochladen und den Spielstand sichern
   let timer = 0, cloudTimer = 0;
-  const RX = /^(snake\.rec\.|snake\.park$|(flug|dino|block|fruit|stack|up|vier|ttt|sol|zombie2|zcoop2|tycoon)\.rec$)/;
+  const RX = /^(snake\.rec\.|snake\.park$|(flug|dino|block|fruit|stack|up|vier|ttt|sol|zombie2|zcoop2|tycoon2)\.rec$)/;
   const plan = () => { clearTimeout(timer); timer = setTimeout(() => A.sync().catch(() => {}), 1500); };
   const planCloud = () => { clearTimeout(cloudTimer); cloudTimer = setTimeout(() => A.cloud().catch(() => {}), 4000); };
   try {

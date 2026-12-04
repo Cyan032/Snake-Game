@@ -19,8 +19,8 @@ const BOARDS = {
   // Zombie-Rekorde neu seit dem Portal-Wechsel (alte Listen zombie/zcoop bleiben unbenutzt liegen)
   zombie2: { max: 1000 },
   zcoop2: { max: 1000 },
-  // Erz-Tycoon: Gesamtverdienst
-  tycoon: { max: 9e15 },
+  // Erz-Tycoon 2 (neue Rangliste seit dem Maschinen-Update): Gesamtverdienst
+  tycoon2: { max: 9e18 },
   sol: { low: true, min: 30, max: 36000 },
 };
 // Bestenlisten der Version 2: nur noch Rekorde aus dem Rekord-Modus (die alten Listen bleiben unbenutzt liegen)
@@ -29,7 +29,7 @@ const LB = 'lb2:';
 const BAD = ['arsch', 'fick', 'fuck', 'hure', 'nazi', 'hitler', 'nigg', 'neger', 'schwuchtel', 'fotze', 'wichs', 'bitch', 'cunt', 'dick', 'penis', 'vagina', 'sex', 'porn', 'kanake', 'spast', 'missgeburt', 'shit', 'scheiss', 'scheiß', 'hurensohn', 'whore', 'slut', 'faggot', 'retard', 'kkk', 'heil'];
 
 // Cloud-Spielstand: erlaubte Schlüssel und Zusammenführen (es gewinnt immer das Bessere)
-const SAVE_RX = /^(snake\.rec\.[a-z]+$|snake\.park$|(flug|dino|block|fruit|stack|up|vier|ttt|sol|zombie2|zcoop2|tycoon)\.rec$|(sol|vier|ttt)\.stats$|zombie\.(xp|stars|research)$|tycoon\.save$)/;
+const SAVE_RX = /^(snake\.rec\.[a-z]+$|snake\.park$|(flug|dino|block|fruit|stack|up|vier|ttt|sol|zombie2|zcoop2|tycoon2)\.rec$|(sol|vier|ttt)\.stats$|zombie\.(xp|stars|research)$|tycoon2\.save$)/;
 const num = (x) => (Number.isFinite(+x) ? Math.max(0, +x) : 0);
 function mergeVal(k, a, b) {
   if (a === undefined || a === null) return clean(k, b); if (b === undefined || b === null) return clean(k, a);
@@ -50,7 +50,7 @@ function mergeVal(k, a, b) {
   }
   if (k === 'zombie.stars') { const o = { ...a }; for (const x in b) o[x] = Math.max(o[x] || 0, b[x] || 0); return o; }
   if (k === 'zombie.research') { const n = (b._t || 0) > (a._t || 0) ? { ...b } : { ...a }; if (a.e === b.e && a.e) n.b = Math.max(a.b || 0, b.b || 0); return n; } // Startpunkt der FP: immer der höhere
-  if (k === 'tycoon.save') return (b._t || 0) > (a._t || 0) ? b : a; // Spielstand: der neuere gewinnt
+  if (k === 'tycoon2.save') return (b._t || 0) > (a._t || 0) ? b : a; // Spielstand: der neuere gewinnt
   if (k === 'sol.rec') return a && b ? Math.min(a, b) : a || b;
   return Math.max(a, b);
 }
@@ -65,7 +65,7 @@ function cleanTree(v, d) {
   return o;
 }
 function clean(k, v) {
-  if (k === 'tycoon.save') { const o = cleanTree(v, 0); return o && typeof o === 'object' && JSON.stringify(o).length <= 12000 ? o : {}; }
+  if (k === 'tycoon2.save') { const o = cleanTree(v, 0); return o && typeof o === 'object' && JSON.stringify(o).length <= 16000 ? o : {}; }
   if (k === 'snake.park') {
     const o = {}; if (v && typeof v === 'object') for (const id of Object.keys(v).slice(0, 100)) if (/^[a-z0-9]{1,8}$/.test(id) && v[id]) o[id] = { t: num(v[id].t), s: Math.min(5, num(v[id].s)) };
     return o;
