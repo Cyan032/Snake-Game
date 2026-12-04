@@ -57,10 +57,30 @@
   const warnM = () => MS.warn || (MS.warn = new T3.MeshLambertMaterial({ map: tex('warn', () => { const t = labelTex(64, 16, (c, w, h) => { c.fillStyle = '#e0b020'; c.fillRect(0, 0, w, h); c.fillStyle = '#1d1d1f'; for (let x = -16; x < w; x += 16) { c.beginPath(); c.moveTo(x, h); c.lineTo(x + 8, 0); c.lineTo(x + 16, 0); c.lineTo(x + 8, h); c.fill(); } }).tex; t.wrapS = T3.RepeatWrapping; return t; }) }));
   const plateM = () => MS.plate || (MS.plate = new T3.MeshLambertMaterial({ map: tex('plate', () => { const t = labelTex(64, 64, (c, w, h) => { c.fillStyle = '#5a6469'; c.fillRect(0, 0, w, h); c.strokeStyle = 'rgba(255,255,255,.18)'; c.lineWidth = 3; for (let y = 0; y < 4; y++) for (let x = 0; x < 4; x++) { c.beginPath(); const ox = x * 16 + (y % 2) * 8, oy = y * 16; c.moveTo(ox + 3, oy + 10); c.lineTo(ox + 11, oy + 4); c.stroke(); } }).tex; t.wrapS = t.wrapT = T3.RepeatWrapping; t.repeat.set(3, 3); return t; }) }));
   const grillM = () => MS.grill || (MS.grill = new T3.MeshLambertMaterial({ map: tex('grill', () => labelTex(64, 64, (c, w, h) => { c.fillStyle = '#23272b'; c.fillRect(0, 0, w, h); c.fillStyle = '#4a5258'; for (let y = 4; y < h; y += 8) c.fillRect(4, y, w - 8, 4); }).tex) }));
-  // Laufband-Oberfläche (gemeinsam, läuft per Textur-Verschiebung)
-  const beltTex = tex('belt', () => { const t = labelTex(64, 64, (c, w, h) => { c.fillStyle = '#26282b'; c.fillRect(0, 0, w, h); c.fillStyle = '#34373b'; for (let x = 0; x < w; x += 16) c.fillRect(x, 0, 7, h); c.fillStyle = 'rgba(255,255,255,.05)'; c.fillRect(0, 0, w, 6); c.fillRect(0, h - 6, w, 6); }).tex; t.wrapS = t.wrapT = T3.RepeatWrapping; return t; });
-  const beltM = new T3.MeshLambertMaterial({ map: beltTex });
-  TM.scroll = (dt, v) => { beltTex.offset.x -= (dt * v) / 0.8; };
+  // Laufband-Oberfläche: ruhiges Gummi mit weichen Querrillen (das Hebeband bekommt Mitnehmer-Leisten).
+  // Jede Bandart hat eine eigene Textur-Kopie, die genau mit dem Tempo ihrer Teile läuft.
+  // Die Textur-Achse u zeigt entlang des Bandes (1 u = 0,8 Einheiten), die Teile laufen Richtung kleinerer u.
+  const rubber = (cleats) => labelTex(128, 64, (c, w, h) => {
+    c.fillStyle = '#2c2e31'; c.fillRect(0, 0, w, h);
+    let s2 = 11; const rn = () => ((s2 = (s2 * 9301 + 49297) % 233280) / 233280);
+    for (let k = 0; k < 420; k++) { c.fillStyle = rn() < 0.5 ? 'rgba(255,255,255,.03)' : 'rgba(0,0,0,.07)'; c.fillRect(Math.floor(rn() * w), Math.floor(rn() * h), 1 + Math.floor(rn() * 2), 1); }
+    for (const x0 of [0, 64]) {
+      if (cleats) { c.fillStyle = 'rgba(0,0,0,.45)'; c.fillRect(x0 + 25, 3, 7, h - 6); c.fillStyle = '#4a4e53'; c.fillRect(x0 + 32, 3, 7, h - 6); c.fillStyle = 'rgba(255,255,255,.12)'; c.fillRect(x0 + 32, 3, 2, h - 6); }
+      else { const gr = c.createLinearGradient(x0 + 18, 0, x0 + 46, 0); gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(0.5, 'rgba(0,0,0,.24)'); gr.addColorStop(0.64, 'rgba(255,255,255,.05)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = gr; c.fillRect(x0 + 18, 3, 28, h - 6); }
+    }
+    for (const [y0, y1] of [[0, 8], [h, h - 8]]) { const gr = c.createLinearGradient(0, y0, 0, y1); gr.addColorStop(0, 'rgba(0,0,0,.4)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = gr; c.fillRect(0, Math.min(y0, y1), w, 8); }
+  }).tex;
+  // Weltlänge einer Texturkachel je Bandart (2 Rillen pro Kachel): schnelle Bänder bekommen weitere Rillen, damit nichts flimmert
+  const BELT = {}, BPER = { ore: 0.8, bridge: 0.8, main: 1.6, hoch: 1.6, lift: 1.6 };
+  TM.beltMat = (type) => {
+    let b = BELT[type]; if (b) return b.m;
+    const t = tex(type === 'lift' ? 'beltC' : 'beltR', () => rubber(type === 'lift')).clone(); t.needsUpdate = true; t.wrapS = t.wrapT = T3.RepeatWrapping; t.anisotropy = 4;
+    const per = BPER[type] || 0.8; t.repeat.x = 0.8 / per;
+    b = BELT[type] = { t, per, m: new T3.MeshLambertMaterial({ map: t }) }; return b.m;
+  };
+  // Muster um v Einheiten/s in Laufrichtung der Teile weiterschieben
+  TM.scrollBelt = (type, dt, v) => { const b = BELT[type]; if (b) b.t.offset.x = (b.t.offset.x + (dt * v) / b.per) % 1; };
+  TM.beltOffset = (type) => (BELT[type] ? BELT[type].t.offset.x : 0);
   // Kistenholz
   const crateTex = tex('crate', () => labelTex(128, 128, (c, w, h) => { c.fillStyle = '#a0784a'; c.fillRect(0, 0, w, h); c.fillStyle = 'rgba(0,0,0,.18)'; for (let y = 0; y < h; y += 32) c.fillRect(0, y, w, 3); c.fillStyle = '#7a5532'; c.fillRect(0, 0, w, 14); c.fillRect(0, h - 14, w, 14); c.fillRect(0, 0, 14, h); c.fillRect(w - 14, 0, 14, h); c.save(); c.translate(w / 2, h / 2); c.rotate(Math.PI / 4); c.fillRect(-90, -8, 180, 16); c.restore(); c.fillStyle = '#3b2a1a'; for (const [x, y] of [[7, 7], [w - 7, 7], [7, h - 7], [w - 7, h - 7]]) { c.beginPath(); c.arc(x, y, 3, 0, 7); c.fill(); } }).tex);
 
@@ -148,7 +168,7 @@
   function warnBand(p, w, h, d, x, y, z) { return add(p, WB(w, h, d), warnM(), x, y, z); }
   function basePlate(p, w, d, h = 0.22) { box(p, w, h, d, STEEL2, 0, h / 2, 0); warnBand(p, w * 0.98, 0.06, 0.04, 0, h * 0.6, d / 2 + 0.005); rivets(p, -w / 2 + 0.15, w / 2 - 0.15, h * 0.6, -d / 2 - 0.02, Math.max(2, Math.round(w / 0.35))); }
   TM.lam = lam; TM.basic = basic; TM.geo = geo; TM.B = B; TM.C3 = c3; TM.add = add; TM.box = box; TM.cyl = cyl; TM.grp = grp; TM.dyn = dyn; TM.bake = bake; TM.bakeTree = bakeTree; TM.labelTex = labelTex; TM.rrect = rrect; TM.mergeList = mergeList; TM.strut = strut; TM.rod = rod; TM.pipe = pipe; TM.glow = glow; TM.make = make;
-  TM.brickM = brickM; TM.redBrickM = redBrickM; TM.basaltM = basaltM; TM.warnM = warnM; TM.plateM = plateM; TM.beltM = beltM;
+  TM.brickM = brickM; TM.redBrickM = redBrickM; TM.basaltM = basaltM; TM.warnM = warnM; TM.plateM = plateM;
 
   // ---------- Icons ----------
   const ICON = {
@@ -299,11 +319,14 @@
   const _w = new T3.Vector3();
   TM.armTip = (m) => { m.g.updateMatrixWorld(true); _w.set(0, 0, 0.16 * m.info.sc + m.info.claw * 0.8); return m.p.wr.localToWorld(_w.clone()); };
 
-  // Laufband (gerade, entlang +x), Oberfläche läuft per gemeinsamer Textur
-  MODELS.belt = (len, wide) => {
+  // Bandfläche entlang +x mit Längs-UV
+  const beltPlane = (len, w) => { const pg = new T3.PlaneGeometry(len, w); const uv = pg.attributes.uv; for (let k = 0; k < uv.count; k++) uv.setX(k, uv.getX(k) * (len / 0.8)); return pg; };
+  // Brückenfläche (Breite w entlang x, Länge entlang y): u läuft entlang der Länge
+  TM.bridgeGeo = (w, len) => geo('bridgeG' + r2(w) + ',' + r2(len), () => { const pg = new T3.PlaneGeometry(w, len), uv = pg.attributes.uv; for (let k = 0; k < uv.count; k++) { const u = uv.getX(k), v = uv.getY(k); uv.setXY(k, v * (len / 0.8), u); } return pg; });
+  // Laufband (gerade, entlang +x, Teile laufen nach −x)
+  MODELS.belt = (len, wide, type) => {
     const g = new T3.Group(), w = wide ? 1.0 : 0.8, y = 0.5;
-    const pg = new T3.PlaneGeometry(len, w - 0.08); const uv = pg.attributes.uv; for (let k = 0; k < uv.count; k++) uv.setX(k, uv.getX(k) * (len / 0.8));
-    add(g, pg, beltM, len / 2, y + 0.02, 0, -Math.PI / 2);
+    add(g, beltPlane(len, w - 0.08), TM.beltMat(type || (wide ? 'main' : 'ore')), len / 2, y + 0.02, 0, -Math.PI / 2);
     for (const sz of [-1, 1]) { box(g, len, 0.16, 0.08, STEEL2, len / 2, y - 0.02, sz * w / 2); if (wide) warnBand(g, len, 0.06, 0.02, len / 2, y + 0.02, sz * (w / 2 + 0.045)); }
     box(g, len, 0.06, w - 0.1, DARK, len / 2, y - 0.08, 0);
     for (let x = 0.4; x < len; x += 1.4) { for (const sz of [-1, 1]) box(g, 0.08, y, 0.08, STEEL, x, y / 2, sz * (w / 2 - 0.05)); box(g, 0.06, 0.06, w, STEEL2, x, 0.18, 0); }
@@ -321,6 +344,54 @@
     bake(g, false); g.userData.y0 = y0; g.userData.y1 = y1; return g;
   };
 
+  // Hochband auf Stahlstützen (bringt die Kisten der Ebene 2 zum Bahnhof), entlang +x
+  MODELS.hochband = (len, cols, y) => {
+    const g = new T3.Group(), w = 1.0, yb = y - 0.62, zf = w / 2 - 0.02;
+    add(g, beltPlane(len, w - 0.08), TM.beltMat('hoch'), len / 2, y + 0.02, 0, -Math.PI / 2);
+    for (const sz of [-1, 1]) box(g, len, 0.16, 0.08, STEEL2, len / 2, y - 0.02, sz * w / 2);
+    warnBand(g, len, 0.06, 0.02, len / 2, y + 0.02, w / 2 + 0.045);
+    box(g, len, 0.06, w - 0.1, DARK, len / 2, y - 0.08, 0);
+    // Fachwerkträger vorne, Vollwandträger hinten
+    box(g, len, 0.08, 0.08, STEEL, len / 2, yb, zf); box(g, len, 0.5, 0.06, STEEL2, len / 2, y - 0.35, -zf);
+    for (let x = 0, k = 0; x < len - 0.45; x += 0.9, k++) strut(g, [x, k % 2 ? y - 0.1 : yb, zf], [Math.min(len, x + 0.9), k % 2 ? yb : y - 0.1, zf], 0.05, STEEL2);
+    for (let x = 0.45; x < len; x += 1.8) box(g, 0.05, 0.05, w, STEEL2, x, yb, 0);
+    // Geländer
+    for (const sz of [-1, 1]) box(g, len, 0.04, 0.04, YEL, len / 2, y + 0.36, sz * (w / 2 + 0.03));
+    for (let x = 0.3; x < len; x += 2.2) for (const sz of [-1, 1]) box(g, 0.035, 0.36, 0.035, YEL, x, y + 0.18, sz * (w / 2 + 0.03));
+    // Stützen mit Kopfstreben
+    for (const cx of cols) {
+      box(g, 0.24, yb - 0.05, 0.24, STEEL, cx, (yb - 0.05) / 2, 0); box(g, 0.5, 0.06, 0.5, STEEL2, cx, 0.03, 0); warnBand(g, 0.25, 0.3, 0.25, cx, 0.35, 0);
+      box(g, 0.34, 0.1, w + 0.24, STEEL2, cx, yb - 0.05, 0);
+      for (const sx of [-1, 1]) strut(g, [cx, yb - 1.1, 0], [cx + sx * 0.85, yb - 0.06, 0], 0.07, STEEL2);
+    }
+    for (let x = 8; x < len - 4; x += 16) { box(g, 0.6, 0.42, 0.36, 0x3d5a73, x, y - 0.3, w / 2 + 0.24); add(g, PL(0.2, 0.06), lam(0x7cff7a, { emissive: 0x3ad13a }), x + 0.15, y - 0.2, w / 2 + 0.425); }
+    bake(g, false); return g;
+  };
+  // Kisten-Aufzug: Hebeband mit Mitnehmern, bringt die Kisten von der Ebene 2 hinauf aufs Hochband
+  MODELS.crateLift = (H) => make('cliftT' + H, (g, info) => {
+    const top = H + 0.6;
+    box(g, 1.7, 0.2, 1.7, STEEL2, 0, 0.1, 0); warnBand(g, 1.7, 0.06, 0.02, 0, 0.16, 0.86); box(g, 1.0, 0.03, 1.0, BLK, 0, 0.215, 0);
+    for (const [x, z] of [[-0.66, -0.66], [0.66, -0.66], [-0.66, 0.66], [0.66, 0.66]]) box(g, 0.12, top, 0.12, STEEL, x, top / 2, z);
+    for (let yy = 1.2; yy < top - 0.9; yy += 1.2) { for (const sz of [-1, 1]) box(g, 1.32, 0.06, 0.06, STEEL2, 0, yy, sz * 0.66); for (const sx of [-1, 1]) box(g, 0.06, 0.06, 1.32, STEEL2, sx * 0.66, yy, 0); }
+    for (let yy = 0.2; yy < top - 1.15; yy += 1.2) { strut(g, [0.66, yy, -0.66], [0.66, yy + 1.2, 0.66], 0.04, STEEL2); strut(g, [-0.66, yy, 0.66], [-0.66, yy + 1.2, -0.66], 0.04, STEEL2); }
+    const bg = new T3.PlaneGeometry(0.8, H), uv = bg.attributes.uv; for (let k = 0; k < uv.count; k++) { const u = uv.getX(k), v = uv.getY(k); uv.setXY(k, (1 - v) * (H / 0.8), u); }
+    add(g, bg, TM.beltMat('lift'), 0, 0.2 + H / 2, -0.5); box(g, 0.92, H, 0.06, DARK, 0, 0.2 + H / 2, -0.56);
+    for (const yy of [0.35, H + 0.05]) cyl(g, 0.12, 0.12, 0.9, STEEL, 0, yy, -0.5, 10, 0, 0, Math.PI / 2);
+    box(g, 1.7, 0.45, 1.7, DARK, 0, top + 0.2, 0); box(g, 0.7, 0.4, 0.5, 0x3d5a73, 0.3, top + 0.62, -0.3); add(g, PL(0.2, 0.06), glow(0x7cff7a, 0x1a3a1a, 'pulse'), 0.3, top + 0.64, -0.045);
+    beacon(g, -0.55, top + 0.42, 0.55);
+    info.r = 0.95; info.h = top + 0.6;
+  });
+  // Kistenschacht am Stationsgebäude: hier fallen die Hochband-Kisten hinein
+  MODELS.dropShaft = (H) => make('shaft' + H, (g, info) => {
+    const top = H + 0.8;
+    add(g, B(1.1, top, 1.1), plateM(), 0, top / 2, 0);
+    for (const [x, z] of [[-0.57, -0.57], [0.57, -0.57], [-0.57, 0.57], [0.57, 0.57]]) box(g, 0.1, top + 0.1, 0.1, STEEL2, x, (top + 0.1) / 2, z);
+    box(g, 1.26, 0.12, 1.26, DARK, 0, top + 0.06, 0); box(g, 0.06, 0.72, 0.9, BLK, 0.555, H + 0.36, 0);
+    warnBand(g, 1.12, 0.08, 0.02, 0, H - 0.12, 0.56); warnBand(g, 1.12, 0.08, 0.02, 0, 1.2, 0.56);
+    beacon(g, 0, top + 0.12, 0);
+    info.r = 0.7; info.h = top;
+  });
+
   // Hand-Trichter, Palette, Verladerampe, Kassentisch
   MODELS.trichter = () => make('trichter', (g, info) => {
     box(g, 1.7, 0.1, 1.7, 0x3a3d42, 0, 0.05, 0);
@@ -335,7 +406,7 @@
   MODELS.dock = () => make('dock', (g, info) => {
     box(g, 2, 0.22, 2, WOOD2, 0, 0.11, 0); for (let k = 0; k < 6; k++) box(g, 1.98, 0.04, 0.3, k % 2 ? WOOD : 0x9c7748, 0, 0.24, -0.82 + k * 0.33);
     for (const [x, z] of [[0.95, 0.95], [-0.95, 0.95], [0.95, -0.95], [-0.95, -0.95]]) box(g, 0.14, 0.7, 0.14, WOOD2, x, 0.35, z);
-    box(g, 0.6, 0.45, 0.6, 0x8d6a42, 0.6, 0.48, -0.65); info.r = 0;
+    info.r = 0;
   });
   MODELS.kasse = () => make('kasse', (g, info) => {
     box(g, 2, 0.1, 1.3, WOOD, 0, 0.55, 0); for (const [x, z] of [[0.85, 0.5], [-0.85, 0.5], [0.85, -0.5], [-0.85, -0.5]]) box(g, 0.12, 0.55, 0.12, WOOD2, x, 0.27, z);
@@ -645,6 +716,10 @@
     p.tool.visible = !!work; p.armR.rotation.x = work ? -1.2 - Math.sin(m.ph) * 1.1 : carry ? -0.5 : s * 0.8;
     p.body.position.y = walk ? Math.abs(Math.sin(m.ph)) * 0.06 : 0;
   };
+
+  // Sicherung: Stufen-Modelle gibt es nur für Stufe 1–5
+  { const LV5 = (L) => Math.max(1, Math.min(5, L | 0 || 1)), d = MODELS.drill, a = MODELS.arm, o = MODELS.oven, k = MODELS.kraftwerk, r = MODELS.robot;
+    MODELS.drill = (L) => d(LV5(L)); MODELS.arm = (L, kind) => a(LV5(L), kind); MODELS.oven = (zi, L) => o(zi, LV5(L)); MODELS.kraftwerk = (L) => k(LV5(L)); MODELS.robot = (L) => r(LV5(L)); }
 
   // Holzschild auf einem Pfosten (Icon + Text)
   TM.signPost = (text, icon, x, z, parent) => {
