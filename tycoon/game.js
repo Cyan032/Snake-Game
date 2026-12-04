@@ -8,7 +8,7 @@
   const get = (k, d) => { try { const v = LS.getItem(k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } };
   const put = (k, v) => { try { LS.setItem(k, JSON.stringify(v)); } catch (e) {} };
   const QS = new URLSearchParams(location.search);
-  const DBG = QS.has('tdebug'), GALLERY = DBG && QS.has('gallery');
+  const DBG = QS.has('tdebug'), GALLERY = DBG && QS.has('gallery'), NORENDER = DBG && QS.has('norender');
   let TS = DBG ? +(QS.get('ts') || 1) : 1;
   // Dev-Modus (nur Konto Cyan032, vom Server bestätigt): eigener lokaler Spielstand, keine Cloud, keine Rangliste, keine XP
   let devOk = false, devInf = false, devPow = false, dev = false; try { dev = sessionStorage.getItem('tycoon2.dev') === '1'; } catch (e) {}
@@ -61,9 +61,9 @@
   // Werte der Maschinen je Stufe
   const DRILL = [1, 1.7, 2.8, 4.5, 7].map((f) => 0.35 * f);
   const ARMCAP = [2, 3, 5, 7, 10], OCAP = [3, 5, 8, 12, 18], armT = (l) => 2.2 / (1 + 0.25 * (l - 1));
-  const OVEN = [1, 1.8, 3, 4.8, 7.5].map((f) => 0.55 * f);
+  const OVEN = [1, 2, 3.5, 5.5, 8.5].map((f) => 0.8 * f);
   const KWOUT = [40, 120, 320, 800, 2000], KWBURN = [0.15, 0.4, 0.9, 2.0, 4.5], KWCAP = [60, 120, 240, 480, 960];
-  const MTBF = [900, 1150, 1400, 1700, 2100], NOT = 12, HOPCAP = 20, LORECAP = 24, HBBONUS = 1.25;
+  const MTBF = [1500, 1800, 2200, 2700, 3300], NOT = 12, HOPCAP = 20, LORECAP = 24, HBBONUS = 1.25;
   const RBSPD = (l) => 3 * (1 + 0.25 * (l - 1)), RBFIX = (l) => 3 / (1 + 0.3 * (l - 1));
   const powOf = (i, kind, l) => { const m = LVL(i) ? 3 : 1; switch (kind) { case 'drill': return [4, 6, 9, 13, 18][l - 1] * m; case 'arm': case 'oarm': return [2, 3, 4, 5, 6][l - 1] * m; case 'eb': return 2 * m; case 'rp': return 1; case 'robot': return 2 + l; case 'hb': return 5 + (i === 0 ? 10 : 0); default: return 0; } };
   const UPS = [
@@ -527,7 +527,7 @@
   }
   function maybeBreak(e, dt) {
     if (e.broken || !e.work || S.tut < 6 || DBG && QS.has('nobreak')) return;
-    let n = 0; for (const z of S.z) for (const k in z.lv) if (z.lv[k] > 0 && k !== 'o1') n++; if (n < 3) return;
+    let n = 0; for (const z of S.z) for (const k in z.lv) if (z.lv[k] > 0 && k !== 'o1') n++; if (n < 5) return;
     const l = Math.max(1, lvOf(e.i, e.key)); if (Math.random() < dt / MTBF[l - 1]) breakDown(e);
   }
   function breakDown(e) { e.broken = true; e.fix = 0; e.work = false; if (e.m) e.m.st.broken = true; sfxAt('alarm', e.x, e.z, 1.4); tip(4, 'Störung! Lauf zur blinkenden Maschine und bleib kurz daneben stehen, um sie zu reparieren – oder kauf einen Wartungs-Roboter.'); }
@@ -890,6 +890,13 @@
     for (let i = 0; i < NZ; i++) if (R[i].gateM && lvOf(i, 'gate')) R[i].gateOpen = true;
     camT.set(P.x, 0, P.z); setLevel(P.lv);
     if (loaded) offline(loaded._t);
+    else if (!dev && (get('tycoon.local', null) || get('tycoon.save', null)) && !get('tycoon2.hello', 0)) {
+      put('tycoon2.hello', 1);
+      $('dbody').innerHTML = `<div style="display:grid;place-items:center"><span class="ico" style="width:48px;height:48px;color:#e0782a">${svgI('drill', 2)}</span></div><h2 style="text-align:center;margin:4px 0">Erz-Tycoon 2.0</h2>
+        <p style="text-align:center;margin:6px 0">Großes Update: Statt Arbeitern bauen jetzt <b>Bohrtürme</b>, <b>Greifarme</b> und ein <b>Laufband durch alle Minen</b> für dich. Dazu ein Kraftwerk, Wartungs-Roboter und eine zweite Ebene tief unter der Erde.</p>
+        <p class="note" style="text-align:center">Alle starten neu – auch die Rangliste.</p><button class="wide" id="helloOk" type="button">Los geht's</button>`;
+      $('dlg').classList.remove('hidden'); uiOpen = true; $('helloOk').onclick = () => { audioOn(); $('dlg').classList.add('hidden'); uiOpen = false; };
+    }
     if (dev) $('devChip').classList.remove('hidden');
     (async () => { try { devOk = !!(window.Arcadia && Arcadia.isDev && (await Arcadia.isDev())); } catch (e) {}
       $('devTab').classList.toggle('hidden', !devOk);
@@ -916,7 +923,7 @@
     cloudT += dt; if (cloudT > 120) { cloudT = 0; saveCloud(); }
     music(dt); stepLoops();
     if (toastT > 0 && (toastT -= dt) <= 0) $('toast').style.opacity = 0;
-    render(dt, now);
+    if (!NORENDER) render(dt, now);
     hud(); requestAnimationFrame(frame);
   }
   const loreStack = (lo) => Object.values(lo.load).reduce((a, b) => a + b, 0);
@@ -938,7 +945,6 @@
       if (!vis) continue;
       const zs = S.z[i], oi = 'o' + i, pi = 'p' + i;
       for (const k in r.mach) { const e = r.mach[k]; if (!e.m) continue; e.m.st.work = e.work; e.m.st.broken = e.broken; e.m.st.speed = PW.f; TM.animate(e.m, dt, now); }
-      for (const rk of r.rocks) {}
       // Bunker der Bohrtürme
       for (let k = 0; k < 6; k++) { if (!r.mach['d' + k]) continue; const [hx, hz] = W(i, L.rock[k], L.hopZ); pileAt(oi, Math.min(zs.hop[k], 12), hx, hz, 2, 2, 12, 0.72); }
       // Erzband
@@ -1052,6 +1058,6 @@
   applyQ(true);
   if (GALLERY) { gallery(); return; }
   initWorld();
-  if (DBG) window.__t = { get S() { return S; }, P, R, CR, BAHN, LIFT, PW, saveLocal, saveCloud, give: (n) => { S.money += n; }, set tut(v) { S.tut = v; }, buy: (i, k) => buy(i, slot(i, k)), slot, ipo: doIpo, aktTotal, setLevel, breakDown, camT, lvOf, renderer, scene, get Q() { return Q; } };
+  if (DBG) window.__t = { get S() { return S; }, P, R, CR, BAHN, LIFT, PW, saveLocal, saveCloud, give: (n) => { S.money += n; }, set tut(v) { S.tut = v; }, buy: (i, k) => buy(i, slot(i, k)), slot, ipo: doIpo, aktTotal, setLevel, breakDown, camT, lvOf, renderer, scene, get Q() { return Q; }, get simT() { return simT; } };
   requestAnimationFrame(frame);
 })();
