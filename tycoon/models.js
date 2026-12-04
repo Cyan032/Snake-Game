@@ -412,13 +412,30 @@
     box(g, 2, 0.1, 1.3, WOOD, 0, 0.55, 0); for (const [x, z] of [[0.85, 0.5], [-0.85, 0.5], [0.85, -0.5], [-0.85, -0.5]]) box(g, 0.12, 0.55, 0.12, WOOD2, x, 0.27, z);
     box(g, 0.6, 0.32, 0.45, 0x3a3d42, 0.62, 0.76, -0.3); box(g, 0.5, 0.12, 0.3, 0x2e7d32, 0.62, 0.98, -0.36); info.r = 0;
   });
-  // Rohrpost: Glasrohr vom Kassentisch nach oben
-  MODELS.tube = () => make('tube', (g, info) => {
+  // Rohrpost-Leitung: Glasrohr entlang einer Punktliste mit Messing-Knien und Stahlmanschetten.
+  // opt.wall: z der Wand für Wandhalter, opt.joints: Abzweig-Muffen, opt.caps: Endkappen
+  const tglass = () => MS.tglass || (MS.tglass = new T3.MeshPhongMaterial({ color: 0x9fd4f0, transparent: true, opacity: 0.42, shininess: 80, depthWrite: false }));
+  TM.tubeRun = (p, pts, r = 0.17, opt = {}) => {
+    const g = grp(p), d = new T3.Vector3();
+    for (let k = 0; k < pts.length - 1; k++) {
+      const a = pts[k], b = pts[k + 1]; d.set(b[0] - a[0], b[1] - a[1], b[2] - a[2]); const len = d.length(); if (len < 0.01) continue; d.normalize();
+      add(g, C(r, r, len, 12, true), tglass(), (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2).quaternion.setFromUnitVectors(_u, d);
+      const at = (t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+      const nc = Math.floor(len / 2.6);
+      for (let j = 1; j <= nc; j++) { const t = j / (nc + 1); strut(g, at(t - 0.04 / len), at(t + 0.04 / len), r * 2.3, STEEL2, true); }
+      const flat = Math.abs(d.y) < 0.5;
+      if (flat && opt.wall != null) for (let s2 = 1.5; s2 < len; s2 += 4) { const q = at(s2 / len); strut(g, [q[0], q[1], q[2] - r], [q[0], q[1], opt.wall], 0.07, STEEL2); box(g, 0.3, 0.3, 0.06, STEEL2, q[0], q[1], opt.wall); }
+    }
+    for (let k = 1; k < pts.length - 1; k++) add(g, S(r * 1.35, 10, 8), BRASS, pts[k][0], pts[k][1], pts[k][2]);
+    for (const q of opt.joints || []) add(g, S(r * 1.5, 10, 8), BRASS, q[0], q[1], q[2]);
+    if (opt.caps) for (const q of [pts[0], pts[pts.length - 1]]) add(g, S(r * 1.3, 10, 8), BRASS, q[0], q[1], q[2]);
+    bake(g, false); return g;
+  };
+  // Rohrpost an der Kasse: Saugkasten, Steigrohr hinauf, Knie, Zweig 16 Einheiten nach hinten zum Sammelrohr an der Rückwand
+  MODELS.tube = () => make('tube2', (g, info) => {
     box(g, 0.6, 0.9, 0.6, STEEL, 0, 0.45, 0); box(g, 0.62, 0.08, 0.62, BRASS, 0, 0.9, 0); add(g, PL(0.3, 0.2), glow(0x7cff7a, 0x1a3a1a, 'work'), 0, 0.6, 0.305);
-    const gl = new T3.MeshPhongMaterial({ color: 0x9fd4f0, transparent: true, opacity: 0.45, shininess: 80, depthWrite: false });
-    add(g, C(0.17, 0.17, 6.2, 14, true), gl, 0, 4.0, 0).userData.keep = true;
-    for (const y of [1.0, 7.0]) cyl(g, 0.21, 0.21, 0.14, BRASS, 0, y, 0, 14);
-    for (let y = 2.4; y < 7; y += 2.2) { cyl(g, 0.19, 0.19, 0.05, STEEL2, 0, y, 0, 14); box(g, 0.05, 0.05, 0.5, STEEL2, 0, y, -0.25); }
+    cyl(g, 0.21, 0.21, 0.14, BRASS, 0, 1.0, 0, 14);
+    TM.tubeRun(g, [[0, 0.9, 0], [0, 7.0, 0], [0, 7.0, -16.0]], 0.17);
     info.r = 0.4; info.shadow = false;
   });
 
@@ -614,7 +631,56 @@
     cyl(g, 0.02, 0.02, 1.2, BLK, 1.4, 3.0, -0.8, 6); add(g, S(0.05, 6, 4), glow(0xff3a2a, 0x3a1010, 'pulse'), 1.4, 3.6, -0.8);
     const L2 = labelTex(256, 64, (c, w, h) => { c.fillStyle = '#e8e2d0'; rrect(c, 4, 4, w - 8, h - 8, 10); c.fill(); c.fillStyle = '#2a3f52'; c.font = '700 40px Fredoka, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('BÜRO', w / 2, h / 2 + 2); });
     add(g, PL(1.2, 0.3), new T3.MeshLambertMaterial({ map: L2.tex }), -0.55, 2.15, 1.21);
+    // Kassenschalter: Glaskabine links am Büro, der Kassierer steht drinnen, die Rohrpost endet unter dem Glasdach
+    const kb = grp(g, -2.6, 0, 0), KG = new T3.MeshPhongMaterial({ color: 0xbfe3f2, transparent: true, opacity: 0.18, shininess: 90, depthWrite: false, side: T3.DoubleSide });
+    box(kb, 1.66, 0.1, 2.24, STEEL2, 0, 0.05, 0); warnBand(kb, 1.66, 0.05, 0.02, 0, 0.08, 1.13); box(kb, 1.5, 0.02, 2.06, 0x6b5a48, 0, 0.11, 0);
+    for (const [x, z] of [[-0.8, 1.09], [-0.8, -1.09], [0.8, 1.09], [0.8, -1.09]]) box(kb, 0.07, 2.3, 0.07, STEEL, x, 1.2, z);
+    for (const z of [1.09, -1.09]) box(kb, 1.66, 0.07, 0.07, STEEL, 0, 2.36, z); box(kb, 0.07, 0.07, 2.24, STEEL, -0.8, 2.36, 0);
+    // Tresen mit Verkleidung und Durchreiche
+    box(kb, 1.56, 0.76, 0.08, WOOD2, 0, 0.48, 1.05); for (const x of [-0.5, 0, 0.5]) box(kb, 0.04, 0.7, 0.02, WOOD, x, 0.48, 1.1);
+    box(kb, 1.6, 0.05, 0.5, WOOD, 0, 0.86, 0.86); box(kb, 0.42, 0.03, 0.24, BRASS, 0.05, 0.87, 1.22);
+    // Glas vorn über dem Tresen, links und als Dach, hinten Blech
+    add(kb, PL(1.56, 1.42), KG, 0, 1.6, 1.09); add(kb, PL(2.16, 2.2), KG, -0.8, 1.21, 0, 0, -Math.PI / 2, 0); add(kb, PL(1.56, 2.16), KG, 0, 2.37, 0, -Math.PI / 2);
+    box(kb, 1.56, 2.2, 0.05, 0x3d5a73, 0, 1.21, -1.08);
+    // Zählmaschine, Geldschale, Tresor
+    box(kb, 0.34, 0.2, 0.28, 0x3a3d42, -0.4, 0.985, 0.8); add(kb, PL(0.2, 0.06), glow(0x7cff7a, 0x1a3a1a, 'pulse'), -0.4, 1.02, 0.945); box(kb, 0.24, 0.02, 0.05, BLK, -0.4, 1.09, 0.76);
+    box(kb, 0.5, 0.03, 0.42, 0x7d878d, 0.3, 0.895, 0.78);
+    box(kb, 0.64, 0.92, 0.5, 0x3b4248, -0.42, 0.58, -0.76); cyl(kb, 0.22, 0.22, 0.04, 0x7d878d, -0.42, 0.62, -0.5, 16, Math.PI / 2);
+    add(kb, TO(0.12, 0.018, 6, 14), BRASS, -0.42, 0.62, -0.47); for (const a of [0, Math.PI / 2]) box(kb, 0.03, 0.24, 0.03, BRASS, -0.42, 0.62, -0.47, 0, 0, a); box(kb, 0.1, 0.04, 0.04, BRASS, -0.2, 0.62, -0.49);
+    // Rohrpost-Empfänger und Lampe unter dem Dach
+    cyl(kb, 0.22, 0.22, 0.46, BRASS, 0.3, 2.12, 0.78, 14); cyl(kb, 0.22, 0.11, 0.18, BRASS, 0.3, 1.8, 0.78, 14); cyl(kb, 0.25, 0.25, 0.05, STEEL2, 0.3, 2.3, 0.78, 14);
+    add(kb, PL(0.5, 0.12), basic(0xfff2c8), -0.25, 2.33, 0.15, -Math.PI / 2);
     info.r = 2.0;
+  });
+  // Kassierer am Schalter: Weste, Fliege, Ärmelhalter, grüner Augenschirm, Brille, Schnurrbart
+  MODELS.cashier = () => make('cashier', (g, info) => {
+    const SHIRT = 0xf2efe6, VEST = 0x2e5a3a, SKIN = 0xf1c27d, TROU = 0x2a2f3a, HAIR = 0x8a8580, RED = 0xb83a3a;
+    const body = dyn(grp(g), 'body');
+    for (const x of [-0.11, 0.11]) { box(body, 0.18, 0.46, 0.2, TROU, x, 0.27, 0); box(body, 0.2, 0.1, 0.28, BLK, x, 0.05, 0.03); }
+    box(body, 0.47, 0.05, 0.29, BLK, 0, 0.52, 0);
+    box(body, 0.46, 0.5, 0.28, VEST, 0, 0.78, 0); box(body, 0.14, 0.42, 0.02, SHIRT, 0, 0.83, 0.141);
+    for (const y of [0.64, 0.73, 0.82]) add(body, S(0.016, 6, 4), GOLD, 0.085, y, 0.146);
+    for (const sx of [-1, 1]) box(body, 0.08, 0.06, 0.03, RED, sx * 0.045, 1.0, 0.15, 0, 0, sx * 0.45); box(body, 0.03, 0.035, 0.035, RED, 0, 1.0, 0.155);
+    box(body, 0.3, 0.07, 0.24, SHIRT, 0, 1.04, 0);
+    const arm = (x, nm) => { const a = dyn(grp(body, x, 0.99, 0), nm); box(a, 0.13, 0.34, 0.15, SHIRT, 0, -0.17, 0); box(a, 0.14, 0.04, 0.16, BLK, 0, -0.1, 0); box(a, 0.11, 0.1, 0.12, SKIN, 0, -0.38, 0); return a; };
+    arm(-0.3, 'armL'); const aR = arm(0.3, 'armR');
+    const bill = dyn(grp(aR, 0, -0.45, 0.02), 'bill'); box(bill, 0.2, 0.03, 0.11, 0xa9d494, 0, 0, 0); box(bill, 0.05, 0.034, 0.114, 0xf6f1e2, 0, 0, 0);
+    const head = dyn(grp(body, 0, 1.24, 0), 'head');
+    add(head, S(0.2, 12, 9), SKIN, 0, 0, 0); add(head, HS(0.206, 12), HAIR, 0, -0.01, -0.03, -0.95);
+    add(head, C(0.212, 0.212, 0.045, 14, true), 0x2e7d32, 0, 0.115, 0);
+    add(head, B(0.3, 0.014, 0.17), new T3.MeshLambertMaterial({ color: 0x3fbf5f, transparent: true, opacity: 0.72 }), 0, 0.12, 0.27, 0.2);
+    for (const sx of [-1, 1]) { add(head, TO(0.045, 0.011, 4, 10), BLK, sx * 0.075, -0.01, 0.19); box(head, 0.03, 0.03, 0.01, BLK, sx * 0.075, -0.01, 0.188); }
+    box(head, 0.05, 0.012, 0.012, BLK, 0, -0.005, 0.2); box(head, 0.15, 0.035, 0.03, HAIR, 0, -0.09, 0.183); box(head, 0.05, 0.06, 0.05, SKIN, 0, -0.04, 0.2);
+    info.r = 0.3; info.shadow = false; // steht in der Glaskabine – Schatten lohnen nicht
+    info.anim = (p, st, dt, t) => {
+      const on = st.work;
+      p.body.position.y = Math.sin(t * 1.7) * 0.006;
+      p.armL.rotation.x = -1.28 + (on ? Math.sin(t * 9) * 0.06 : Math.sin(t * 1.7) * 0.02);
+      p.armR.rotation.x = on ? -1.18 + Math.sin(t * 15) * 0.26 : -1.28; p.armR.rotation.z = on ? Math.sin(t * 7.5) * 0.12 : 0;
+      p.bill.visible = on;
+      p.head.rotation.x += ((on ? 0.34 + Math.sin(t * 7.5) * 0.05 : 0.04) - p.head.rotation.x) * Math.min(1, dt * 6);
+      p.head.rotation.y += ((st.look || 0) - p.head.rotation.y) * Math.min(1, dt * 5);
+    };
   });
 
   // Lore
@@ -766,7 +832,7 @@
     const kinds = new Map(), _m = new T3.Matrix4(), _p = new T3.Vector3(), _s = new T3.Vector3(), _e = new T3.Euler(), _qq = new T3.Quaternion(), _c = new T3.Color();
     const mk = (kind) => {
       let g2, m2, cap = 400;
-      if (kind === 'cash') { g2 = cashGeo(); m2 = cashMat(); cap = 200; }
+      if (kind === 'cash') { g2 = cashGeo(); m2 = cashMat(); cap = 400; }
       else if (kind === 'crate') { g2 = new T3.BoxGeometry(0.6, 0.48, 0.6); m2 = new T3.MeshLambertMaterial({ map: crateTex }); }
       else if (kind === 'clbl') { g2 = new T3.PlaneGeometry(0.34, 0.34); g2.rotateX(-Math.PI / 2); m2 = new T3.MeshLambertMaterial({ color: 0xffffff }); }
       else { const z = +kind.slice(1), Z = zones[z]; g2 = (kind[0] === 'o' ? ITEM_GEO.ore : ITEM_GEO['p' + z])(); const c = kind[0] === 'o' ? Z.oreItem : Z.prodC, e = kind[0] === 'o' ? Z.oreGlow : Z.prodGlow; m2 = new T3.MeshLambertMaterial(e ? { color: c, emissive: e } : { color: c }); }
