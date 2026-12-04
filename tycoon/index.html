@@ -71,6 +71,7 @@
   <a class="hb" href="/" title="Zurück zu Arcadia">‹</a>
   <div class="chip"><i class="coin"></i><span id="money">0</span></div>
   <div class="chip" id="aktChip" title="Aktien: dauerhaft mehr Einnahmen"><i class="ico" data-i="chart"></i><span id="akt">0</span></div>
+  <div class="chip hidden" id="devChip" style="background:#c62828;font-size:14px;padding:6px 10px">DEV</div>
   <div class="chip" id="bagChip" title="Rucksack"><i class="ico" data-i="bag"></i><span id="bag">0/8</span></div>
   <div class="sp"></div>
   <button class="hb" id="sndBtn" type="button" title="Ton">♪</button>
@@ -82,7 +83,7 @@
 <div id="panel" class="modal hidden">
   <div class="box">
     <div class="bhead"><h2 id="ptitle">Büro</h2><button class="x" id="pclose" type="button">✕</button></div>
-    <div class="tabs" id="ptabs"><button data-t="up" type="button">Upgrades</button><button data-t="st" type="button">Statistik</button><button data-t="ipo" type="button">Börsengang</button></div>
+    <div class="tabs" id="ptabs"><button data-t="up" type="button">Upgrades</button><button data-t="st" type="button">Statistik</button><button data-t="ipo" type="button">Börsengang</button><button data-t="dev" type="button" id="devTab" class="hidden">Dev</button></div>
     <div class="bbody" id="pbody"></div>
     <a class="home2" href="/">‹ Zurück zu Arcadia</a>
   </div>
@@ -98,7 +99,10 @@
   const get = (k, d) => { try { const v = LS.getItem(k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } };
   const put = (k, v) => { try { LS.setItem(k, JSON.stringify(v)); } catch (e) {} };
   const T3 = THREE;
-  const DBG = /[?&]tdebug/.test(location.search), TS = DBG ? +(new URLSearchParams(location.search).get('ts') || 1) : 1;
+  const DBG = /[?&]tdebug/.test(location.search); let TS = DBG ? +(new URLSearchParams(location.search).get('ts') || 1) : 1;
+  // Dev-Modus (nur Konto Cyan032, vom Server bestätigt): eigener lokaler Spielstand, keine Cloud, keine Rangliste, keine XP
+  let devOk = false, devInf = false; let dev = false; try { dev = sessionStorage.getItem('tycoon.dev') === '1'; } catch (e) {}
+  const xp = (n) => { if (!dev && window.Arcadia && Arcadia.xp) Arcadia.xp(n, 'Erz-Tycoon'); };
 
   // ---------- Spielwerte ----------
   const ZW = 26; // Breite einer Zone (Mitte der Zone i liegt bei x = i * ZW)
@@ -577,7 +581,7 @@
     const zs = S.zones[i]; delete zs.paid[pd.k]; sfx('buy');
     if (pd.k === 'gate') {
       S.zones[i + 1].u = 1; buildZone(i + 1); toast(ZN[i + 1].name + '-Mine freigeschaltet!');
-      if (window.Arcadia && Arcadia.xp) Arcadia.xp(20 + 15 * i, 'Erz-Tycoon'); sfx('unlock');
+      xp(20 + 15 * i); sfx('unlock');
       if (i + 1 === 4) toast('Diamant-Mine offen – im Menü wartet jetzt der Börsengang.');
     } else {
       zs.b[pd.k] = 1;
@@ -648,7 +652,7 @@
     for (const k in zr.pads) {
       const r = zr.pads[k], pd = r.pd; if (!onPad(P.x, P.z, cx + pd.p[0], pd.p[1])) continue;
       const cost = padCost(i, pd), paid = zs.paid[k] || 0, left = cost - paid;
-      if (S.money > 0 && left > 0) { const pay = Math.min(S.money, left, Math.max(cost * dt / 1.3, 30 * dt)); S.money -= pay; zs.paid[k] = paid + pay; payT += dt; if (payT > 0.09) { payT = 0; sfx('pay'); } }
+      if (S.money > 0 && left > 0) { const pay = devInf ? left : Math.min(S.money, left, Math.max(cost * dt / 1.3, 30 * dt)); S.money -= pay; zs.paid[k] = paid + pay; payT += dt; if (payT > 0.09) { payT = 0; sfx('pay'); } }
       if ((zs.paid[k] || 0) >= cost - 1e-6) { buyPad(i, pd); if (S.tut === 5) setTut(9); }
     }
     // Büro
@@ -764,7 +768,8 @@
   $('ptabs').onclick = (e) => { const b = e.target.closest('button'); if (b) { tab = b.dataset.t; renderPanel(); } };
   function renderPanel() {
     document.querySelectorAll('#ptabs button').forEach((b) => b.classList.toggle('on', b.dataset.t === tab));
-    $('ptitle').textContent = tab === 'up' ? 'Büro' : tab === 'st' ? 'Statistik' : 'Börsengang';
+    $('ptitle').textContent = tab === 'up' ? 'Büro' : tab === 'st' ? 'Statistik' : tab === 'dev' ? 'Dev-Modus' : 'Börsengang';
+    if (tab === 'dev') return renderDev();
     const body = $('pbody');
     if (tab === 'up') {
       body.innerHTML = UPS.map((u) => { const l = U(u.k), mx = l >= u.max, c = upCost(u);
@@ -787,9 +792,35 @@
       $('ipoBtn').onclick = () => { if (!confirm('Wirklich an die Börse? Du fängst mit +' + gain + ' Aktien von vorne an.')) return; doIpo(); };
     }
   }
+  // ---------- Dev-Reiter ----------
+  function renderDev() {
+    const b = $('pbody'), btn = (id, t, dis) => `<button class="wide sec" id="${id}" type="button" style="margin-top:6px" ${dis ? 'disabled' : ''}>${t}</button>`;
+    const row = (h) => `<div style="display:flex;gap:6px;flex-wrap:wrap">${h}</div>`, sm = (id, t, on) => `<button class="buy" id="${id}" type="button" style="flex:1;${on ? 'background:var(--blue)' : ''}">${t}</button>`;
+    b.innerHTML = `<button class="wide" id="dvToggle" type="button" style="background:${dev ? '#c62828' : 'var(--blue)'}">Dev-Modus: ${dev ? 'AN' : 'AUS'}</button>
+      <p class="note">${dev ? 'Eigener Test-Spielstand (nur auf diesem Gerät). Kein Cloud-Speichern, keine Rangliste, keine XP.' : 'Beim Einschalten startet ein eigener Test-Spielstand. Dein echter Spielstand bleibt unberührt.'}</p>`;
+    if (dev) b.innerHTML += `<p class="note"><b>Geld</b></p>${row(sm('dv1', '+1 K') + sm('dv2', '+1 Mio') + sm('dv3', '+1 Mrd') + sm('dvInf', 'Unendlich: ' + (devInf ? 'an' : 'aus'), devInf))}
+      <p class="note"><b>Tempo</b></p>${row([1, 3, 10].map((t) => sm('dvT' + t, '×' + t, TS === t)).join(''))}
+      <p class="note"><b>Teleport</b></p>${row(ZN.map((z, i) => sm('dvP' + i, z.name, false)).join(''))}
+      ${btn('dvGates', 'Alle Minen freischalten')}${btn('dvAll', 'Alles kaufen (Helfer, Bänder, Maschinen)')}
+      ${row(sm('dvUpMax', 'Upgrades max') + sm('dvUp0', 'Upgrades 0'))}
+      ${row(sm('dvAkt', '+5 Aktien') + sm('dvIpo', 'Börsengang testen') + sm('dvOff', 'Offline-Fenster'))}
+      ${btn('dvReset', 'Test-Spielstand zurücksetzen')}`;
+    const on = (id, f) => { const e = $(id); if (e) e.onclick = () => { f(); sfx('up'); renderDev(); }; };
+    $('dvToggle').onclick = () => { saveLocal(); try { sessionStorage.setItem('tycoon.dev', dev ? '0' : '1'); } catch (e) {} reloading = true; location.reload(); };
+    on('dv1', () => (S.money += 1e3)); on('dv2', () => (S.money += 1e6)); on('dv3', () => (S.money += 1e9)); on('dvInf', () => (devInf = !devInf));
+    for (const t of [1, 3, 10]) on('dvT' + t, () => (TS = t));
+    ZN.forEach((z, i) => on('dvP' + i, () => { if (!S.zones[i].u) { for (let j = 0; j < i; j++) if (!S.zones[j + 1].u) buyPad(j, { k: 'gate', p: L.gate, name: '', icon: '' }); } P.x = i * ZW + L.spawn[0]; P.z = L.spawn[1]; closePanel(); }));
+    on('dvGates', () => { for (let j = 0; j < 4; j++) if (!S.zones[j + 1].u) buyPad(j, { k: 'gate', p: L.gate, name: '', icon: '' }); });
+    on('dvAll', () => { for (let i = 0; i < 5; i++) if (S.zones[i].u) for (const pd of PADS) if (!S.zones[i].b[pd.k]) buyPad(i, pd); S.tut = 9; });
+    on('dvUpMax', () => { for (const u of UPS) S.up[u.k] = u.max; }); on('dvUp0', () => { for (const u of UPS) S.up[u.k] = 0; });
+    on('dvAkt', () => (S.aktien += 5));
+    on('dvIpo', () => { if (confirm('Test-Börsengang?')) doIpo(); });
+    on('dvOff', () => { closePanel(); const r = S.rate; S.rate = Math.max(S.rate, 20); offline(Date.now() - 3 * 3600e3, true); S.rate = r; });
+    on('dvReset', () => { if (!confirm('Test-Spielstand löschen?')) return; reloading = true; try { localStorage.removeItem('tycoon.dev'); } catch (e) {} location.reload(); });
+  }
   function doIpo() {
     const keep = { life: S.life, aktien: aktTotal(), up: S.up, ipo: S.ipo };
-    if (window.Arcadia && Arcadia.xp) Arcadia.xp(60, 'Erz-Tycoon');
+    xp(60);
     S = fresh(keep); saveLocal(); saveCloud(); location.reload();
   }
 
@@ -802,10 +833,10 @@
     return o;
   }
   let reloading = false;
-  function saveLocal() { if (reloading) return; S._t = Date.now(); put('tycoon.local', snapshot()); }
-  function saveCloud() { if (reloading) return; const s = snapshot(); put('tycoon.local', s); put('tycoon.save', s); const r = Math.floor(S.life); if (r > get('tycoon.rec', 0)) put('tycoon.rec', r); }
+  function saveLocal() { if (reloading) return; S._t = Date.now(); put(dev ? 'tycoon.dev' : 'tycoon.local', snapshot()); }
+  function saveCloud() { if (reloading) return; if (dev) return saveLocal(); const s = snapshot(); put('tycoon.local', s); put('tycoon.save', s); const r = Math.floor(S.life); if (r > get('tycoon.rec', 0)) put('tycoon.rec', r); }
   function load() {
-    const a = get('tycoon.local', null), b = get('tycoon.save', null), sv = a && b ? ((a._t || 0) >= (b._t || 0) ? a : b) : a || b;
+    const a = get(dev ? 'tycoon.dev' : 'tycoon.local', null), b = dev ? null : get('tycoon.save', null), sv = a && b ? ((a._t || 0) >= (b._t || 0) ? a : b) : a || b;
     if (!sv || sv.v !== 1 || !Array.isArray(sv.zones)) return null;
     const base = fresh(); Object.assign(base, sv); base.up = Object.assign({}, sv.up || {}); base.bag = Object.assign({}, sv.bag || {});
     base.zones = ZN.map((zn, i) => Object.assign(fresh().zones[i], (sv.zones[i] || {})));
@@ -813,7 +844,8 @@
     return base;
   }
   // Offline-Einnahmen
-  function offline(prevT) {
+  function offline(prevT, force) {
+    if (dev && !force) return;
     const el = (Date.now() - (prevT || Date.now())) / 1000; if (el < 60 || !(S.rate > 0)) return;
     const capS = OFFH[U('off')] * 3600, used = Math.min(el, capS), gain = Math.floor(S.rate * used * 0.5); if (gain < 1) return;
     const h = Math.floor(el / 3600), m = Math.floor((el % 3600) / 60);
@@ -833,8 +865,13 @@
   for (let i = 0; i < 5; i++) { if (S.zones[i].u) buildZone(i); else { Z[i].lockDecal = lockDecal(i); Z[i].floor.material = phong(0x2f2a26); } }
   for (let i = 0; i < 4; i++) if (S.zones[i].u && !S.zones[i + 1].u && !Z[i].gate) Z[i].gate = buildGate(i);
   if (loaded) offline(loaded._t);
+  if (dev) $('devChip').classList.remove('hidden');
+  // Dev-Recht vom Server prüfen; ohne Recht wird der Dev-Modus wieder ausgeschaltet
+  (async () => { try { devOk = !!(window.Arcadia && Arcadia.isDev && (await Arcadia.isDev())); } catch (e) {}
+    $('devTab').classList.toggle('hidden', !devOk);
+    if (!devOk && dev) { try { sessionStorage.setItem('tycoon.dev', '0'); } catch (e) {} reloading = true; location.reload(); } })();
   // Neuer Spielstand aus der Cloud (anderes Gerät, neuer): übernehmen
-  addEventListener('arcadia:save', () => { const b = get('tycoon.save', null); if (b && (b._t || 0) > (S._t || 0) + 5000) { reloading = true; put('tycoon.local', b); location.reload(); } });
+  addEventListener('arcadia:save', () => { if (dev) return; const b = get('tycoon.save', null); if (b && (b._t || 0) > (S._t || 0) + 5000) { reloading = true; put('tycoon.local', b); location.reload(); } });
 
   let vw = 0, vh = 0, dpr = 1;
   function resize() { vw = innerWidth; vh = innerHeight; dpr = Math.min(2, window.devicePixelRatio || 1); renderer.setSize(vw, vh, false); camera.aspect = vw / vh; camera.updateProjectionMatrix(); ov.width = vw * dpr; ov.height = vh * dpr; }
@@ -844,6 +881,7 @@
   let last = performance.now(), saveT = 0, cloudT = 0, padT = 0;
   function frame(now) {
     const dt = Math.min(0.05, (now - last) / 1000); last = now;
+    if (dev && devInf) S.money = Math.max(S.money, 1e12);
     for (let k = 0; k < TS; k++) { stepPlayer(dt); for (const zr of Z) stepZone(zr, dt); }
     rateT += dt; if (rateT >= 1) { S.rate = S.rate * 0.97 + (autoAcc / rateT) * 0.03; autoAcc = 0; rateT = 0; }
     padT += dt; if (padT > 0.08) { padT = 0; syncPads(); }
