@@ -957,6 +957,45 @@
     info.r = 0;
   });
 
+  // ---------- Ereignisse: Geröll, Lüfter-Schacht, Investor ----------
+  // Geröllhaufen mit gebrochenem Stempel (liegt auf einem Band, Unterkante y 0)
+  MODELS.rubble = () => make('rubble', (g, info) => {
+    const D = geo('rubD', () => new T3.DodecahedronGeometry(1, 0)), C1 = 0x6b6157, C2 = 0x57504a, C3 = 0x7a6f62;
+    for (const [x, y, z, s, c] of [[0, 0.3, 0, 0.42, C1], [-0.42, 0.2, 0.15, 0.3, C2], [0.38, 0.19, -0.12, 0.3, C3], [0.1, 0.55, 0.12, 0.26, C2], [-0.2, 0.14, -0.3, 0.22, C3], [0.45, 0.13, 0.3, 0.2, C1], [-0.58, 0.11, -0.22, 0.16, C1], [0.2, 0.12, 0.42, 0.15, C3]]) { const m = add(g, D, c, x, y, z, x * 3, y * 5, z * 4); m.scale.set(s * 1.2, s, s * 1.1); }
+    box(g, 1.1, 0.1, 0.12, WOOD2, 0.05, 0.45, -0.2, 0, 0.5, 0.35); box(g, 0.7, 0.09, 0.1, WOOD2, -0.1, 0.3, 0.32, 0, -0.7, -0.2);
+    info.r = 0.6; info.h = 1.0;
+  });
+  // Lüfter-Schacht: Bodengitter mit Ventilator, Abluftrohr mit Haube, Schaltkasten (Lampe gelb, grün sobald er läuft)
+  MODELS.vent = () => make('vent', (g, info) => {
+    box(g, 1.5, 0.12, 1.5, STEEL2, 0, 0.06, 0); warnBand(g, 1.52, 0.06, 1.52, 0, 0.1, 0); box(g, 1.2, 0.02, 1.2, BLK, 0, 0.125, 0);
+    const fan2 = dyn(grp(g, 0, 0.13, 0), 'fan'); cyl(fan2, 0.09, 0.09, 0.05, DARK, 0, 0, 0, 10);
+    for (let k = 0; k < 4; k++) { const a = (k * Math.PI) / 2; box(fan2, 0.48, 0.02, 0.16, 0x9aa3ab, Math.cos(a) * 0.27, 0, -Math.sin(a) * 0.27, 0.35, a, 0); }
+    for (let x = -0.5; x < 0.52; x += 0.2) box(g, 0.04, 0.04, 1.2, STEEL, x, 0.17, 0);
+    cyl(g, 0.17, 0.17, 2.0, STEEL, 0.62, 1.05, -0.62, 12); cyl(g, 0.32, 0.2, 0.2, STEEL2, 0.62, 2.12, -0.62, 12); cyl(g, 0.34, 0.34, 0.04, DARK, 0.62, 2.24, -0.62, 12);
+    box(g, 0.05, 0.6, 0.05, STEEL, -0.6, 0.3, -0.7); box(g, 0.32, 0.42, 0.16, 0x3d5a73, -0.6, 0.66, -0.7); add(g, PL(0.14, 0.1), glow(0x7cff7a, 0x8a5a10, 'work'), -0.6, 0.72, -0.619);
+    info.r = 0; info.h = 2.3;
+    info.anim = (p, st, dt) => { p.fan.rotation.y += dt * (st.work ? 20 : 1.5); };
+  });
+  // Investor: Anzug, Zylinder, Krawatte, Schnurrbart, Monokel, Aktenkoffer; winkt im Stehen (st.work = läuft)
+  MODELS.investor = () => make('investor', (g, info) => {
+    const SUIT = 0x23283a, SHIRT = 0xf4f1ea, SKIN = 0xf1c27d, TIE = 0xc62828, HAT = 0x15161a;
+    const body = dyn(grp(g), 'body');
+    const leg = (x, nm) => { const l = dyn(grp(body, x, 0.46, 0), nm); box(l, 0.17, 0.42, 0.19, SUIT, 0, -0.2, 0); box(l, 0.19, 0.08, 0.28, BLK, 0, -0.42, 0.04); return l; };
+    leg(-0.11, 'legL'); leg(0.11, 'legR');
+    box(body, 0.46, 0.52, 0.28, SUIT, 0, 0.74, 0); box(body, 0.16, 0.4, 0.02, SHIRT, 0, 0.8, 0.141); box(body, 0.06, 0.3, 0.025, TIE, 0, 0.77, 0.152);
+    for (const y of [0.6, 0.7]) add(body, S(0.018, 6, 4), GOLD, 0.11, y, 0.145); rod(body, [0.11, 0.66, 0.15], [0.19, 0.6, 0.145], 0.008, GOLD);
+    const arm = (x, nm) => { const a = dyn(grp(body, x, 0.97, 0), nm); box(a, 0.13, 0.4, 0.15, SUIT, 0, -0.2, 0); box(a, 0.11, 0.1, 0.12, SKIN, 0, -0.43, 0); return a; };
+    const aL = arm(-0.3, 'armL'); arm(0.3, 'armR');
+    box(aL, 0.09, 0.3, 0.4, 0x5a3a1e, 0, -0.62, 0.02); box(aL, 0.03, 0.06, 0.14, BRASS, 0, -0.46, 0.02);
+    add(body, S(0.2, 12, 9), SKIN, 0, 1.18, 0); box(body, 0.17, 0.04, 0.03, 0x6a5040, 0, 1.1, 0.19);
+    for (const sx of [-1, 1]) box(body, 0.04, 0.04, 0.02, BLK, sx * 0.07, 1.2, 0.19); add(body, TO(0.045, 0.01, 4, 10), GOLD, 0.07, 1.2, 0.2);
+    cyl(body, 0.27, 0.27, 0.03, HAT, 0, 1.34, 0, 14); cyl(body, 0.17, 0.18, 0.36, HAT, 0, 1.52, 0, 14); cyl(body, 0.185, 0.185, 0.07, TIE, 0, 1.39, 0, 14);
+    info.r = 0.35;
+    info.anim = (p, st, dt, t) => { const w = st.work, s = w ? Math.sin(t * 9) * 0.55 : 0;
+      p.legL.rotation.x = s; p.legR.rotation.x = -s; p.armL.rotation.x = -s * 0.4; p.body.position.y = w ? Math.abs(Math.sin(t * 9)) * 0.05 : 0;
+      p.armR.rotation.x = w ? s * 0.6 : -2.7; p.armR.rotation.z = w ? 0 : 0.2 + Math.sin(t * 8) * 0.45; };
+  });
+
   // Sicherung: Stufen-Modelle gibt es nur für Stufe 1–5
   { const LV5 = (L) => Math.max(1, Math.min(5, L | 0 || 1)), d = MODELS.drill, a = MODELS.arm, o = MODELS.oven, k = MODELS.kraftwerk, r = MODELS.robot, so = MODELS.sorter;
     MODELS.drill = (L) => d(LV5(L)); MODELS.arm = (L, kind) => a(LV5(L), kind); MODELS.oven = (zi, L) => o(zi, LV5(L)); MODELS.kraftwerk = (L) => k(LV5(L)); MODELS.robot = (L) => r(LV5(L)); MODELS.sorter = (L, e) => so(LV5(L), e); }

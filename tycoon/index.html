@@ -114,6 +114,11 @@
   .ofr .row { display: flex; align-items: center; gap: 10px; margin-top: 8px; }
   .ofr .rw { flex: 1; font-size: 12.5px; color: var(--muted); line-height: 1.35; } .ofr .rw b { color: var(--ink); font-size: 17px; }
   .ofr .note { margin: 6px 0 0; }
+  /* Ereignis-Banner unten */
+  #evBan { position: fixed; left: 50%; bottom: max(16px, env(safe-area-inset-bottom)); transform: translateX(-50%); width: min(470px, calc(100% - 24px)); display: grid; grid-template-columns: 38px 1fr; gap: 6px 10px; align-items: center; background: rgba(28,22,16,.9); border-radius: 16px; padding: 10px 14px 10px 10px; box-shadow: 0 8px 24px rgba(0,0,0,.35), inset 0 0 0 2px var(--evc, #ffb74d); z-index: 3; pointer-events: none; }
+  #evBan .ico { width: 34px; height: 34px; color: var(--evc, #ffb74d); grid-row: 1 / 3; }
+  #evBan b { display: block; font-size: 17px; color: var(--evc, #ffb74d); } #evBan small { display: block; font-size: 13px; opacity: .9; line-height: 1.3; }
+  #evBan .evbar { grid-column: 2; height: 6px; border-radius: 3px; background: rgba(255,255,255,.15); overflow: hidden; } #evBan .evbar i { display: block; height: 100%; width: 100%; background: var(--evc, #ffb74d); }
   .ohead { display: flex; align-items: baseline; justify-content: space-between; margin: 10px 2px 6px; font-size: 15px; } .ohead span { font-size: 12.5px; color: var(--muted); }
 </style>
 </head>
@@ -137,6 +142,7 @@
 </div>
 <div id="tip" class="hidden"></div>
 <div id="toast" style="opacity:0"></div>
+<div id="evBan" class="hidden"><i class="ico" id="evIco"></i><div><b id="evT"></b><small id="evS"></small></div><div class="evbar"><i id="evBar"></i></div></div>
 <div id="fade"></div>
 
 <div id="research" class="hidden">
@@ -164,7 +170,7 @@
 <div id="dlg" class="modal hidden"><div class="box"><div class="bbody" id="dbody" style="padding:18px"></div></div></div>
 
 <script src="/vendor/three.min.js"></script>
-<script src="/tycoon/models.js?v=5"></script>
-<script src="/tycoon/game.js?v=6"></script>
+<script src="/tycoon/models.js?v=6"></script>
+<script src="/tycoon/game.js?v=7"></script>
 </body>
 </html>

@@ -94,7 +94,7 @@
   const cap = () => 8 + 4 * U('cap') + 4 * rs('l_bag');
   const spd = () => 4.8 * (1 + 0.07 * U('spd'));
   const mineT = () => 0.42 / (1 + 0.15 * U('mine')) / (1 + 0.1 * rs('b_pick'));
-  const priceM = () => (1 + 0.1 * U('price')) * (1 + (0.1 + 0.01 * rs('w_akt')) * S.aktien) * (1 + 0.05 * rs('w_price'));
+  const priceM = () => (1 + 0.1 * U('price')) * (1 + (0.1 + 0.01 * rs('w_akt')) * S.aktien) * (1 + 0.05 * rs('w_price')) * goldM();
   const upCost = (u) => Math.round(u.base * Math.pow(u.g, U(u.k)));
   const aktTotal = () => Math.floor(Math.sqrt(S.life / 2e6));
   const fmt = (n) => {
@@ -429,6 +429,11 @@
   // Stationsgebäude und Kistenstapel im Verladebahnhof
   const HALLOBS = [[-30.6, -7.5, 2.3], [-28.2, -7.5, 2.3], [-25.8, -7.5, 2.3], [-23.4, -7.5, 2.3], [-39.4, 3.0, 0.75], [-38.2, 3.0, 0.75], [-39.4, 4.2, 0.75], [-15.4, -8.8, 0.75], [-15.4, -7.6, 0.75]];
   let uiOpen = false;
+  // begehbarer Bereich in x auf einer Ebene
+  function xBounds(lv) {
+    if (lv === 0) { let mz2 = 0; while (mz2 < 4 && S.z[mz2 + 1].u) mz2++; return [BAHN.built ? -40.2 : -12.4, LIFT.built ? 130.2 : mz2 * ZW + 12.4]; }
+    let mz2 = 5; while (mz2 < 7 && S.z[mz2 + 1].u) mz2++; return [101.9, mz2 * ZW + 12.4];
+  }
   function stepPlayer(dt) {
     let mx = 0, mz = 0;
     if (!uiOpen && !LIFT.ride) {
@@ -439,9 +444,7 @@
     if (P.walk) {
       if (ml > 1) { mx /= ml; mz /= ml; } const s = spd() * dt; let nx = P.x + mx * s, nz = P.z + mz * s; P.ang = Math.atan2(mx, mz);
       const z0 = LZ[P.lv], bs = borders(P.lv);
-      let xmin = P.lv ? 101.9 : -12.4, xmax;
-      if (P.lv === 0) { if (BAHN.built) xmin = -40.2; let mz2 = 0; while (mz2 < 4 && S.z[mz2 + 1].u) mz2++; xmax = LIFT.built ? 130.2 : mz2 * ZW + 12.4; }
-      else { let mz2 = 5; while (mz2 < 7 && S.z[mz2 + 1].u) mz2++; xmax = mz2 * ZW + 12.4; }
+      const [xmin, xmax] = xBounds(P.lv);
       nx = Math.max(xmin, Math.min(xmax, nx)); nz = Math.max(z0 - 10.2, Math.min(z0 + 7.2, nz));
       for (const b of bs) { const cross = (P.x - b.x) * (nx - b.x) <= 0 || Math.abs(nx - b.x) < 0.35; if (!cross) continue; const inGap = b.open && nz > b.z0 + z0 * 0 && nz < b.z1; if (!inGap) nx = P.x < b.x ? Math.min(nx, b.x - 0.35) : Math.max(nx, b.x + 0.35); }
       P.x = nx; P.z = nz;
@@ -576,6 +579,7 @@
   function repaired(e) { e.broken = false; e.fix = 0; if (e.m) e.m.st.broken = false; sfxAt('clank', e.x, e.z); addFloat('Repariert', e.x, 2.4, e.z, '#9fe8a0'); }
   function stepZone(i, dt, f) {
     const r = R[i], zs = S.z[i]; if (!r.built) return;
+    const gf = gasF(i); f *= gf;
     // Felsen wachsen nach (nur ohne Bohrturm)
     for (const rk of r.rocks) { if (!rk.drill && rk.hp <= 0) { rk.t += dt; if (rk.t > 7) { rk.hp = rk.max; rk.t = 0; } } const s = rk.drill ? 0.85 : rk.hp <= 0 ? 0.32 : 0.55 + 0.45 * (rk.hp / rk.max); rk.m.g.scale.setScalar(s * (1 + (rk.hit > 0 ? 0.12 : 0))); rk.hit = Math.max(0, rk.hit - dt); }
     // Bohrtürme
@@ -585,14 +589,15 @@
     for (let k = 0; k < 3; k++) { const e = r.mach['a' + k]; if (e) { stepArm(e, dt, f); maybeBreak(e, dt); } }
     // Erzband → Ofen (in der Kohle-Mine mit Weiche zum Kraftwerk)
     if (lvOf(i, 'eb')) { const end = r.cx + L.beltX0, v = ebV() * f * dt;
-      for (const b of r.belt) b.x -= v;
+      const blk = evOn('cave') && !EV.cur.hb && EV.cur.i === i ? EV.cur.x + 0.55 : null; // Geröll auf dem Erzband: alles dahinter staut sich
+      for (const b of r.belt) b.x = blk !== null && b.x >= blk ? Math.max(blk, b.x - v) : b.x - v;
       while (r.belt.length && r.belt[0].x <= end) { const b = r.belt.shift(); let n = b.n, a = b.a;
         if (i === 0 && r.mach.kw) { const capB = KWCAP[lvOf(0, 'kw') - 1]; if (zs.bunk < capB / 2) { const m = Math.min(n, Math.ceil(capB / 2 - zs.bunk)); zs.bunk += m; n -= m; a = Math.max(0, a - m); } }
         zs.inA += a; zs.inP += Math.max(0, n - a); }
       r.belt.sort((p, q) => p.x - q.x); }
     // Öfen
     let rate = 0; for (const k of ['o1', 'o2']) { const e = r.mach[k]; if (e) { e.work = !e.broken && zs.inA + zs.inP > 0 && zs.outA + zs.outP < palCap(); if (e.work) rate += OVEN[lvOf(i, k) - 1] * (1 + 0.06 * rs('v_oven')); } }
-    r.ovAcc = (r.ovAcc || 0) + rate * dt;
+    r.ovAcc = (r.ovAcc || 0) + rate * gf * dt;
     while (r.ovAcc >= 1) { if (zs.inA + zs.inP <= 0 || zs.outA + zs.outP >= palCap()) { r.ovAcc = Math.min(r.ovAcc, 1); break; } r.ovAcc -= 1; if (zs.inA > 0) { zs.inA--; zs.outA++; } else { zs.inP--; zs.outP++; } }
     for (const k of ['o1', 'o2']) if (r.mach[k]) maybeBreak(r.mach[k], dt);
     if (r.mach.kw) maybeBreak(r.mach.kw, dt);
@@ -656,12 +661,13 @@
   function stepRobot(r, dt, f) {
     const rb = r.robot, l = lvOf(r.i, 'rb'), sp = RBSPD(l) * Math.max(0.1, f) * dt, lane = r.cz - 2.2, [hx, hz] = W(r.i, ...L.station);
     const moveTo = (x, z) => { const dx = x - rb.x, dz = z - rb.z, d = Math.hypot(dx, dz); if (d < 0.05) return true; const s = Math.min(d, sp); rb.x += (dx / d) * s; rb.z += (dz / d) * s; rb.ang = Math.atan2(dx, dz); return d - s < 0.05; };
-    if (!rb.tgt || !rb.tgt.broken) { rb.tgt = null; for (const k in r.mach) { const e = r.mach[k]; if (e.broken && P.fixing !== e) { rb.tgt = e; rb.st = 'go'; break; } } }
+    if (!rb.tgt || !rb.tgt.broken) { rb.tgt = null; for (const k in r.mach) { const e = r.mach[k]; if (e.broken && P.fixing !== e) { rb.tgt = e; rb.st = 'go'; break; } }
+      if (!rb.tgt && evOn('cave') && EV.cur.i === r.i) { rb.tgt = EV.cur.fx; rb.st = 'go'; } }
     rb.m.st.work = false;
     if (rb.tgt) {
-      const e = rb.tgt, fx = e.x, fz = e.z + e.r + 0.45;
+      const e = rb.tgt, fx = e.x, fz = e.z + (e.side || 1) * (e.r + 0.45);
       if (rb.st === 'go') { if (Math.abs(rb.z - lane) > 0.05 && Math.abs(rb.x - fx) > 0.1) moveTo(rb.x, lane); else if (Math.abs(rb.x - fx) > 0.05) moveTo(fx, lane); else if (moveTo(fx, fz)) rb.st = 'fix'; }
-      else if (rb.st === 'fix') { rb.ang = Math.PI; rb.m.st.work = true; e.fix += dt / RBFIX(l); if (Math.random() < 0.3) spark(e.x, 1.0, e.z + e.r * 0.6, 1); if (e.fix >= 1) { repaired(e); rb.tgt = null; rb.st = 'back'; } }
+      else if (rb.st === 'fix') { rb.ang = e.side < 0 ? 0 : Math.PI; rb.m.st.work = true; e.fix += dt / RBFIX(l); if (Math.random() < 0.3) { if (e.rubble) dust(e.x, 0.8, e.z, 1, 0x8a7a6a); else spark(e.x, 1.0, e.z + e.r * 0.6, 1); } if (e.fix >= 1) { if (!e.rubble) repaired(e); rb.tgt = null; rb.st = 'back'; } }
     } else if (rb.st !== 'home') { if (Math.abs(rb.x - hx) > 0.05 && Math.abs(rb.z - lane) > 0.05) moveTo(rb.x, lane); else if (Math.abs(rb.x - hx) > 0.05) moveTo(hx, lane); else if (moveTo(hx, hz)) rb.st = 'home'; }
     rb.m.g.position.set(rb.x, 0, rb.z); rb.m.g.rotation.y += (((rb.ang - rb.m.g.rotation.y + Math.PI * 3) % (Math.PI * 2)) - Math.PI) * Math.min(1, dt * 8);
   }
@@ -692,6 +698,7 @@
     // Reißverschluss-Stellen: wartende Rampen und gerade kippende Loren
     for (const a of RESV) a.length = 0;
     for (const r of R) if (r.resv != null) RESV[r.lv].push(r.resv);
+    if (evOn('cave') && EV.cur.hb) RESV[EV.cur.lv].push(EV.cur.x + 0.06); // Geröll: Kisten stauen sich davor
     for (let k = FLYC.length - 1; k >= 0; k--) { const fc = FLYC[k]; fc.t += dt / 0.45; if (fc.t >= 1) { FLYC.splice(k, 1); fc.c.x = fc.x; CR[fc.lv].push(fc.c); } else RESV[fc.lv].push(fc.x); }
     const v = hbSpeed() * f * dt;
     for (const lv of [0, 1, 2]) {
@@ -1083,6 +1090,105 @@
     for (let j = 0; j < Math.min(42, tr.ld.length); j++) { const r = j % 21, x = tr.x - 4.15 + Math.floor(r / 3) * 0.6; if (x < CT.tx + 0.25) continue; drawCrate({ p: tr.ld[j] }, x, 1.3 + Math.floor(j / 21) * 0.37, CT.lane + ((r % 3) - 1) * 0.68, 0.75); }
   }
 
+  // ---------- Zufällige Ereignisse: Einsturz am Band, Grubengas, Investor-Besuch, Goldrausch ----------
+  // Etwa alle 5–8 Spielminuten (nur im Spiel, nicht offline, nie zwei gleichzeitig); die starken (Investor, Goldrausch) kommen seltener.
+  const EVW = [['cave', 35], ['gas', 35], ['inv', 18], ['gold', 12]], EVDUR = { cave: 180, gas: 150, inv: 60, gold: 45 };
+  const EV = { next: 330 + Math.random() * 150, gap: 0, cur: null };
+  const evOn = (k) => EV.cur && EV.cur.k === k && !EV.cur.done;
+  const gasF = (i) => (evOn('gas') && EV.cur.i === i ? 0.4 : 1);
+  const goldM = () => (evOn('gold') ? 2 : 1);
+  const pickW = (list, w) => { let tot = 0; for (const x of list) tot += w(x); let r = Math.random() * tot; for (const x of list) if ((r -= w(x)) <= 0) return x; return list[list.length - 1]; };
+  const evMines = (test) => { const out = []; for (let i = 0; i < NZ; i++) if (S.z[i].u && R[i].built && test(i)) out.push(i); return out; };
+  const evOk = { cave: () => evMines((i) => hbActive(i) || lvOf(i, 'eb') > 0).length > 0, gas: () => evMines((i) => Object.keys(R[i].mach).length >= 3).length > 0, inv: () => S.life > 500, gold: () => S.life > 500 };
+  const invPay = () => Math.max(300, S.rate * 300);
+  // freier Platz in der Nähe des Spielers (für den Investor)
+  function invSpot() {
+    const [xa, xb] = xBounds(P.lv), z0 = LZ[P.lv], bs = borders(P.lv).map((b) => b.x);
+    for (const [dx, dz] of [[3.5, 1.5], [-3.5, 1.5], [3.5, -1.5], [-3.5, -1.5], [0, 3], [0, -3], [5, 0], [-5, 0]]) {
+      const x = P.x + dx, z = P.z + dz; if (x < xa + 0.5 || x > xb - 0.5 || z < z0 - 9.8 || z > z0 + 6.8 || bs.some((bx) => Math.abs(bx - x) < 1.2)) continue;
+      if (obstacles(P.lv, x).every(([ox, oz, r]) => Math.hypot(ox - x, oz - z) > r + 0.6)) return [x, z];
+    }
+    return null;
+  }
+  function evStart(k) {
+    const sameLv = (i) => (LVL(i) === P.lv ? 3 : 1); let e = null;
+    if (k === 'cave') {
+      const ms = evMines((i) => hbActive(i) || lvOf(i, 'eb') > 0); if (!ms.length) return false;
+      const i = pickW(ms, sameLv), hb = hbActive(i), x = hb ? CX(i) - 12 : CX(i) + L.beltX0 + 5, z = CZ(i) + (hb ? L.hbZ : L.beltZ);
+      e = { k, i, hb, x, z, lv: LVL(i), fx: { x, z, r: 0.6, broken: true, fix: 0, rubble: true, side: hb ? -1 : 1 } };
+      e.m = M.rubble(); e.m.g.position.set(x, 0.44, z); e.m.g.rotation.y = Math.random() * 6; LG[e.lv].add(e.m.g);
+      if (e.lv === P.lv) { for (let q = 0; q < 14; q++) dust(x + rr(1.2), 0.8 + Math.random(), z + rr(0.8), 1, 0x8a7a6a); sfxAt('crash', x, z, 3); }
+      toast('Einsturz! Geröll blockiert das ' + (hb ? 'Hauptband' : 'Erzband') + ' der ' + ZN[i].name + '-Mine.');
+    } else if (k === 'gas') {
+      const ms = evMines((i) => Object.keys(R[i].mach).length >= 3); if (!ms.length) return false;
+      const i = pickW(ms, sameLv), [x, z] = W(i, 6.5, 1.4);
+      e = { k, i, x, z, lv: LVL(i), fix: 0 }; e.m = M.vent(); e.m.g.position.set(x, 0, z); LG[e.lv].add(e.m.g);
+      toast('Grubengas in der ' + ZN[i].name + '-Mine! Die Maschinen laufen nur noch langsam – stell dich auf den Lüfter-Schacht.'); sfx('gas');
+    } else if (k === 'inv') {
+      const sp = invSpot(); if (!sp) return false;
+      e = { k, x: sp[0], z: sp[1], lv: P.lv, pay: invPay(), paid: false }; e.m = M.investor(); e.m.g.position.set(sp[0], 0, sp[1]); LG[e.lv].add(e.m.g);
+      for (let q = 0; q < 10; q++) dust(sp[0] + rr(0.8), 0.3 + Math.random() * 0.8, sp[1] + rr(0.8), 1, 0xd8d0c0); spark(sp[0], 1.6, sp[1], 8, 0xffe082);
+      toast('Ein Investor ist zu Besuch – geh zu ihm!'); sfx('fanfare');
+    } else { e = { k }; toast('Goldrausch! 45 Sekunden lang sind alle Verkaufspreise doppelt so hoch.'); sfx('fanfare'); }
+    e.t = 0; e.dur = EVDUR[k]; e.done = false; EV.cur = e; toastT = 4.5; return true;
+  }
+  // how: true = gelöst (Spieler, Roboter, Lüfter), false = Zeit abgelaufen
+  function evEnd(how, msg) {
+    const e = EV.cur; if (!e || e.done) return; e.done = true; e.out = { cave: 0.5, gas: 2.5, inv: 2.6, gold: 0 }[e.k];
+    if (e.fx) e.fx.broken = false;
+    if (e.k === 'cave') { if (e.lv === P.lv) { for (let q = 0; q < 12; q++) dust(e.x + rr(1), 0.6, e.z + rr(0.6), 1, 0x8a7a6a); sfxAt('clank', e.x, e.z, 1.2); } msg = msg || (how ? 'Geröll weggeräumt – das Band läuft wieder.' : 'Das Geröll ist von selbst abgerutscht – das Band läuft wieder.'); }
+    else if (e.k === 'gas') msg = msg || (how ? 'Der Lüfter saugt das Gas ab – alles läuft wieder normal.' : 'Das Grubengas hat sich verzogen.');
+    else if (e.k === 'inv') { msg = msg || 'Der Investor ist wieder gegangen.'; e.away = Math.atan2(e.x - P.x, e.z - P.z); }
+    else msg = 'Der Goldrausch ist vorbei.';
+    toast(msg);
+  }
+  function evDrop() { const e = EV.cur; if (!e) return; if (e.fx) e.fx.broken = false; if (e.m) e.m.g.parent.remove(e.m.g); EV.cur = null; EV.gap = 45; }
+  function stepEvents(dt) {
+    const e = EV.cur; EV.next -= dt; EV.gap -= dt; // der Abstand zählt von Start zu Start
+    if (e) {
+      e.t += dt;
+      if (e.done) {
+        e.out -= dt;
+        if (e.k === 'inv' && e.m) { e.x += Math.sin(e.away) * 2.4 * dt; e.z += Math.cos(e.away) * 2.4 * dt; e.m.g.position.set(e.x, 0, e.z); e.m.g.rotation.y = e.away; }
+        if (e.out <= 0) evDrop(); return;
+      }
+      if (e.t >= e.dur) return evEnd(false);
+      const near = (r) => P.lv === e.lv && Math.hypot(P.x - e.x, P.z - e.z) < r;
+      if (e.k === 'cave' && near(1.75)) { // Geröll wegräumen: daneben stehen (der Roboter der Mine hilft mit)
+        e.fx.fix += dt / 2.5; P.work = true; if (!P.walk) P.ang = Math.atan2(e.x - P.x, e.z - P.z); if (Math.random() < dt * 6) dust(e.x + rr(0.8), 0.7, e.z + rr(0.5), 1, 0x8a7a6a);
+      }
+      if (e.k === 'cave' && e.fx.fix >= 1) evEnd(true);
+      if (e.k === 'gas') { const on = P.lv === e.lv && Math.abs(P.x - e.x) < 0.85 && Math.abs(P.z - e.z) < 0.85; e.fix = on ? e.fix + dt / 2 : Math.max(0, e.fix - dt * 0.5); if (e.fix >= 1) evEnd(true); }
+      if (e.k === 'inv' && near(1.8) && !e.paid) {
+        e.paid = true; earn(e.pay, e.x, e.z, P); sold(e.pay, false); sfx('unlock');
+        evEnd(true, 'Der Investor ist begeistert und zahlt dir ' + fmt(e.pay) + ' – fünf Minuten Einnahmen auf einmal!');
+      }
+      return;
+    }
+    // Planer
+    if (EV.next > 0 || EV.gap > 0 || uiOpen || LIFT.ride || S.tut < 9) return;
+    let n = 0; for (const z of S.z) for (const k in z.lv) if (z.lv[k] > 0 && k !== 'o1') n++; if (n < 5) { EV.next = 30; return; }
+    const opts = EVW.filter(([k]) => evOk[k]()); if (!opts.length) { EV.next = 60; return; }
+    EV.next = evStart(pickW(opts, (o) => o[1])[0]) ? 300 + Math.random() * 180 : 20;
+  }
+  // Ziel für den Hinweis-Pfeil
+  function evTarget() {
+    const e = EV.cur; if (!e || e.done || e.k === 'gold' || e.lv !== P.lv) return null;
+    return e.k === 'cave' ? [e.x, e.z + e.fx.side * 1.2] : [e.x, e.z];
+  }
+  // Banner unten mit Icon, Text und Restzeit
+  let evKey = '';
+  function evBanner() {
+    const e = EV.cur, el = $('evBan'); if (!e || e.done) { if (evKey) { el.classList.add('hidden'); evKey = ''; } return; }
+    const left = e.dur - e.t, nm = e.i != null ? 'der ' + ZN[e.i].name + '-Mine' : '';
+    const T = e.k === 'cave' ? ['rubble', '#ff8a50', 'Einsturz in ' + nm + '!', (e.hb ? 'Geröll blockiert das Hauptband' : 'Geröll blockiert das Erzband') + ' – stell dich daneben und räum es weg' + (R[e.i].robot ? ' (oder der Roboter kommt)' : '') + '. Sonst räumt es sich in ' + fmtT(left) + ' selbst.']
+      : e.k === 'gas' ? ['gas', '#9ccc65', 'Grubengas in ' + nm + '!', 'Die Maschinen dort laufen nur mit 40 %. Stell dich auf den Lüfter-Schacht – sonst verzieht es sich in ' + fmtT(left) + '.']
+      : e.k === 'inv' ? ['investor', '#ffd54f', 'Ein Investor ist da!', 'Geh zu ihm: Er zahlt dir ' + fmt(e.pay) + ' (fünf Minuten Einnahmen). Er wartet noch ' + fmtT(left) + '.']
+      : ['gold', '#ffc400', 'Goldrausch!', 'Alle Verkaufspreise ×2 – noch ' + fmtT(left) + '.'];
+    if (evKey !== e.k) { evKey = e.k; el.style.setProperty('--evc', T[1]); $('evIco').innerHTML = svgI(T[0], 2.2); $('evT').textContent = T[2]; el.classList.remove('hidden'); }
+    $('evS').textContent = T[3]; $('evBar').style.width = (Math.max(0, left / e.dur) * 100).toFixed(1) + '%';
+  }
+
   // ---------- Forschungslabor: dauerhafte Boni, kostet Geld und Zeit (läuft auch offline weiter) ----------
   // Knoten: [id, Name, Tier, Vorgänger, Icon]; je Knoten 3 Stufen, immer nur ein Projekt gleichzeitig, bleibt beim Börsengang
   const RB = [
@@ -1202,7 +1308,7 @@
 
   // ---------- Effekte ----------
   const floats = [], bursts = [];
-  function addFloat(t, x, y, z, c) { floats.push({ t, x, y, z, c, life: 1.2 }); if (floats.length > 30) floats.shift(); }
+  function addFloat(t, x, y, z, c) { if (c === '#ffe082' && goldM() > 1) c = '#ffc400'; floats.push({ t, x, y, z, c, life: 1.2 }); if (floats.length > 30) floats.shift(); }
   function fxBurst(x, z) { for (let k = 0; k < 16; k++) { const a = (k / 16) * Math.PI * 2; bursts.push({ x, y: 0.4, z, vx: Math.cos(a) * 3, vy: 4 + Math.random() * 2, vz: Math.sin(a) * 3, life: 0.9, c: ['#ffe082', '#81c784', '#64b5f6', '#ffffff'][k % 4] }); } }
   const rr = (a) => (Math.random() - 0.5) * a;
   const hex = (h) => [((h >> 16) & 255) / 255, ((h >> 8) & 255) / 255, (h & 255) / 255];
@@ -1228,6 +1334,11 @@
       if (i === 0 && R[0].gen && pr(0.08)) { const gp = R[0].gen.g.position; smoke(gp.x - 0.5, 1.55, gp.z - 0.2, 0.25, 0.5); }
     }
     if (P.lv === 1) for (const [x, z] of lavaSpots) if (Math.abs(x - camT.x) < 22 && pr(0.05)) ember(x + rr(2), 0.1, z + rr(1));
+    const ev = EV.cur;
+    if (ev && ev.k === 'gas' && ev.lv === P.lv) { const r = R[ev.i];
+      if (!ev.done && Math.abs(r.cx - camT.x) < 40) for (let q = 0; q < 3; q++) if (pr(0.35)) PS.emit({ x: r.cx + rr(24), y: 0.2 + Math.random() * 1.3, z: r.cz - 2.5 + rr(13), vx: rr(0.3), vy: 0.04 + Math.random() * 0.1, vz: rr(0.3), drag: 0.2, life: 4 + Math.random() * 3, s0: 1.2, s1: 3.2, r: 0.45, gg: 0.85, b: 0.3, a: 0.2 });
+      if (ev.done || ev.fix > 0) for (let q = 0; q < 2; q++) if (pr(0.6)) PS.emit({ x: ev.x + 0.62 + rr(0.2), y: 2.3, z: ev.z - 0.62 + rr(0.2), vx: rr(0.4), vy: 2.5 + Math.random(), vz: rr(0.4), drag: 0.6, life: 1.2, s0: 0.3, s1: 1.2, r: 0.6, gg: 0.9, b: 0.5, a: 0.3 }); }
+    if (goldM() > 1) for (let q = 0; q < 2; q++) if (pr(0.5)) PA.emit({ x: camT.x + rr(26), y: 0.4 + Math.random() * 4, z: camT.z + rr(16), vx: rr(0.2), vy: 0.6 + Math.random() * 0.5, vz: rr(0.2), drag: 0.5, life: 1 + Math.random(), s0: 0.13, s1: 0.02, r: 1, gg: 0.8, b: 0.25 });
   }
 
   // ---------- Hinweise und Tutorial ----------
@@ -1249,6 +1360,7 @@
     let best = null, bd = 1e9;
     for (let i = 0; i < NZ; i++) { const r = R[i]; if (r.lv !== P.lv || !r.built) continue; for (const k in r.mach) { const e = r.mach[k]; if (e.broken && !(r.robot && r.robot.tgt === e)) { const d = Math.hypot(e.x - P.x, e.z - P.z); if (d < bd) { bd = d; best = [e.x, e.z]; } } } }
     if (best) return bd > 3 ? best : null;
+    { const et = evTarget(); if (et) return Math.hypot(et[0] - P.x, et[1] - P.z) > 2.2 ? et : null; }
     // Auftrag: Kisten von der Ablage holen bzw. zum LKW bringen
     if (S.ctr.cur && CTR.built && P.lv === 0 && (P.x < -12.5 || CTR.carry.length)) {
       let t = null;
@@ -1299,6 +1411,9 @@
     else if (k === 'horn') { tone(311, 0.7, 'sawtooth', v(0.06)); tone(392, 0.7, 'sawtooth', v(0.05)); }
     else if (k === 'lift') { tone(160, 1.0, 'sawtooth', v(0.04), 0, null, 90); tone(1046, 0.4, 'sine', v(0.08), 0.9); }
     else if (k === 'beep') tone(1046, 0.22, 'square', v(0.045));
+    else if (k === 'crash') { noise(0.9, v(0.4), 180); noise(0.5, v(0.2), 900, 0.05); tone(70, 0.8, 'sawtooth', v(0.06), 0, null, 40); }
+    else if (k === 'gas') { noise(1.4, v(0.12), 2600); tone(220, 0.5, 'sine', v(0.05), 0.1, null, 160); }
+    else if (k === 'fanfare') [523, 659, 784, 1047, 1319].forEach((f, j) => tone(f, 0.22, 'triangle', v(0.1), j * 0.09));
     else if (k === 'flap') { noise(0.07, v(0.16), 900); tone(260, 0.09, 'triangle', v(0.07)); tone(1568, 0.06, 'sine', v(0.04), 0.02); }
   }
   function sfxAt(k, x, z, boost = 1) { const d = Math.hypot(x - P.x, z - P.z); if (d > 22) return; const v = Math.pow(1 - d / 22, 2) * boost; if (v > 0.03) sfx(k, v); }
@@ -1390,6 +1505,7 @@
       ${row(sm('dvPow', 'Strom unendlich: ' + (devPow ? 'an' : 'aus'), devPow) + sm('dvBrk', 'Panne auslösen') + sm('dvFix', 'Alles reparieren'))}
       ${row(sm('dvRes', 'Forschung fertig') + sm('dvResAll', 'Alles erforscht'))}
       ${row(sm('dvCtr', 'Auftrag sofort') + sm('dvCtrFull', 'LKW sofort voll'))}
+      ${row(sm('dvEvC', 'Einsturz') + sm('dvEvG', 'Grubengas') + sm('dvEvI', 'Investor') + sm('dvEvR', 'Goldrausch') + sm('dvEvX', 'Ereignis aus'))}
       ${row(sm('dvUpMax', 'Büro max') + sm('dvAkt', '+5 Aktien') + sm('dvIpo', 'Börsengang') + sm('dvOff', 'Offline-Fenster'))}
       ${btn('dvReset', 'Test-Spielstand zurücksetzen')}`;
     const on = (id, f) => { const e = $(id); if (e) e.onclick = () => { f(); sfx('up'); renderDev(); }; };
@@ -1409,6 +1525,8 @@
     on('dvCtr', () => { if (!BAHN.built) return toast('Erst den Bahnhof bauen.'); if (!lvOf(0, 'ctr')) buy(0, slot(0, 'ctr'));
       if (!S.ctr.cur) { if (!S.ctr.offers.length) S.ctr.offers.push(genOffer(1) || { sz: 1, items: [{ p: 0, need: 40, got: 0 }], v: 40 * ZN[0].val, rush: 240 }); ctrAccept(0); }
       Object.assign(CTR.tr, { st: 'park', x: CT.park, door: 1, ld: S.ctr.cur.ld }); });
+    const evF = (k) => { evDrop(); EV.gap = 0; if (!evStart(k)) toast('Geht gerade nicht (dafür fehlt noch etwas).'); closePanel(); };
+    on('dvEvC', () => evF('cave')); on('dvEvG', () => evF('gas')); on('dvEvI', () => evF('inv')); on('dvEvR', () => evF('gold')); on('dvEvX', () => evDrop());
     on('dvCtrFull', () => { const cur = S.ctr.cur; if (!cur) return; for (const it of cur.items) { while (cur.ld.length < 40 && it.got < it.need) { it.got += Math.max(1, Math.ceil(it.need / 4)); cur.ld.push(it.p); } it.got = it.need; } ctrFinish(); });
     on('dvUpMax', () => { for (const u of UPS) S.up[u.k] = u.max; });
     on('dvAkt', () => (S.aktien += 5));
@@ -1531,6 +1649,7 @@
       stepTrains(dt, f);
       stepMail(dt);
       stepCtr(dt);
+      stepEvents(dt);
       simT += dt;
     }
     rateT += dt; if (rateT >= 1) { S.rate = S.rate * 0.97 + (autoAcc / rateT) * 0.03; autoAcc = 0; rateT = 0; }
@@ -1620,6 +1739,7 @@
     if (LIFT.built) { const m = P.lv ? LIFT.m1 : LIFT.m0, rd = LIFT.ride; const cy = rd ? (P.lv === rd.to ? Math.max(0, 1 - rd.t) * 0 : 0) : 0; m.p.cage.position.y = 0.2 + cy; m.st.work = !!rd || LIFT.q.length > 0; for (const w of m.p.all.wheel || []) w.rotation.x += (m.st.work ? 3 : 0) * dt; m.p.clift.position.y = 0.2 + (P.lv === 1 && LIFT.q.length ? Math.abs(Math.sin(simT * 1.2)) * 2.6 : 0); TM.animate(m, dt, now);
       if (LIFT.q.length && P.lv === 1) items.add('crate', 110.95, 0.6 + m.p.clift.position.y, 74.9, 0, 0.75); }
     renderCtr(dt, now);
+    { const e = EV.cur; if (e && e.m && e.lv === P.lv) { const m = e.m; if (e.k === 'gas') m.st.work = e.done || e.fix > 0; else if (e.k === 'inv') { m.st.work = e.done; if (!e.done) m.g.rotation.y += ((((Math.atan2(P.x - e.x, P.z - e.z) - m.g.rotation.y + Math.PI * 3) % (Math.PI * 2)) - Math.PI) * Math.min(1, dt * 5)); } TM.animate(m, dt, now); } }
     // Geldpakete im Rohrpost-Netz
     for (const m of MAIL) { const pa = pathOf(m.key); for (let b = 0; b < m.n; b++) { const d = m.d - b * 0.42; if (d < 0 || d >= pa.len) continue; const q = pathPos(pa, d); if (q && q.lv === P.lv && Math.abs(q.x - camT.x) < 36) items.add('cash', q.x, q.y, q.z, q.ry, 0.55); } }
     // Kassierer: zählt, solange Geld ankommt, sonst schaut er zum Spieler
@@ -1661,6 +1781,7 @@
       if (resOpen) { drawResBar(); $('r-money').textContent = fmt(S.money); if (hudT % 30 === 0) drawResCard(); } }
     { const cu = S.ctr.cur; $('ctrChip').classList.toggle('hidden', !cu); if (cu) { let a = 0, b = 0; for (const it of cu.items) { a += Math.min(it.got, it.need); b += it.need; } $('ctrT').textContent = Math.floor((a / b) * 100) + ' %'; }
       if (ctrOpen && hudT % 30 === 0) tickContract(); }
+    evBanner();
     const tip2 = $('tip'); if (S.tut < 6 && !uiOpen && P.lv === 0) { tip2.textContent = TUT[S.tut]; tip2.classList.remove('hidden'); } else tip2.classList.add('hidden');
     $('fade').style.opacity = LIFT.ride ? (LIFT.ride.t < 0.6 ? LIFT.ride.t / 0.6 : Math.max(0, 1 - (LIFT.ride.t - 0.6) / 0.7)) : 0;
     if (uiOpen && (tab === 'up' || tab === 'strom') && !$('panel').classList.contains('hidden') && hudT % 30 === 0) renderPanel();
@@ -1681,6 +1802,10 @@
         ctx.save(); ctx.translate(sx, sy); ctx.scale(pul, pul); ctx.fillStyle = '#c62828'; ctx.beginPath(); ctx.arc(0, 0, 17, 0, 7); ctx.fill(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 3; ctx.stroke(); ctx.translate(-11, -11); ctx.scale(22 / 24, 22 / 24); ctx.strokeStyle = '#fff'; ctx.lineWidth = 2.4; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.stroke(new Path2D(TM.ICON.wrench)); ctx.restore();
         if (e.fix > 0) { ctx.strokeStyle = '#9fe8a0'; ctx.lineWidth = 5; ctx.beginPath(); ctx.arc(sx, sy, 23, -Math.PI / 2, -Math.PI / 2 + e.fix * Math.PI * 2); ctx.stroke(); } } }
     if (CTR.built && P.lv === 0 && camT.x < 0 && !S.ctr.cur && S.ctr.offers.length) bubble(CT.off[0], 4.9, CT.off[1], 'clip', '#e0782a');
+    { const e = EV.cur; if (e && !e.done && e.k !== 'gold' && e.lv === P.lv && Math.abs(e.x - camT.x) < 30) {
+      const y = e.k === 'cave' ? 2.3 : e.k === 'gas' ? 3.0 : 2.5, f = e.k === 'cave' ? e.fx.fix : e.k === 'gas' ? e.fix : 0;
+      bubble(e.x, y, e.z, e.k === 'cave' ? 'rubble' : e.k === 'gas' ? 'fan' : 'investor', e.k === 'cave' ? '#d84315' : e.k === 'gas' ? '#43a047' : '#c9a24a');
+      if (f > 0) { const [sx, sy, ok] = toScreen(e.x, y, e.z); if (ok) { ctx.strokeStyle = '#9fe8a0'; ctx.lineWidth = 5; ctx.beginPath(); ctx.arc(sx, sy, 23, -Math.PI / 2, -Math.PI / 2 + Math.min(1, f) * Math.PI * 2); ctx.stroke(); } } } }
     if (bagCount() >= cap()) { const [sx, sy] = toScreen(P.x, 3.0, P.z); ctx.font = '700 15px Fredoka, sans-serif'; ctx.fillStyle = '#fff'; ctx.strokeStyle = 'rgba(0,0,0,.5)'; ctx.lineWidth = 4; ctx.strokeText('VOLL', sx, sy); ctx.fillText('VOLL', sx, sy); }
     const tg = !uiOpen && !LIFT.ride && hintTarget();
     if (tg) {
@@ -1726,6 +1851,6 @@
   applyQ(true);
   if (GALLERY) { gallery(); return; }
   initWorld();
-  if (DBG) window.__t = { get S() { return S; }, P, R, CR, BAHN, LIFT, PW, TRAIN, HOCH, FLYC, RESV, MAIL, NET, KASSE, PAYP, pathOf, rs, RN, openResearch, rStart, CTR, CT, ctrAccept, ctrCancel, genOffer, needOf, openContract, stepCtr, flapTake, dbg: { slotCost, slotReady, SLOTS, SEQ, CX, CZ, LVL, L, UPS, upCost, GATE, ZN, priceM, spd, cap, U, maxed }, hbSpeed, maxed, get TS() { return TS; }, set TS(v) { TS = v; }, beltOff: TM.beltOffset, saveLocal, saveCloud, give: (n) => { S.money += n; }, set tut(v) { S.tut = v; }, buy: (i, k) => buy(i, slot(i, k)), slot, ipo: doIpo, aktTotal, setLevel, breakDown, camT, lvOf, renderer, scene, get Q() { return Q; }, get simT() { return simT; } };
+  if (DBG) window.__t = { get S() { return S; }, P, R, CR, BAHN, LIFT, PW, TRAIN, HOCH, FLYC, RESV, MAIL, NET, KASSE, PAYP, pathOf, rs, RN, openResearch, rStart, CTR, CT, ctrAccept, ctrCancel, genOffer, needOf, openContract, stepCtr, flapTake, EV, evStart, evEnd, evDrop, stepEvents, priceM, dbg: { slotCost, slotReady, SLOTS, SEQ, CX, CZ, LVL, L, UPS, upCost, GATE, ZN, priceM, spd, cap, U, maxed }, hbSpeed, maxed, get TS() { return TS; }, set TS(v) { TS = v; }, beltOff: TM.beltOffset, saveLocal, saveCloud, give: (n) => { S.money += n; }, set tut(v) { S.tut = v; }, buy: (i, k) => buy(i, slot(i, k)), slot, ipo: doIpo, aktTotal, setLevel, breakDown, camT, lvOf, renderer, scene, get Q() { return Q; }, get simT() { return simT; } };
   requestAnimationFrame(frame);
 })();
