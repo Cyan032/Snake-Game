@@ -35,9 +35,10 @@
     rock: [-1.5, 1, 3.5, 6, 8.5, 11], rockZ: -8.6, hopZ: -7.25, armX: [-0.25, 4.75, 9.75], armZ: -6.45,
     beltZ: -5.6, beltX0: -4.1, beltX1: 11.9, o1: [-5.6, -7.0], o2: [-9.9, -7.2], trich: [-5.4, -4.1], pal: [-8.1, -3.9],
     oarm: [-9.9, -4.2], rutX: -11.2, rutZ0: -3.5, rutZ1: 3.7, dock: [-11.0, 4.7], kasse: [-6.2, 4.8], tube: [-7.75, 4.8],
-    hbZ: 8.0, loreZ: 9.7, station: [2.2, 6.0], gate: [11.4, 1.8], buero: [9.4, 5.6], bueroPad: [4.7, 5.9], gen: [11.6, 3.4], spawn: [2, 1.5], lab: [-27.5, -1.3], labPad: [-27.5, 2.15], labBuy: [-23.2, 2.4],
+    hbZ: 8.0, loreZ: 9.7, station: [2.2, 6.0], gate: [11.4, 1.8], buero: [9.4, 5.6], bueroPad: [4.7, 5.9], gen: [11.6, 3.4], spawn: [2, 1.5], lab: [-27.5, -1.3], labPad: [-27.5, 2.15], labBuy: [-23.2, 2.4], ctrBuy: [-33.4, -4.7],
   };
   const LABBASE = 20000; // Forschungslabor (Kohle-Mine, steht in der Bahnhofshalle)
+  const CTRBASE = 40000; // Auftragsbüro mit Sortier-Klappen (Kohle-Mine, steht in der Bahnhofshalle)
   // Kauf-Felder: ein Feld pro Maschine (erst bauen, dann Stufe 2–5)
   function slotsOf(i) {
     const s = [];
@@ -45,7 +46,7 @@
     s.push({ k: 'eb', kind: 'eb', name: 'Erzband', icon: 'belt', base: 120, max: 1, pad: [2.25, -1.0] });
     L.armX.forEach((x, k) => s.push({ k: 'a' + k, kind: 'arm', idx: k, name: 'Greifarm ' + (k + 1), icon: 'arm', base: 150 * Math.pow(1.6, k), max: 5, pad: [x, -1.0] }));
     s.push({ k: 'o1', kind: 'oven', idx: 0, name: ZN[i].mach, icon: 'factory', base: 150, max: 5, pad: [-5.6, -1.0] });
-    if (i === 0) s.push({ k: 'kw', kind: 'kw', name: 'Kraftwerk', icon: 'plant', base: 350, max: 5, pad: [-9.4, -1.0] }, { k: 'lab', kind: 'lab', name: 'Forschungslabor', icon: 'flask', base: LABBASE, max: 5, pad: L.labBuy });
+    if (i === 0) s.push({ k: 'kw', kind: 'kw', name: 'Kraftwerk', icon: 'plant', base: 350, max: 5, pad: [-9.4, -1.0] }, { k: 'lab', kind: 'lab', name: 'Forschungslabor', icon: 'flask', base: LABBASE, max: 5, pad: L.labBuy }, { k: 'ctr', kind: 'ctr', name: 'Auftragsbüro', icon: 'truck', base: CTRBASE, max: 5, pad: L.ctrBuy });
     else s.push({ k: 'o2', kind: 'oven', idx: 1, name: '2. ' + ZN[i].mach, icon: 'factory', base: 900, max: 5, pad: [-9.4, -1.0] });
     s.push({ k: 'oa', kind: 'oarm', name: 'Ausgabe-Arm', icon: 'arm', base: 300, max: 5, pad: [-9.2, 1.7] });
     s.push({ k: 'rp', kind: 'rp', name: 'Rohrpost', icon: 'tube', base: 400, max: 1, pad: [-6.2, 2.4] });
@@ -71,7 +72,7 @@
   // Forschungs-Werte, die mehrfach gebraucht werden
   const hopCap = () => HOPCAP + 5 * rs('b_hop'), palCap = () => 150 + 50 * rs('v_pal'), ebV = () => 1.6 * (1 + 0.1 * rs('l_eb'));
   const kwOut = (kl) => KWOUT[kl - 1] * (1 + 0.1 * rs('v_kw')), notP = () => NOT + 10 * rs('t_gen');
-  const powOf = (i, kind, l) => { const m = LVL(i) ? 3 : 1; switch (kind) { case 'drill': return [4, 6, 9, 13, 18][l - 1] * m; case 'arm': case 'oarm': return [2, 3, 4, 5, 6][l - 1] * m; case 'eb': return 2 * m; case 'rp': return 1; case 'robot': return 2 + l; case 'hb': return 5 + (i === 0 ? 10 + 5 * (l - 1) : 0); case 'lab': return 10 + 5 * (l - 1); default: return 0; } };
+  const powOf = (i, kind, l) => { const m = LVL(i) ? 3 : 1; switch (kind) { case 'drill': return [4, 6, 9, 13, 18][l - 1] * m; case 'arm': case 'oarm': return [2, 3, 4, 5, 6][l - 1] * m; case 'eb': return 2 * m; case 'rp': return 1; case 'robot': return 2 + l; case 'hb': return 5 + (i === 0 ? 10 + 5 * (l - 1) : 0); case 'lab': return 10 + 5 * (l - 1); case 'ctr': return 5 + 2 * (l - 1); default: return 0; } };
   const UPS = [
     { k: 'cap', name: 'Rucksack', icon: 'bag', base: 80, g: 1.75, max: 25, d: (l) => `Trägt ${8 + 4 * l} → ${8 + 4 * (l + 1)} Teile` },
     { k: 'spd', name: 'Laufschuhe', icon: 'shoe', base: 100, g: 1.8, max: 20, d: (l) => `Tempo +${7 * l} % → +${7 * (l + 1)} %` },
@@ -85,7 +86,7 @@
   // ---------- Spielstand ----------
   const fresh = (keep) => ({
     v: 2, _t: Date.now(), money: 0, life: keep ? keep.life : 0, aktien: keep ? keep.aktien : 0, ipo: keep ? (keep.ipo || 0) + 1 : 0,
-    up: { off: keep ? keep.up.off || 0 : 0 }, tut: keep ? 9 : 0, tips: keep ? keep.tips || 0 : 0, pos: [L.spawn[0], L.spawn[1]], plv: 0, rate: 0, bag: {}, res: keep && keep.res ? keep.res : { r: {}, cur: null },
+    up: { off: keep ? keep.up.off || 0 : 0 }, tut: keep ? 9 : 0, tips: keep ? keep.tips || 0 : 0, pos: [L.spawn[0], L.spawn[1]], plv: 0, rate: 0, bag: {}, res: keep && keep.res ? keep.res : { r: {}, cur: null }, ctr: { offers: [], cur: null, done: 0, offT: 0, rt: {} },
     z: ZN.map((zn, i) => ({ u: i === 0 ? 1 : 0, lv: { o1: 1 }, paid: {}, hop: [0, 0, 0, 0, 0, 0], inA: 0, inP: 0, outA: 0, outP: 0, dk: {}, dkA: 0, cash: 0, bunk: 0 })),
   });
   let S = fresh();
@@ -109,7 +110,7 @@
   // ---------- 3D-Grundlagen ----------
   const cv = $('cv3'), ov = $('ov'), ctx = ov.getContext('2d');
   const renderer = new T3.WebGLRenderer({ canvas: cv, antialias: true });
-  renderer.shadowMap.enabled = true; renderer.shadowMap.type = T3.PCFSoftShadowMap;
+  renderer.shadowMap.enabled = true; renderer.shadowMap.type = T3.PCFSoftShadowMap; renderer.localClippingEnabled = true;
   const scene = new T3.Scene(); scene.background = new T3.Color(0x0e0c0b); scene.fog = new T3.Fog(0x0e0c0b, 26, 58);
   const camera = new T3.PerspectiveCamera(42, 1, 0.5, 220);
   const hemi = new T3.HemisphereLight(0xffe6c4, 0x2a2018, 0.72); scene.add(hemi);
@@ -138,10 +139,11 @@
   // ---------- Höhle (Wände, Boden, Gleise) ----------
   function mergeRocks(list, rnd) {
     const B = { r: new T3.DodecahedronGeometry(1, 0), c: new T3.ConeGeometry(0.5, 1, 7).toNonIndexed(), b: new T3.BoxGeometry(1, 1, 1).toNonIndexed() };
-    let n = 0; for (const it of list) n += B[it[0]].attributes.position.count;
+    let n = 0; for (const it of list) if (it[0]) n += B[it[0]].attributes.position.count;
     const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), col = new Float32Array(n * 3);
     const m4 = new T3.Matrix4(), nm = new T3.Matrix3(), q = new T3.Quaternion(), e = new T3.Euler(), v = new T3.Vector3(), c = new T3.Color(); let o = 0;
     for (const [t, x, y, z, sx, sy, sz, ry, cc] of list) {
+      if (!t) { rnd(); continue; } // ausgelassener Fels: Zufallswert trotzdem verbrauchen
       const g = B[t], P2 = g.attributes.position, N2 = g.attributes.normal; m4.compose(v.set(x, y, z), q.setFromEuler(e.set(0, ry, 0)), new T3.Vector3(sx, sy, sz)); nm.getNormalMatrix(m4); c.setHex(cc);
       const sh = 0.85 + rnd() * 0.3;
       for (let k = 0; k < P2.count; k++, o++) { v.fromBufferAttribute(P2, k).applyMatrix4(m4); pos.set([v.x, v.y, v.z], o * 3); v.fromBufferAttribute(N2, k).applyMatrix3(nm).normalize(); nor.set([v.x, v.y, v.z], o * 3); col.set([c.r * sh, c.g * sh, c.b * sh], o * 3); }
@@ -153,13 +155,14 @@
     let seed = 11 + lv * 7; const rnd = () => ((seed = (seed * 9301 + 49297) % 233280) / 233280);
     const z0 = LZ[lv], items2 = [], RC = lv ? [0x2a2626, 0x332c2a, 0x231f1e, 0x2e2725] : [0x3a332d, 0x433a32, 0x4a4038, 0x362f2a];
     const x0 = lv ? 101.5 : -41, x1 = lv ? 198 : 131;
-    const rock = (x, z, h, w) => items2.push(['r', x, h * 0.45, z, w * (0.8 + rnd() * 0.5), h, w * (0.8 + rnd() * 0.5), rnd() * 6, RC[Math.floor(rnd() * 4)]]);
+    const rock = (x, z, h, w, hide) => items2.push([hide ? '' : 'r', x, h * 0.45, z, w * (0.8 + rnd() * 0.5), h, w * (0.8 + rnd() * 0.5), rnd() * 6, RC[Math.floor(rnd() * 4)]]);
     const wallX = (a, b, z, hMin, hMax, step = 1.5, skip) => { for (let x = a; x <= b; x += step * (0.8 + rnd() * 0.4)) { if (skip && skip(x)) continue; rock(x, z + (rnd() - 0.5) * 0.8, hMin + rnd() * (hMax - hMin), 1.1 + rnd() * 0.6); } };
-    const wallZ = (x, a, b, hMin, hMax, gaps = []) => { for (let z = a; z <= b; z += 1.4 * (0.8 + rnd() * 0.4)) { if (gaps.some(([g0, g1]) => z - z0 > g0 && z - z0 < g1)) continue; rock(x + (rnd() - 0.5) * 0.6, z, hMin + rnd() * (hMax - hMin), 1 + rnd() * 0.5); } };
+    // holes: Felsen werden berechnet, aber nicht gesetzt – so bleibt die Zufallsfolge (und damit der Rest der Höhle) gleich
+    const wallZ = (x, a, b, hMin, hMax, gaps = [], holes = []) => { for (let z = a; z <= b; z += 1.4 * (0.8 + rnd() * 0.4)) { if (gaps.some(([g0, g1]) => z - z0 > g0 && z - z0 < g1)) continue; rock(x + (rnd() - 0.5) * 0.6, z, hMin + rnd() * (hMax - hMin), 1 + rnd() * 0.5, holes.some(([g0, g1]) => z - z0 > g0 && z - z0 < g1)); } };
     wallX(x0, x1, z0 - 12, 2.4, 4.5); wallX(x0 - 2, x1 + 2, z0 - 14, 4.5, 8, 1.9); wallX(x0 - 2, x1 + 2, z0 - 16.5, 6, 10, 2.4);
     wallX(x0, x1, z0 + 11.9, 0.6, 1.3, 1.3);
     // Seitenwände außen (mit Tunnel für Gleis und Band)
-    wallZ(x0, z0 - 12, z0 + 12, 2, 4.5, [[7.2, 11]]); wallZ(x0 - 2.3, z0 - 14, z0 + 12, 3, 6, [[7.2, 11]]);
+    wallZ(x0, z0 - 12, z0 + 12, 2, 4.5, [[7.2, 11]], lv ? [] : [[-3.4, 1.4]]); wallZ(x0 - 2.3, z0 - 14, z0 + 12, 3, 6, [[7.2, 11]]); // Ebene 1: LKW-Tunnel links
     wallZ(x1, z0 - 12, z0 + 12, 2, 4.5, [[7.2, 11]]); wallZ(x1 + 2.3, z0 - 14, z0 + 12, 3, 6, [[7.2, 11]]);
     // Innenwände zwischen Minen und Hallen: Durchgang in der Mitte, unten Öffnung für Band und Gleis
     const borders = lv ? [117, 143, 169] : [-13, 13, 39, 65, 91, 117];
@@ -232,6 +235,7 @@
       const rb = r.robot, nm = M.robot(l); if (rb) { P0.remove(rb.m.g); rb.m = nm; } else { const [x, z] = W(i, ...L.station); r.robot = { x, z, st: 'home', tgt: null, m: nm, ang: 0 }; } P0.add(r.robot.m.g); r.robot.m.g.position.set(r.robot.x, 0, r.robot.z); return null; }
     if (key === 'hb') { buildHB(i); return null; }
     if (key === 'lab') { const [x, z] = W(0, ...L.lab); const e = mEntry(0, 'lab', 'lab', x, z, 0, place(M.lab(l), x, z, P0)); buildLabPad(); return e; }
+    if (key === 'ctr') { buildCtr(); return null; }
     return null;
   }
   // Kohle-Weiche: Rohr vom Erzband-Ende über den Ofen in den Kraftwerks-Bunker
@@ -295,7 +299,7 @@
     for (let x = -37; x <= -17; x += 6.5) { box(g, 0.14, 3.0, 0.14, C.STEEL, x, 1.5, 5.7); box(g, 0.6, 0.08, 0.14, C.STEEL, x, 3.0, 5.9); TM.add(g, TM.geo('lampS', () => new T3.SphereGeometry(0.16, 8, 6)), new T3.MeshBasicMaterial({ color: 0xffe0a0 }), x, 2.88, 6.15); }
     box(g, 9, 3.2, 4, 0x6a5a4a, -27, 1.6, -7.5); box(g, 9.4, 0.3, 4.4, C.STEEL2, -27, 3.3, -7.5); for (let x = -30.5; x <= -23.5; x += 2.3) { box(g, 1.2, 1.0, 0.06, C.DARK, x, 1.9, -5.48); TM.add(g, TM.geo('winP', () => new T3.PlaneGeometry(1.0, 0.8)), new T3.MeshBasicMaterial({ color: 0xffd98a }), x, 1.9, -5.44); }
     box(g, 1.6, 2.2, 0.08, 0x3a2a1a, -27, 1.1, -5.46);
-    for (const [x, z, h] of [[-37, -2, 3], [-35.8, -2, 2], [-37, -0.8, 1], [-19, -3, 2], [-17.8, -3, 3]]) for (let k = 0; k < h; k++) box(g, 1.0, 0.8, 1.0, 0x8d6a42, x, 0.4 + k * 0.8, z);
+    for (const [x, z, h] of HALLOBS.slice(4).map(([x, z], k) => [x, z, [3, 2, 1, 2, 3][k]])) for (let k = 0; k < h; k++) box(g, 1.0, 0.8, 1.0, 0x8d6a42, x, 0.4 + k * 0.8, z);
     const sig = M.signal(); sig.g.position.set(-15.5, 0, 6.6); g.add(sig.g); BAHN.sig = sig;
     TM.signPost('Verladebahnhof', 'train', -20, 5.2, g);
     TM.bake(g);
@@ -323,12 +327,12 @@
     for (const k of SEQ) { const sl = slot(i, k); if (!sl || lvOf(i, k) > 0) continue; if (!slotReady(i, sl)) continue; if (shown < 2) { out.push(sl); shown++; } }
     const g = slot(i, 'gate'); if (g && !lvOf(i, 'gate') && (g.kind === 'gate' || lvOf(4, 'gate') === 0)) out.push(g);
     // Forschungslabor in der Bahnhofshalle: Bau-Feld sobald der Bahnhof steht, Stufen-Feld wenn man in der Halle ist
-    if (i === 0 && BAHN.built) { const sl = slot(0, 'lab'), l = lvOf(0, 'lab'); if (!l || (S.tut >= 6 && P.lv === 0 && P.x < -12.5 && l < sl.max)) out.push(sl); }
+    if (i === 0 && BAHN.built) for (const k of ['lab', 'ctr']) { const sl = slot(0, k), l = lvOf(0, k); if (!l || (S.tut >= 6 && P.lv === 0 && P.x < -12.5 && l < sl.max)) out.push(sl); }
     if (S.tut >= 6 && zoneOfP() === i) for (const sl of SLOTS[i]) { const l = lvOf(i, sl.k); if (l > 0 && l < sl.max) { const [x, z] = W(i, ...sl.pad); if (Math.hypot(x - P.x, z - P.z) < 8.5 || R[i].pads[sl.k]) out.push(sl); } }
     return out;
   }
   function slotReady(i, sl) {
-    if (sl.kind === 'lab') return BAHN.built;
+    if (sl.kind === 'lab' || sl.kind === 'ctr') return BAHN.built;
     if (sl.kind === 'hb') { if (i === 0) return true; if (i === 5) return lvOf(4, 'hb') > 0 && lvOf(4, 'gate') > 0; return lvOf(i - 1, 'hb') > 0; }
     return true;
   }
@@ -372,6 +376,7 @@
       toast(l > 1 ? sl.name + ' auf Stufe ' + l + ' ausgebaut' : sl.name + ' gebaut');
       if (l === 1) tipFor(sl.kind);
       if (sl.kind === 'hb' && i === 0) toast(l === 1 ? 'Hauptband und Verladebahnhof gebaut – die Produkte fahren jetzt mit +25 % zum Zug.' : 'Hauptband Stufe ' + l + ': alle Bänder ×' + String(HBMUL[l - 1]).replace('.', ',') + ' so schnell, der Bahnhof zahlt +' + Math.round((hbBonus(l) - 1) * 100) + ' %.');
+      if (sl.kind === 'ctr') toast(l === 1 ? 'Auftragsbüro gebaut – mit Sortier-Klappe am Hauptband. Nimm am Büro einen Auftrag an!' : 'Sortier-Klappe Stufe ' + l + ': erwischt ' + Math.round(FACC[l - 1] * 100) + ' % der passenden Kisten, eine alle ' + String(FCD[l - 1]).replace('.', ',') + ' s.');
       if (sl.kind === 'hb' && i === 5) toast('Hochband gebaut – die Kisten der Ebene 2 fahren jetzt über den Kisten-Aufzug und ein eigenes Band zum Bahnhof.');
     }
     const [x, z] = W(i, ...sl.pad); fxBurst(x, z); saveLocal();
@@ -415,13 +420,14 @@
     }
     if (lv === 0) {
       if (BAHN.built) for (const o of HALLOBS) if (Math.abs(o[0] - x) < 12) out.push(o);
+      if (CTR.built) ctrObs(out, x);
       if (lvOf(0, 'lab')) { const [lx, lz] = W(0, ...L.lab); for (const dx of [-1.6, 1.4]) if (Math.abs(lx + dx - x) < 12) out.push([lx + dx, lz, 2.0]); }
       if (HOCH.built) { for (const cx of HCOLS) if (Math.abs(cx - x) < 10) out.push([cx, HZ, 0.4]); if (Math.abs(HTX - x) < 10) out.push([HTX, HZ, 1.05]); if (Math.abs(SHX - x) < 10) out.push([SHX, HZ, 0.8]); }
     }
     return out;
   }
   // Stationsgebäude und Kistenstapel im Verladebahnhof
-  const HALLOBS = [[-30.6, -7.5, 2.3], [-28.2, -7.5, 2.3], [-25.8, -7.5, 2.3], [-23.4, -7.5, 2.3], [-37, -2, 0.75], [-35.8, -2, 0.75], [-37, -0.8, 0.75], [-19, -3, 0.75], [-17.8, -3, 0.75]];
+  const HALLOBS = [[-30.6, -7.5, 2.3], [-28.2, -7.5, 2.3], [-25.8, -7.5, 2.3], [-23.4, -7.5, 2.3], [-39.4, 3.0, 0.75], [-38.2, 3.0, 0.75], [-39.4, 4.2, 0.75], [-15.4, -8.8, 0.75], [-15.4, -7.6, 0.75]];
   let uiOpen = false;
   function stepPlayer(dt) {
     let mx = 0, mz = 0;
@@ -444,7 +450,7 @@
     // Aufzug
     stepCage(dt);
     const i = zoneOfP(); P.work = false;
-    if (i < 0) { if (P.lv === 0 && P.x < -12.5 && R[0].built) { stepPads(0, dt); labPadStep(); } return; }
+    if (i < 0) { if (P.lv === 0 && P.x < -12.5 && R[0].built) { stepPads(0, dt); labPadStep(); ctrPlayer(dt); } return; }
     if (!R[i].built) return;
     const r = R[i], zs = S.z[i], cx = r.cx, cz = r.cz, n = bagCount(), full = n >= cap();
     const lp = (a, b, h = 1.05) => Math.abs(P.x - cx - a) < h && Math.abs(P.z - cz - b) < h;
@@ -629,7 +635,7 @@
       let bp = null; for (const p in zs.dk) if (zs.dk[p] > 0 && (!bp || zs.dk[p] > zs.dk[bp])) bp = p;
       if (zs.dk[bp] >= CRMAX || r.packAge > 6 || r.packIdle > 2.5) {
         const n = Math.min(zs.dk[bp], CRMAX), aa = bp === 'p' + i ? Math.min(n, zs.dkA) : 0;
-        zs.dk[bp] -= n; if (zs.dk[bp] <= 0) delete zs.dk[bp]; zs.dkA -= aa; r.dq.push({ n, p: +bp.slice(1), a: aa, ft: 1 });
+        zs.dk[bp] -= n; if (zs.dk[bp] <= 0) delete zs.dk[bp]; zs.dkA -= aa; r.dq.push({ n, p: +bp.slice(1), a: aa, ft: 1 }); ctrNote(+bp.slice(1), n);
         r.packT = 0; r.packAge = 0; r.lastTot = dockTotal(zs); sfxAt('thunk', insX, r.cz + L.dock[1], 0.35);
       }
     }
@@ -680,7 +686,7 @@
     HOCH.tower = M.crateLift(HY); HOCH.tower.g.position.set(HTX, 0, HZ); LG[0].add(HOCH.tower.g);
     HOCH.shaft = M.dropShaft(HY); HOCH.shaft.g.position.set(SHX, 0, HZ); LG[0].add(HOCH.shaft.g);
     TM.signPost('Kisten-Aufzug', 'lift', HTX - 2.2, HZ + 1.8, LG[0]);
-    buildNet();
+    buildNet(); setFlaps();
   }
   function stepCrates(dt, f) {
     // Reißverschluss-Stellen: wartende Rampen und gerade kippende Loren
@@ -690,10 +696,12 @@
     const v = hbSpeed() * f * dt;
     for (const lv of [0, 1, 2]) {
       const list = CR[lv], res = RESV[lv]; list.sort((a, b) => a.x - b.x);
+      const fk = lv === 0 ? 0 : lv === 2 ? 1 : -1, fx = fk < 0 || !CTR.fl[fk] ? null : fk ? CT.f2 : CT.f1; // Sortier-Klappe auf diesem Band
       for (let k = 0; k < list.length; k++) {
-        const c = list[k]; let lim = k === 0 ? -1e9 : list[k - 1].x + GAP;
+        const c = list[k], ox = c.x; let lim = k === 0 ? -1e9 : list[k - 1].x + GAP;
         for (const rx of res) { const hold = rx + GAP + 0.04; if (c.x >= hold - 1e-6) lim = Math.max(lim, hold); }
         c.x = Math.max(c.x - v, Math.min(c.x, lim));
+        if (fx !== null && ox > fx && c.x <= fx && flapTake(fk, c)) { list.splice(k, 1); k--; }
       }
       const end = lv === 2 ? HSELL : HBEND[lv];
       while (list.length && list[0].x <= end) { const c = list.shift(); if (lv === 1) LIFT.q.push({ c, t: 0 }); else sellCrate(c, lv === 0 ? 'crane' : 'shaft'); }
@@ -777,7 +785,7 @@
   // Sammelrohr an der Rückwand (y TY, z TZ), Zuleitung bei x BX nach vorn in den Kassenschalter, Ebene 2 über den Förderturm
   const TY = 7.0, TZ = -11.2, BX = 7.1, BZ = 6.38, BY = 0.94, MAILV = 24, RIDE = 24;
   const EX1 = 109.2, EZ1 = 73.0, EX0 = 123.4, EZ0 = 3.0, STX = -23.8, STY = 3.45, STZ = -8.3, SHY = HY + 0.95, SHZ = -10.45;
-  const NET = { t0: null, e0: null, t1: null, e1: null, feed: null, lift: null, station: null, shaft: null }, MAIL = [], PATHS = {};
+  const NET = { t0: null, e0: null, t1: null, e1: null, feed: null, lift: null, station: null, shaft: null, ctr: null }, MAIL = [], PATHS = {};
   let booting = false;
   const disposeTree = (o) => { o.parent && o.parent.remove(o); o.traverse((q) => q.geometry && q.geometry.dispose()); };
   // baut nur, was die aktiven Quellen brauchen; das Sammelrohr wird neu gebaut, wenn es länger werden muss
@@ -785,7 +793,7 @@
     if (booting) return;
     const xs0 = [], xs1 = [];
     for (let i = 0; i < NZ; i++) if (S.z[i].u && lvOf(i, 'rp')) (LVL(i) ? xs1 : xs0).push(CX(i) + L.tube[0]);
-    if (BAHN.built) xs0.push(STX); if (HOCH.built) xs0.push(SHX); if (xs1.length) xs0.push(EX0);
+    if (BAHN.built) xs0.push(STX); if (HOCH.built) xs0.push(SHX); if (CTR.built) xs0.push(CT.rx); if (xs1.length) xs0.push(EX0);
     if (!xs0.length) return;
     xs0.push(BX);
     const trunk = (lv, xs, old, ext) => { const a = Math.min(...xs) - 0.4, b = Math.max(...xs) + 0.4, z = LZ[lv] + TZ;
@@ -796,6 +804,7 @@
       if (!(S.tips & (1 << 8))) { S.tips |= 1 << 8; pendingToast = 'Die Rohrpost bringt jetzt alles Geld zum Kassierer am Büro – er zählt es und bucht es auf dein Konto.'; } }
     if (BAHN.built && !NET.station) NET.station = TM.tubeRun(LG[0], [[STX, STY, STZ], [STX, TY, STZ], [STX, TY, TZ]], 0.17);
     if (HOCH.built && !NET.shaft) NET.shaft = TM.tubeRun(LG[0], [[SHX, SHY, SHZ], [SHX, TY, SHZ], [SHX, TY, TZ]], 0.17);
+    if (CTR.built && !NET.ctr) NET.ctr = TM.tubeRun(LG[0], [[CT.rx, CT.ry, CT.rz], [CT.rx, TY, CT.rz], [CT.rx, TY, TZ]], 0.17);
     if (xs1.length) {
       xs1.push(EX1); const r1 = trunk(1, xs1, NET.t1, NET.e1); if (r1) [NET.t1, NET.e1] = r1;
       if (!NET.lift) NET.lift = [TM.tubeRun(LG[1], [[EX1, TY, LZ[1] + TZ], [EX1, TY, EZ1]], 0.17), TM.tubeRun(LG[0], [[EX0, TY, EZ0], [EX0, TY, TZ]], 0.17)];
@@ -808,6 +817,7 @@
     let pts;
     if (key === 'station') pts = [[STX, STY, STZ, 0], [STX, TY, STZ, 0], [STX, TY, TZ, 0], ...tail];
     else if (key === 'shaft') pts = [[SHX, SHY, SHZ, 0], [SHX, TY, SHZ, 0], [SHX, TY, TZ, 0], ...tail];
+    else if (key === 'ctr') pts = [[CT.rx, CT.ry, CT.rz, 0], [CT.rx, TY, CT.rz, 0], [CT.rx, TY, TZ, 0], ...tail];
     else { const i = +key.slice(1), x = CX(i) + L.tube[0], z = CZ(i) + L.tube[1];
       pts = LVL(i) ? [[x, 1.0, z, 1], [x, TY, z, 1], [x, TY, LZ[1] + TZ, 1], [EX1, TY, LZ[1] + TZ, 1], [EX1, TY, EZ1, 1], [EX0, TY, EZ0, 0], [EX0, TY, TZ, 0], ...tail]
         : [[x, 1.0, z, 0], [x, TY, z, 0], [x, TY, TZ, 0], ...tail]; }
@@ -842,6 +852,235 @@
     c.fillStyle = '#1d2a22'; rrect(c, 6, 6, w - 12, h - 12, 16); c.fill(); c.lineWidth = 6; c.strokeStyle = '#c9a24a'; c.stroke();
     c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = '#ffe082'; c.font = '700 40px Fredoka, sans-serif'; c.fillText('KASSE', w / 2, 38);
     c.fillStyle = '#7cff7a'; c.font = '700 28px Fredoka, sans-serif'; c.fillText(txt, w / 2, 80); tex.needsUpdate = true;
+  }
+
+  // ---------- Aufträge: Auftragsbüro, LKW und Sortier-Klappen ----------
+  // Im Büro nimmt man Aufträge an. Die Sortier-Klappen am Hauptband (Klappe 1) und am Hochband (Klappe 2) scannen die Kisten und leiten
+  // benötigte auf die Ablagen; von dort trägt man sie (bis zu 3) zum LKW. Ist er voll, fährt er los und die Belohnung kommt per Rohrpost.
+  const CT = { off: [-37.2, -7.2], pad: [-37.2, -4.6], lane: -1.0, park: -33.6, tx: -40.9, f1: -27.4, r1: [-28.4, 6.25], f2: -18.4, sp: [-19.0, -8.0], r2: [-19.0, -5.9], rx: -35.6, ry: 3.05, rz: -8.2 };
+  const FACC = [0.55, 0.7, 0.82, 0.92, 1.0], FCD = [2.5, 1.8, 1.2, 0.8, 0.45], CARRY = 3, RACK = 6, RUSH = 0.35;
+  const SZN = ['Kleiner Auftrag', 'Mittlerer Auftrag', 'Großer Auftrag'], SZK = [[2, 3, 4], [6, 10, 14], [75, 150, 240]], SZM = [2.2, 2.6, 3.0]; // Kisten min/max, Sekunden Produktion
+  const SPR = 1.05, SPT = 1.5, SPY0 = HY - 0.12, SPY1 = 0.78; // Wendelrutsche: Radius, Windungen, Höhe oben und unten
+  const CTR = { built: false, off: null, tun: null, truck: null, sp: null, fl: [null, null], rack: [[], []], slide: [], carry: [], tr: { st: 'none', ph: 0, x: CT.tx - 0.6, v: 0, door: 0, bt: 0, ld: [] }, gate: 0, gateT: 0, pk: 0, ld: 0, rtT: 0, acc: {}, gT: 0, sig: '' };
+  const CLIPT = new T3.Plane(new T3.Vector3(1, 0, 0), -CT.tx); // der LKW ist nur vor dem Tunnelmund zu sehen
+  function buildTunnel() { CTR.tun = M.tunnel(); CTR.tun.g.position.set(CT.tx, 0, CT.lane); LG[0].add(CTR.tun.g); }
+  function buildCtr() {
+    if (!CTR.built) {
+      CTR.built = true; const g0 = LG[0], [px, pz] = CT.pad;
+      CTR.off = M.ctrOffice(); CTR.off.g.position.set(CT.off[0], 0, CT.off[1]); g0.add(CTR.off.g);
+      const g = grp(g0); box(g, 1.6, 0.04, 1.2, 0x5a3a20, px, 0.02, pz); box(g, 1.3, 0.045, 0.9, 0x9a6232, px, 0.025, pz);
+      TM.signPost('Aufträge', 'clip', px + 1.75, pz - 0.2, g); TM.signPost('Ladezone', 'truck', CT.park + 1.6, CT.lane + 2.5, g); TM.bake(g);
+      const r1 = M.rack(0.2, true); r1.g.position.set(CT.r1[0], 0.3, CT.r1[1]); g0.add(r1.g);
+      // LKW: eigene Materialien mit Schnittebene am Tunnelmund (Leuchten sind schon eigene Kopien)
+      const t = M.truck(), gl = new Set(t.glows);
+      t.g.traverse((o) => { if (!o.isMesh) return; const f = (m) => { const c = gl.has(m) ? m : m.clone(); c.clippingPlanes = [CLIPT]; c.clipShadows = true; return c; }; o.material = Array.isArray(o.material) ? o.material.map(f) : f(o.material); });
+      t.g.position.set(CT.tx - 1, 0, CT.lane); t.g.visible = false; g0.add(t.g); CTR.truck = t;
+      buildNet();
+    }
+    setFlaps();
+  }
+  // Klappen in der aktuellen Stufe; Klappe 2 (mit Wendelrutsche und Ablage 2) erst, wenn das Hochband steht
+  function setFlaps() {
+    if (!CTR.built) return; const l = Math.max(1, Math.min(5, lvOf(0, 'ctr')));
+    for (let k = 0; k < 2; k++) {
+      if (k === 1 && !HOCH.built) continue;
+      const old = CTR.fl[k]; if (old && old.l === l) continue; if (old) old.m.g.parent.remove(old.m.g);
+      const m = M.sorter(l, k === 1); if (k) { m.g.position.set(CT.f2, HY - 0.5, HZ); m.g.scale.z = -1; } else m.g.position.set(CT.f1, 0, L.hbZ); LG[0].add(m.g);
+      CTR.fl[k] = Object.assign(old || { cd: 0, scan: 0, res: 0, sw: 0 }, { m, l });
+      if (k === 1 && !CTR.sp) { CTR.sp = M.spiral(SPY0, SPY1, SPR, SPT); CTR.sp.g.position.set(CT.sp[0], 0, CT.sp[1]); LG[0].add(CTR.sp.g); const r2 = M.rack(0.62); r2.g.position.set(CT.r2[0], 0, CT.r2[1]); r2.g.rotation.y = Math.PI; LG[0].add(r2.g); }
+    }
+  }
+  function ctrObs(out, x) {
+    const [ox, oz] = CT.off; if (Math.abs(x - ox) < 14) out.push([ox - 1.2, oz, 1.5], [ox + 1.2, oz, 1.5]);
+    const tr = CTR.tr; if (tr.st !== 'none') for (let k = 0; k < 5; k++) { const tx = tr.x - 0.9 - 1.25 * k; if (tx > CT.tx + 0.3) out.push([tx, CT.lane, 1.15]); }
+    out.push([CT.r1[0] - 0.5, CT.r1[1], 0.72], [CT.r1[0] + 0.5, CT.r1[1], 0.72]);
+    if (CTR.sp) out.push([CT.sp[0], CT.sp[1], 1.5], [CT.r2[0] - 0.5, CT.r2[1], 0.72], [CT.r2[0] + 0.5, CT.r2[1], 0.72]);
+  }
+  // Lieferrate je Ware (gleitender Mittelwert der gepackten Kisten, Waren/s) und typische Kistengröße – daraus entstehen die Angebote
+  function ctrNote(p, n) { CTR.acc[p] = (CTR.acc[p] || 0) + n; const q = S.ctr.rt[p] || (S.ctr.rt[p] = { g: 0, n: 0 }); q.n = q.n > 0 ? q.n * 0.85 + n * 0.15 : n; }
+  function ctrRates(dt) {
+    CTR.rtT += dt; if (CTR.rtT < 5) return; const T = CTR.rtT; CTR.rtT = 0;
+    for (let p = 0; p < NZ; p++) { const q = S.ctr.rt[p]; if (!q) continue; q.g += ((CTR.acc[p] || 0) / T - q.g) * Math.min(1, T / 90); if (q.g < 1e-4) q.g = 0; CTR.acc[p] = 0; }
+  }
+  const niceN = (x) => { const st = x < 60 ? 5 : x < 300 ? 10 : x < 1500 ? 50 : x < 6000 ? 100 : 500; return Math.max(st, Math.round(x / st) * st); };
+  // Angebot: 1–3 Waren (wertvollere öfter), Menge = Produktion von etwa 75 / 150 / 240 s (2–6 / 3–10 / 4–14 Kisten);
+  // Eil-Bonus, wenn schneller geliefert wird als erwartet (Erwartung × 1,9 + 4 s je Kiste + 60 s)
+  function genOffer(sz) {
+    const av = []; for (let p = 0; p < NZ; p++) { const q = S.ctr.rt[p]; if (q && q.g > 0.02 && q.n > 0 && (LVL(p) === 0 || HOCH.built)) av.push(p); }
+    if (!av.length) return null;
+    const m = Math.min(sz + 1, av.length), pick = [];
+    while (pick.length < m) { let tot = 0; av.forEach((p, j) => (tot += j + 1)); let r = Math.random() * tot, j = 0; while (j < av.length - 1 && (r -= j + 1) > 0) j++; pick.push(av.splice(j, 1)[0]); }
+    let v = 0, exp = 0, cr = 0;
+    const items = pick.sort((a, b) => a - b).map((p) => { const q = S.ctr.rt[p], cs = Math.max(3, q.n), need = niceN(Math.max((cs * SZK[0][sz]) / m, Math.min((cs * SZK[1][sz]) / m, (q.g * SZK[2][sz]) / m)));
+      v += need * ZN[p].val; exp = Math.max(exp, need / q.g); cr += need / cs; return { p, need, got: 0 }; });
+    return { sz, items, v, rush: Math.round(exp * 1.9 + cr * 4 + 60) };
+  }
+  const ctrRew = (o) => o.v * priceM() * SZM[o.sz];
+  const rushF = (cur) => (cur.el <= cur.rush ? 1 : Math.max(0, 1 - (cur.el - cur.rush) / cur.rush));
+  const rackUsed = (k) => { let n = CTR.rack[k].length; for (const s of CTR.slide) if (s.k === k) n++; return n; };
+  // noch gebraucht = Soll − geliefert − auf den Ablagen − getragen − unterwegs auf der Rampe
+  function needOf(p) {
+    const cur = S.ctr.cur; if (!cur) return 0; const it = cur.items.find((q) => q.p === p); if (!it) return 0;
+    let n = it.got; for (const c of CTR.rack[0]) if (c.p === p) n += c.n; for (const c of CTR.rack[1]) if (c.p === p) n += c.n; for (const c of CTR.carry) if (c.p === p) n += c.n; for (const s of CTR.slide) if (s.c.p === p) n += s.c.n;
+    return it.need - n;
+  }
+  // Kiste kreuzt Klappe k: scannen und – wenn gebraucht, Platz frei, Klappe bereit und getroffen – auf die Ablage leiten
+  function flapTake(k, c) {
+    const F = CTR.fl[k]; if (!F || !S.ctr.cur || CTR.tr.st === 'out') return false;
+    F.scan = 0.6;
+    if (needOf(c.p) <= 0) { F.res = 0; return false; }
+    const full = rackUsed(k) >= RACK; if (full) tip(12, 'Die Ablage ist voll – trag die Kisten zum LKW, sonst fahren die passenden Kisten an der Klappe vorbei.');
+    if (full || F.cd > 0 || Math.random() >= FACC[F.l - 1]) { F.res = 1; return false; }
+    F.res = 2; F.cd = FCD[F.l - 1]; F.sw = 0.001; CTR.slide.push({ c, k, t: 0, s0: crateS(c) });
+    sfxAt('flap', k ? CT.f2 : CT.f1, k ? HZ : L.hbZ, 1.3); return true;
+  }
+  function stepCtr(dt) {
+    ctrRates(dt);
+    if (!CTR.built) return;
+    const C2 = S.ctr, tr = CTR.tr, cur = C2.cur;
+    // Angebote: immer eins je Größe, alle 10 Minuten neue
+    C2.offT += dt; if (C2.offT >= 600) { C2.offT = 0; C2.offers = []; CTR.gT = 0; }
+    CTR.gT -= dt;
+    if (C2.offers.length < 3 && CTR.gT <= 0) { CTR.gT = 2; const sz = [0, 1, 2].find((s) => !C2.offers.some((o) => o.sz === s)), o = genOffer(sz); if (o) { C2.offers.push(o); C2.offers.sort((a, b) => a.sz - b.sz); } }
+    if (cur) cur.el += dt;
+    for (const F of CTR.fl) if (F) { F.cd -= dt; F.scan -= dt; if (F.sw > 0) { F.sw += dt / 0.55; if (F.sw >= 1) F.sw = 0; } }
+    // Kisten rutschen auf die Ablagen
+    for (let k = 0; k < CTR.slide.length; k++) { const s = CTR.slide[k]; s.t += dt / (s.k ? 3.0 : 0.9); if (s.t >= 1) { CTR.slide.splice(k--, 1); CTR.rack[s.k].push(s.c); const [rx, rz] = s.k ? CT.r2 : CT.r1; sfxAt('thunk', rx, rz, 0.5); } }
+    // LKW: rückwärts aus dem Tunnel an die Rampe, Heckklappe auf; voll (oder abgebrochen): Klappe zu, vorwärts zurück in den Tunnel
+    const blocked = (a, b) => P.lv === 0 && Math.abs(P.z - CT.lane) < 1.35 && P.x > a && P.x < b;
+    if (tr.st === 'none') { tr.x = CT.tx - 0.6; tr.door = 0; CTR.gateT = 0; if (cur) { tr.st = 'in'; tr.ld = cur.ld; tr.bt = 0; } }
+    else if (tr.st === 'in') {
+      if (!cur) { tr.st = 'out'; tr.ph = 1; }
+      else {
+        CTR.gateT = 1;
+        if (CTR.gate > 0.97 && !blocked(tr.x - 6.8, tr.x + 0.9)) tr.x = Math.min(CT.park, tr.x + Math.min(2.6, (CT.park - tr.x) * 1.1 + 0.35) * dt);
+        tr.bt -= dt; if (tr.bt <= 0 && CTR.gate > 0.5) { tr.bt = 0.7; sfxAt('beep', tr.x, CT.lane, 1.4); }
+        if (tr.x >= CT.park - 1e-3) { tr.x = CT.park; tr.st = 'park'; sfxAt('clank', tr.x, CT.lane, 0.8); }
+      }
+    } else if (tr.st === 'park') { CTR.gateT = 0; tr.door = Math.min(1, tr.door + dt / 0.8); if (!cur) { tr.st = 'out'; tr.ph = 0; } }
+    else if (tr.st === 'out') {
+      if (tr.ph === 0) { tr.door = Math.max(0, tr.door - dt / 0.7); if (tr.door <= 0) { tr.ph = 1; sfxAt('truck', tr.x - 3, CT.lane, 1.4); } }
+      else { CTR.gateT = 1; if (CTR.gate > 0.97 && !blocked(CT.tx, tr.x - 6.3)) { tr.v = Math.min(7, tr.v + 3.5 * dt); tr.x -= tr.v * dt; } if (tr.x < CT.tx - 0.6) { tr.st = 'none'; tr.v = 0; tr.ld = []; } }
+    }
+    CTR.gate = CTR.gateT > CTR.gate ? Math.min(CTR.gateT, CTR.gate + dt / 1.1) : Math.max(CTR.gateT, CTR.gate - dt / 1.1);
+  }
+  // Spieler in der Halle: Feld am Büro, Kisten von den Ablagen nehmen, am Heck einladen
+  function ctrPlayer(dt) {
+    if (!CTR.built) return;
+    const on = Math.abs(P.x - CT.pad[0]) < 1.0 && Math.abs(P.z - CT.pad[1]) < 0.85;
+    if (on && !P.onCtr && !P.walkedOffCtr) openContract(); P.onCtr = on; if (!on) P.walkedOffCtr = false;
+    CTR.pk += dt;
+    if (CTR.carry.length < CARRY && CTR.pk >= 0.35) for (let k = 0; k < 2; k++) { const [rx, rz] = k ? CT.r2 : CT.r1; if (CTR.rack[k].length && Math.abs(P.x - rx) < 1.75 && Math.abs(P.z - rz) < 1.4) { CTR.carry.push(CTR.rack[k].pop()); CTR.pk = 0; sfx('drop'); break; } }
+    const tr = CTR.tr, cur = S.ctr.cur;
+    if (!(cur && tr.st === 'park' && tr.door > 0.9 && CTR.carry.length && P.x > CT.park - 0.3 && P.x < CT.park + 2.2 && Math.abs(P.z - CT.lane) < 1.4)) { CTR.ld = 0.15; return; }
+    CTR.ld += dt; if (CTR.ld < 0.3) return; CTR.ld = 0;
+    // nur einladen, was der Auftrag noch braucht
+    const j = CTR.carry.findIndex((c) => { const it = cur.items.find((q) => q.p === c.p); return it && it.got < it.need; }); if (j < 0) return;
+    const c = CTR.carry.splice(j, 1)[0], it = cur.items.find((q) => q.p === c.p), use = Math.min(c.n, it.need - it.got);
+    it.got += use; if (c.n > use) cur.exc += (c.n - use) * ZN[c.p].val; autoAcc += c.n > 0 ? crateVal(c) * (c.a / c.n) : 0;
+    cur.ld.push(c.p); sfx('thunk'); addFloat(fmt(Math.min(it.got, it.need)) + ' / ' + fmt(it.need), CT.park + 0.4, 2.3, CT.lane, '#ffe082');
+    if (cur.items.every((q) => q.got >= q.need)) ctrFinish();
+  }
+  // übrige Kisten (Ablagen, getragen, unterwegs) normal verkaufen
+  function ctrSellRest() {
+    let v = 0;
+    for (const c of [...CTR.rack[0], ...CTR.rack[1], ...CTR.carry, ...CTR.slide.map((s) => s.c)]) { const cv = crateVal(c); v += cv; sold(cv, false); autoAcc += c.n > 0 ? cv * (c.a / c.n) : 0; }
+    CTR.rack[0] = []; CTR.rack[1] = []; CTR.carry.length = 0; CTR.slide.length = 0;
+    return v;
+  }
+  function ctrFinish() {
+    const cur = S.ctr.cur, rb = rushF(cur), pay = ctrRew(cur) * (1 + RUSH * rb) + cur.exc * priceM() * hbBonus(), rest = ctrSellRest();
+    S.ctr.cur = null; S.ctr.done = (S.ctr.done | 0) + 1; CTR.tr.ld = cur.ld;
+    sold(pay, false); sendMail('ctr', pay + rest);
+    addFloat('+' + fmt(pay), CT.off[0], 3.6, CT.off[1] + 1.4, '#ffe082');
+    toast('Auftrag erledigt! ' + fmt(pay) + (rb > 0 ? ' mit Eil-Bonus +' + Math.round(RUSH * rb * 100) + ' %' : '') + ' – das Geld kommt per Rohrpost zum Kassierer.'); toastT = 5.5;
+    sfx('unlock'); xp(8 + 6 * cur.sz); saveLocal();
+  }
+  function ctrCancel() {
+    const cur = S.ctr.cur; if (!cur) return;
+    let v = cur.exc * priceM() * hbBonus(); for (const it of cur.items) v += Math.min(it.got, it.need) * ZN[it.p].val * priceM() * hbBonus();
+    sold(v, false); const rest = ctrSellRest(); S.ctr.cur = null; CTR.tr.ld = [];
+    if (v + rest > 0) sendMail('ctr', v + rest);
+    toast('Auftrag abgebrochen – die Kisten werden normal verkauft.'); saveLocal();
+  }
+  function ctrAccept(k) {
+    const o = S.ctr.offers[k]; if (!o || S.ctr.cur || !CTR.built) return false;
+    S.ctr.offers.splice(k, 1); S.ctr.cur = { sz: o.sz, items: o.items.map((it) => ({ p: it.p, need: it.need, got: 0 })), v: o.v, rush: o.rush, el: 0, ld: [], exc: 0 };
+    CTR.gT = 1.5; sfx('up'); tip(11, 'Der LKW kommt! Die Sortier-Klappe legt passende Kisten auf die Ablage – trag sie zum Heck des LKW, bis zu 3 auf einmal.'); saveLocal(); return true;
+  }
+  // Auftragsfenster
+  let ctrOpen = false;
+  function openContract() {
+    if (!CTR.built) { toast('Bau zuerst das Auftragsbüro in der Bahnhofshalle.'); return; }
+    ctrOpen = true; uiOpen = true; joy.id = null; $('contract').classList.remove('hidden'); drawContract();
+  }
+  function closeContract() { ctrOpen = false; uiOpen = false; $('contract').classList.add('hidden'); P.walkedOffCtr = true; }
+  $('c-close').onclick = closeContract;
+  $('contract').addEventListener('pointerdown', (e) => { if (e.target === $('contract')) closeContract(); });
+  $('ctrChip').onclick = () => { audioOn(); openContract(); };
+  const cssC = (h) => '#' + h.toString(16).padStart(6, '0');
+  const ctrSig = () => { const C2 = S.ctr, cur = C2.cur; return [C2.offers.map((o) => o.sz + ':' + o.v).join(','), cur ? cur.items.map((q) => q.got).join(',') : '-', CTR.tr.st, lvOf(0, 'ctr'), HOCH.built].join('|'); };
+  function drawContract() {
+    const C2 = S.ctr, cur = C2.cur, l = Math.max(1, lvOf(0, 'ctr')); CTR.sig = ctrSig();
+    const sw = (p) => `<i class="sw" style="background:${cssC(ZN[p].prodC)}"></i>`;
+    let h = '';
+    if (cur) {
+      h += `<div class="ofr run"><h3><span class="ico">${svgI('truck')}</span>Laufender Auftrag<span class="tag t${cur.sz}">${['Klein', 'Mittel', 'Groß'][cur.sz]}</span></h3>`;
+      for (const it of cur.items) { const g = Math.min(it.got, it.need); h += `<div class="it">${sw(it.p)}<span class="nm">${ZN[it.p].prod}</span><span class="pbar"><i style="width:${((g / it.need) * 100).toFixed(1)}%"></i></span><b>${fmt(g)} / ${fmt(it.need)}</b></div>`; }
+      h += `<p class="note" id="cRun"></p><button class="wide sec" id="cCancel" type="button">Auftrag abbrechen</button></div>`;
+    }
+    h += `<div class="ohead"><b>Angebote</b><span id="cOffT"></span></div>`;
+    if (!C2.offers.length) h += `<p class="note">Noch keine Angebote – sie kommen, sobald Kisten über das Hauptband zum Bahnhof fahren.</p>`;
+    C2.offers.forEach((o, k) => {
+      h += `<div class="ofr"><h3>${SZN[o.sz]}<span class="tag t${o.sz}">×${String(SZM[o.sz]).replace('.', ',')} Preis</span></h3>`;
+      for (const it of o.items) h += `<div class="it">${sw(it.p)}<span class="nm">${fmt(it.need)} × ${ZN[it.p].prod}</span></div>`;
+      h += `<div class="row"><div class="rw">Belohnung <b>${fmt(ctrRew(o))}</b><br>+35 % Eil-Bonus bei Lieferung in ${fmtT(o.rush)}</div><button class="buy" type="button" data-k="${k}" ${cur ? 'disabled' : ''}>Annehmen</button></div></div>`;
+    });
+    h += `<p class="note">Sortier-Klappe Stufe ${l}: erwischt ${Math.round(FACC[l - 1] * 100)} % der passenden Kisten, höchstens eine alle ${String(FCD[l - 1]).replace('.', ',')} s. ${HOCH.built ? 'Die zweite Klappe am Hochband holt die Waren der Ebene 2.' : 'Mit dem Hochband kommt eine zweite Klappe für die Waren der Ebene 2 dazu.'} Kein Zeitlimit – nur der Eil-Bonus wird mit der Zeit kleiner.</p>`;
+    $('cbody').innerHTML = h;
+    $('cbody').querySelectorAll('button[data-k]').forEach((b) => (b.onclick = () => { if (ctrAccept(+b.dataset.k)) drawContract(); }));
+    const cc = $('cCancel'); if (cc) cc.onclick = () => { if (confirm('Auftrag wirklich abbrechen? Die Kisten werden dann normal verkauft.')) { ctrCancel(); drawContract(); } };
+    tickContract(true);
+  }
+  // nur die laufenden Texte auffrischen – kein Neuaufbau, damit Klicks nicht verloren gehen
+  function tickContract(force) {
+    if (!force && ctrSig() !== CTR.sig) return drawContract();
+    const C2 = S.ctr, cur = C2.cur, t = $('cOffT'); if (t) t.textContent = 'neue in ' + fmtT(600 - C2.offT);
+    const r = $('cRun'); if (!r || !cur) return;
+    const rb = rushF(cur), st = { none: 'kommt gleich', in: 'fährt gerade vor', park: 'wartet an der Rampe – bring die Kisten zum Heck', out: 'fährt ab' }[CTR.tr.st];
+    r.innerHTML = `LKW ${st}.<br>Belohnung <b>${fmt(ctrRew(cur))}</b>` + (rb >= 1 ? ` + Eil-Bonus 35 % (noch ${fmtT(cur.rush - cur.el)})` : rb > 0 ? ` + Eil-Bonus ${Math.round(RUSH * rb * 100)} % (sinkt, noch ${fmtT(2 * cur.rush - cur.el)})` : ' – der Eil-Bonus ist vorbei.');
+  }
+  // Darstellung: Plätze auf den Ablagen (zuerst die ferne Reihe), Weg über Rampe bzw. Wendelrutsche
+  const RSL = [[-0.62, -1], [0, -1], [0.62, -1], [-0.62, 1], [0, 1], [0.62, 1]];
+  function rackPos(k, j) { const [rx, rz] = k ? CT.r2 : CT.r1, sl = RSL[Math.min(5, j)]; return [rx + sl[0], (k ? 0.62 : 0.5) + 0.2, rz + sl[1] * 0.33 * (k ? -1 : 1)]; }
+  const spiralPt = (u) => { const a = u * SPT * Math.PI * 2; return [CT.sp[0] + Math.sin(a) * SPR, SPY0 + (SPY1 - SPY0) * u + 0.2, CT.sp[1] - Math.cos(a) * SPR, -a]; };
+  function slidePos(s, j) {
+    const t = s.t, e = (q) => q * q * (3 - 2 * q), B2 = rackPos(s.k, j);
+    if (!s.k) { const A = [CT.f1, 0.52 + 0.24 * s.s0, L.hbZ], M2 = [CT.f1 - 0.8, 0.71, 7.05];
+      if (t < 0.4) { const q = e(t / 0.4); return [...lerp3(A, M2, q), s.s0 + (0.8 - s.s0) * q, q * 0.5]; }
+      const q = e((t - 0.4) / 0.6); return [...lerp3(M2, B2, q), 0.8, 0.5 * (1 - q)]; }
+    const A = [CT.f2, HY + 0.02 + 0.24 * s.s0, HZ], E0 = spiralPt(0);
+    if (t < 0.12) { const q = e(t / 0.12); return [...lerp3(A, E0, q), s.s0 + (0.8 - s.s0) * q, 0]; }
+    if (t < 0.88) { const p = spiralPt((t - 0.12) / 0.76); return [p[0], p[1], p[2], 0.8, p[3]]; }
+    const q = e((t - 0.88) / 0.12); return [...lerp3(spiralPt(1), B2, q), 0.8, 0];
+  }
+  function renderCtr(dt, now) {
+    if (CTR.tun && P.lv === 0 && camT.x < 0) { const tu = CTR.tun; tu.p.door.scale.y = Math.max(0.03, 1 - CTR.gate); tu.st.work = (CTR.gate > 0.02 && CTR.gate < 0.98) || CTR.tr.st === 'in' || CTR.tr.st === 'out'; TM.animate(tu, dt, now); }
+    if (!CTR.built || P.lv !== 0 || camT.x > 2) return;
+    if (CTR.off) TM.animate(CTR.off, dt, now);
+    // Klappen: Schwenkarm und Lichtvorhang (grün = genommen, gelb = verpasst, rot = nicht gebraucht)
+    const run = !!S.ctr.cur;
+    for (const F of CTR.fl) { if (!F) continue; const p = F.m.p, s = F.sw, a = s <= 0 ? 0 : s < 0.3 ? s / 0.3 : s < 0.6 ? 1 : 1 - (s - 0.6) / 0.4;
+      p.flap.rotation.y = -0.85 * a; F.m.st.work = run && F.sw > 0; TM.animate(F.m, dt, now); p.cur.visible = run;
+      if (run) { const c = F.scan > 0 ? [[1, 0.22, 0.18], [1, 0.72, 0.12], [0.25, 1, 0.45]][F.res] : [0.2, 0.75, 0.55], f = F.scan > 0 ? 1 : 0.32 + Math.sin(now / 300) * 0.08; p.cur.material.color.setRGB(c[0] * f, c[1] * f, c[2] * f); } }
+    // Ablagen und rutschende Kisten
+    const cnt = [CTR.rack[0].length, CTR.rack[1].length];
+    for (let k = 0; k < 2; k++) CTR.rack[k].forEach((c, j) => { const q = rackPos(k, j); drawCrate(c, q[0], q[1], q[2], 0.8); });
+    for (const s of CTR.slide) { const q = slidePos(s, cnt[s.k]++); drawCrate(s.c, q[0], q[1], q[2], q[3], q[4]); }
+    // LKW mit Ladung (hinter dem Tunnelmund unsichtbar)
+    const tr = CTR.tr, m = CTR.truck; m.g.visible = tr.st !== 'none'; if (!m.g.visible) return;
+    m.g.position.x = tr.x; m.p.gate.rotation.z = (-tr.door * Math.PI) / 2; m.st.work = tr.st === 'in' || (tr.st === 'out' && tr.ph === 1); TM.animate(m, dt, now);
+    for (let j = 0; j < Math.min(42, tr.ld.length); j++) { const r = j % 21, x = tr.x - 4.15 + Math.floor(r / 3) * 0.6; if (x < CT.tx + 0.25) continue; drawCrate({ p: tr.ld[j] }, x, 1.3 + Math.floor(j / 21) * 0.37, CT.lane + ((r % 3) - 1) * 0.68, 0.75); }
   }
 
   // ---------- Forschungslabor: dauerhafte Boni, kostet Geld und Zeit (läuft auch offline weiter) ----------
@@ -1001,6 +1240,7 @@
     else if (kind === 'kw') tip(5, 'Das Kraftwerk verbrennt Kohle aus dem Erzband (die Weiche füllt es zuerst). Ohne Kohle gibt es nur Notstrom.');
     else if (kind === 'lab') tip(9, 'Das Forschungslabor steht. Stell dich auf das Feld davor, um zu forschen – die Boni bleiben auch nach dem Börsengang.');
     else if (kind === 'robot') tip(6, 'Der Wartungs-Roboter fährt selbst zu Störungen in dieser Mine und repariert sie.');
+    else if (kind === 'ctr') tip(10, 'Das Auftragsbüro steht. Stell dich auf das Feld davor und nimm einen Auftrag an – die Sortier-Klappe am Hauptband legt passende Kisten auf die Ablage am Bahnsteig.');
   }
   const TUT = ['Lauf zu den Kohle-Felsen – stell dich daneben zum Abbauen', 'Bring die Kohle zum Trichter vor dem Ofen', 'Hol die fertigen Briketts von der Palette ab', 'Bring sie zur Verladerampe an der Lore', 'Die Lore bringt das Geld zum Kassentisch – hol es dort ab', 'Kauf deinen ersten Bohrturm auf dem Feld vor dem Felsen'];
   function tutTarget() { switch (S.tut) { case 0: return W(0, L.rock[1], L.rockZ + 1.3); case 1: return W(0, ...L.trich); case 2: return W(0, ...L.pal); case 3: return W(0, ...L.dock); case 4: return W(0, ...L.kasse); case 5: return W(0, L.rock[0], -3.5); default: return null; } }
@@ -1009,6 +1249,13 @@
     let best = null, bd = 1e9;
     for (let i = 0; i < NZ; i++) { const r = R[i]; if (r.lv !== P.lv || !r.built) continue; for (const k in r.mach) { const e = r.mach[k]; if (e.broken && !(r.robot && r.robot.tgt === e)) { const d = Math.hypot(e.x - P.x, e.z - P.z); if (d < bd) { bd = d; best = [e.x, e.z]; } } } }
     if (best) return bd > 3 ? best : null;
+    // Auftrag: Kisten von der Ablage holen bzw. zum LKW bringen
+    if (S.ctr.cur && CTR.built && P.lv === 0 && (P.x < -12.5 || CTR.carry.length)) {
+      let t = null;
+      if (CTR.carry.length && CTR.tr.st === 'park') t = [CT.park + 0.9, CT.lane];
+      else if (CTR.carry.length < CARRY) { let b2 = 1e9; for (let k = 0; k < 2; k++) if (CTR.rack[k].length) { const [rx, rz] = k ? CT.r2 : CT.r1, d = Math.hypot(rx - P.x, rz - P.z); if (d < b2) { b2 = d; t = [rx, rz + (k ? 1.2 : -1.2)]; } } }
+      if (t) return Math.hypot(t[0] - P.x, t[1] - P.z) > 2.2 ? t : null;
+    }
     for (let i = 0; i < NZ; i++) for (const k in R[i].pads) { const rec = R[i].pads[k]; if (rec.sl.kind !== 'gate' && rec.sl.kind !== 'lift' && lvOf(i, k) > 0) continue; const c = slotCost(i, rec.sl, lvOf(i, k) + 1) - (S.z[i].paid[k] || 0); if (c <= S.money) { const d = Math.hypot(rec.x - P.x, rec.z - P.z); if (d < bd) { bd = d; best = [rec.x, rec.z]; } } }
     return best && bd > 4 ? best : null;
   }
@@ -1034,7 +1281,7 @@
   }
   const lastS = {};
   function sfx(k, vol = 1) {
-    const now = performance.now(); if (lastS[k] && now - lastS[k] < ({ pick: 60, drop: 45, coin: 90, pay: 80, servo: 120, thunk: 90, tube: 200, alarm: 600 }[k] || 0)) return; lastS[k] = now;
+    const now = performance.now(); if (lastS[k] && now - lastS[k] < ({ pick: 60, drop: 45, coin: 90, pay: 80, servo: 120, thunk: 90, tube: 200, alarm: 600, beep: 300, flap: 120 }[k] || 0)) return; lastS[k] = now;
     const v = (x) => x * vol;
     if (k === 'pick') { noise(0.07, v(0.35), 2400); tone(320, 0.06, 'square', v(0.04)); }
     else if (k === 'drop') tone(520 + Math.random() * 80, 0.06, 'triangle', v(0.08));
@@ -1051,6 +1298,8 @@
     else if (k === 'clank') { noise(0.12, v(0.25), 3000); tone(1200, 0.2, 'triangle', v(0.08), 0.02); tone(700, 0.25, 'triangle', v(0.06), 0.14); }
     else if (k === 'horn') { tone(311, 0.7, 'sawtooth', v(0.06)); tone(392, 0.7, 'sawtooth', v(0.05)); }
     else if (k === 'lift') { tone(160, 1.0, 'sawtooth', v(0.04), 0, null, 90); tone(1046, 0.4, 'sine', v(0.08), 0.9); }
+    else if (k === 'beep') tone(1046, 0.22, 'square', v(0.045));
+    else if (k === 'flap') { noise(0.07, v(0.16), 900); tone(260, 0.09, 'triangle', v(0.07)); tone(1568, 0.06, 'sine', v(0.04), 0.02); }
   }
   function sfxAt(k, x, z, boost = 1) { const d = Math.hypot(x - P.x, z - P.z); if (d > 22) return; const v = Math.pow(1 - d / 22, 2) * boost; if (v > 0.03) sfx(k, v); }
   function stepLoops() {
@@ -1110,7 +1359,7 @@
       let mach = 0; for (const z of S.z) for (const k in z.lv) if (z.lv[k] > 0) mach++;
       body.innerHTML = `<table class="st"><tr><td>Geld</td><td>${fmt(S.money)}</td></tr><tr><td>Verdient insgesamt</td><td>${fmt(S.life)}</td></tr><tr><td>Minen offen</td><td>${zones} / ${NZ}</td></tr><tr><td>Maschinen</td><td>${mach}</td></tr>
         <tr><td>Automatische Einnahmen</td><td>${fmt(rm)} / min</td></tr><tr><td>Offline-Einnahmen</td><td>bis ${OFFH[U('off')]} h (50 %)</td></tr><tr><td>Aktien</td><td>${S.aktien} (+${S.aktien * 10} %)</td></tr><tr><td>Börsengänge</td><td>${S.ipo || 0}</td></tr>
-        <tr><td>Forschung</td><td>${rDone()} / ${Object.keys(RN).length * RMAX} Stufen</td></tr><tr><td>Verkaufspreis</td><td>×${priceM().toFixed(2).replace('.', ',')}</td></tr>${lvOf(0, 'hb') ? `<tr><td>Hauptband Stufe ${hbLv()}</td><td>×${String(HBMUL[hbLv() - 1]).replace('.', ',')} Tempo · +${Math.round((hbBonus() - 1) * 100)} %</td></tr>` : ''}</table>
+        <tr><td>Forschung</td><td>${rDone()} / ${Object.keys(RN).length * RMAX} Stufen</td></tr>${CTR.built ? `<tr><td>Aufträge erledigt</td><td>${S.ctr.done | 0}</td></tr>` : ''}<tr><td>Verkaufspreis</td><td>×${priceM().toFixed(2).replace('.', ',')}</td></tr>${lvOf(0, 'hb') ? `<tr><td>Hauptband Stufe ${hbLv()}</td><td>×${String(HBMUL[hbLv() - 1]).replace('.', ',')} Tempo · +${Math.round((hbBonus() - 1) * 100)} %</td></tr>` : ''}</table>
         <p class="note">Automatische Einnahmen entstehen, wenn Bohrtürme, Greifarme und Öfen zusammen eine ganze Kette ohne dich schaffen. Nur die zählen für die Offline-Einnahmen.</p>`;
     } else if (tab === 'opt') {
       const bt = (id, t, on) => `<button class="buy" id="${id}" type="button" style="flex:1;${on ? 'background:var(--blue)' : 'background:#c9cfc0'}">${t}</button>`;
@@ -1140,6 +1389,7 @@
       ${btn('dvGates', 'Alle Minen + Aufzug freischalten')}${btn('dvAll', 'Alles kaufen (Stufe 1)')}${btn('dvMax', 'Alle Maschinen Stufe 5')}
       ${row(sm('dvPow', 'Strom unendlich: ' + (devPow ? 'an' : 'aus'), devPow) + sm('dvBrk', 'Panne auslösen') + sm('dvFix', 'Alles reparieren'))}
       ${row(sm('dvRes', 'Forschung fertig') + sm('dvResAll', 'Alles erforscht'))}
+      ${row(sm('dvCtr', 'Auftrag sofort') + sm('dvCtrFull', 'LKW sofort voll'))}
       ${row(sm('dvUpMax', 'Büro max') + sm('dvAkt', '+5 Aktien') + sm('dvIpo', 'Börsengang') + sm('dvOff', 'Offline-Fenster'))}
       ${btn('dvReset', 'Test-Spielstand zurücksetzen')}`;
     const on = (id, f) => { const e = $(id); if (e) e.onclick = () => { f(); sfx('up'); renderDev(); }; };
@@ -1156,13 +1406,17 @@
     on('dvFix', () => { for (const r of R) for (const k in r.mach) if (r.mach[k].broken) repaired(r.mach[k]); });
     on('dvRes', () => { if (S.res.cur) S.res.cur.end = Date.now(); });
     on('dvResAll', () => { for (const id in RN) S.res.r[id] = RMAX; S.res.cur = null; });
+    on('dvCtr', () => { if (!BAHN.built) return toast('Erst den Bahnhof bauen.'); if (!lvOf(0, 'ctr')) buy(0, slot(0, 'ctr'));
+      if (!S.ctr.cur) { if (!S.ctr.offers.length) S.ctr.offers.push(genOffer(1) || { sz: 1, items: [{ p: 0, need: 40, got: 0 }], v: 40 * ZN[0].val, rush: 240 }); ctrAccept(0); }
+      Object.assign(CTR.tr, { st: 'park', x: CT.park, door: 1, ld: S.ctr.cur.ld }); });
+    on('dvCtrFull', () => { const cur = S.ctr.cur; if (!cur) return; for (const it of cur.items) { while (cur.ld.length < 40 && it.got < it.need) { it.got += Math.max(1, Math.ceil(it.need / 4)); cur.ld.push(it.p); } it.got = it.need; } ctrFinish(); });
     on('dvUpMax', () => { for (const u of UPS) S.up[u.k] = u.max; });
     on('dvAkt', () => (S.aktien += 5));
     on('dvIpo', () => { if (confirm('Test-Börsengang?')) doIpo(); });
     on('dvOff', () => { closePanel(); const r = S.rate; S.rate = Math.max(S.rate, 20); offline(Date.now() - 3 * 3600e3, true); S.rate = r; });
     on('dvReset', () => { if (!confirm('Test-Spielstand löschen?')) return; reloading = true; try { localStorage.removeItem(KEY.dev); } catch (e) {} location.reload(); });
   }
-  function doIpo() { const keep = { life: S.life, aktien: Math.max(S.aktien, aktTotal()), up: S.up, ipo: S.ipo, tips: S.tips, res: S.res }; xp(60); S = fresh(keep); P.lv = 0; P.x = L.spawn[0]; P.z = L.spawn[1]; for (const r of R) { r.belt = []; r.rut = []; r.lore.load = {}; r.lore.cr = []; r.dq = []; for (const k in r.mach) if (r.mach[k].a) r.mach[k].a.n = 0; } CR[0] = []; CR[1] = []; CR[2] = []; LIFT.q = []; LIFT.up = []; FLYC.length = 0; MAIL.length = 0; for (const k in PAYP) PAYP[k].acc = 0; saveLocal(); saveCloud(); reloading = true; location.reload(); }
+  function doIpo() { const keep = { life: S.life, aktien: Math.max(S.aktien, aktTotal()), up: S.up, ipo: S.ipo, tips: S.tips, res: S.res }; xp(60); S = fresh(keep); P.lv = 0; P.x = L.spawn[0]; P.z = L.spawn[1]; for (const r of R) { r.belt = []; r.rut = []; r.lore.load = {}; r.lore.cr = []; r.dq = []; for (const k in r.mach) if (r.mach[k].a) r.mach[k].a.n = 0; } CR[0] = []; CR[1] = []; CR[2] = []; LIFT.q = []; LIFT.up = []; FLYC.length = 0; MAIL.length = 0; CTR.rack[0] = []; CTR.rack[1] = []; CTR.carry.length = 0; CTR.slide.length = 0; for (const k in PAYP) PAYP[k].acc = 0; saveLocal(); saveCloud(); reloading = true; location.reload(); }
 
   // ---------- Speichern ----------
   function snapshot() {
@@ -1180,6 +1434,7 @@
     for (const c of [...LIFT.up, ...FLYC.map((fc) => fc.c)]) o.money += crateVal(c);
     for (const m of MAIL) o.money += m.v;
     o.money += PAYP.crane.acc + PAYP.shaft.acc;
+    for (const c of [...CTR.rack[0], ...CTR.rack[1], ...CTR.carry, ...CTR.slide.map((q) => q.c)]) o.money += crateVal(c);
     return o;
   }
   let reloading = false, pendingToast = null;
@@ -1191,6 +1446,11 @@
     const base = fresh(); Object.assign(base, sv); base.up = Object.assign({}, sv.up || {}); base.bag = Object.assign({}, sv.bag || {});
     { const sr = sv.res && typeof sv.res === 'object' ? sv.res : {}, r = {}; for (const id in RN) { const v = (sr.r && sr.r[id]) | 0; if (v > 0) r[id] = Math.min(RMAX, v); }
       const c = sr.cur; base.res = { r, cur: c && RN[c.id] && c.end > 0 && c.rk >= 1 && c.rk <= RMAX ? { id: c.id, rk: c.rk | 0, end: +c.end, dur: +c.dur || 60 } : null }; }
+    { const c = sv.ctr && typeof sv.ctr === 'object' ? sv.ctr : {}, okI = (it) => it && Number.isInteger(it.p) && it.p >= 0 && it.p < NZ && it.need > 0;
+      const okO = (o) => o && o.sz >= 0 && o.sz <= 2 && Array.isArray(o.items) && o.items.length > 0 && o.items.every(okI) && o.v > 0 && o.rush > 0, rt = {};
+      if (c.rt && typeof c.rt === 'object') for (const p in c.rt) { const q = c.rt[p]; if (+p >= 0 && +p < NZ && q) rt[p] = { g: Math.max(0, +q.g || 0), n: Math.max(0, +q.n || 0) }; }
+      const cu = okO(c.cur) ? { sz: c.cur.sz, items: c.cur.items.map((it) => ({ p: it.p, need: it.need, got: Math.max(0, +it.got || 0) })), v: c.cur.v, rush: c.cur.rush, el: Math.max(0, +c.cur.el || 0), ld: Array.isArray(c.cur.ld) ? c.cur.ld.filter((p) => p >= 0 && p < NZ).slice(0, 200) : [], exc: Math.max(0, +c.cur.exc || 0) } : null;
+      base.ctr = { offers: (Array.isArray(c.offers) ? c.offers : []).filter(okO).slice(0, 3), cur: cu, done: c.done | 0, offT: Math.max(0, +c.offT || 0), rt }; }
     base.z = ZN.map((zn, i) => { const z = Object.assign(fresh().z[i], sv.z[i] || {}); z.lv = Object.assign({ o1: 1 }, z.lv || {}); z.paid = Object.assign({}, z.paid || {}); z.dk = Object.assign({}, z.dk || {}); z.hop = [0, 1, 2, 3, 4, 5].map((k) => Math.max(0, +((sv.z[i] && sv.z[i].hop && sv.z[i].hop[k]) || 0))); return z; });
     // Reparatur: Stufen über dem Maximum (alter Fehler beim Stehenbleiben auf dem Feld) zurücksetzen und erstatten
     let fix = 0;
@@ -1198,6 +1458,7 @@
       if (l > mx) { if (!g) for (let n = mx + 1; n <= l; n++) fix += slotCost(i, sl, n); z.lv[k] = mx; }
       if ((z.lv[k] | 0) >= mx && z.paid[sl.k] > 0) { fix += z.paid[sl.k]; delete z.paid[sl.k]; } } });
     if (fix > 0) { base.money += fix; pendingToast = 'Fehler behoben – ' + fmt(fix) + ' zurückerstattet'; }
+    if (!(base.z[0].lv.ctr > 0)) base.ctr.cur = null;
     return base;
   }
   function offline(prevT, force) {
@@ -1227,7 +1488,7 @@
   let loaded = null;
   function initWorld() {
     booting = true;
-    buildCave(0); buildCave(1); floors();
+    buildCave(0); buildCave(1); floors(); buildTunnel();
     // Absperrungen an den Hallen
     bahnGate = M.gate(); bahnGate.g.position.set(-13, 0, 3.75); LG[0].add(bahnGate.g);
     liftGate = M.gate(); liftGate.g.position.set(117, 0, 0); LG[0].add(liftGate.g);
@@ -1239,6 +1500,7 @@
     booting = false; buildNet();
     if (BAHN.built) bahnGate.open = true; if (LIFT.built) liftGate.open = true;
     for (let i = 0; i < NZ; i++) if (R[i].gateM && lvOf(i, 'gate')) R[i].gateOpen = true;
+    if (S.ctr.cur && CTR.built) Object.assign(CTR.tr, { st: 'park', x: CT.park, door: 1, ld: S.ctr.cur.ld });
     camT.set(P.x, 0, P.z); setLevel(P.lv);
     if (loaded) offline(loaded._t);
     else if (!dev && (get('tycoon.local', null) || get('tycoon.save', null)) && !get('tycoon2.hello', 0)) {
@@ -1268,6 +1530,7 @@
       stepCrates(dt, f);
       stepTrains(dt, f);
       stepMail(dt);
+      stepCtr(dt);
       simT += dt;
     }
     rateT += dt; if (rateT >= 1) { S.rate = S.rate * 0.97 + (autoAcc / rateT) * 0.03; autoAcc = 0; rateT = 0; }
@@ -1283,7 +1546,7 @@
   }
   const loreStack = (lo) => Object.values(lo.load).reduce((a, b) => a + b, 0);
   // Kiste mit Etikett in Produktfarbe (yc = Mitte der Kiste)
-  const drawCrate = (c, x, yc, z, s) => { items.add('crate', x, yc, z, 0, s); items.add('clbl', x, yc + 0.245 * s, z, 0, s, ZN[c.p].prodC); };
+  const drawCrate = (c, x, yc, z, s, ry = 0) => { items.add('crate', x, yc, z, ry, s); items.add('clbl', x, yc + 0.245 * s, z, ry, s, ZN[c.p].prodC); };
   // Plätze für fertige Kisten auf der Rampe: [x, z, Lage]
   const DOCKS = [[0.2, -0.42, 0], [0.72, -0.42, 0], [0.2, 0.36, 0], [0.72, 0.36, 0], [0.2, -0.42, 1], [0.72, -0.42, 1]];
   // Weg einer Kiste von der Rampe über die Brücke in die Lore (t 0…1)
@@ -1302,8 +1565,9 @@
     for (const gm of [bahnGate, liftGate]) if (gm && gm.open) { gm.a = Math.min(1, (gm.a || 0) + dt * 1.2); gm.g.position.y = -gm.a * 2.4; gm.g.visible = gm.a < 1; }
     // Spieler
     P.m.g.position.set(P.x, 0, P.z); P.m.g.rotation.y += (((P.ang - P.m.g.rotation.y + Math.PI * 3) % (Math.PI * 2)) - Math.PI) * Math.min(1, dt * 14);
-    TM.animMiner(P.m, P.walk, P.work, dt, bagCount() > 0); TM.animate(P.m, dt, now);
+    TM.animMiner(P.m, P.walk, P.work, dt, bagCount() > 0 || CTR.carry.length > 0); TM.animate(P.m, dt, now);
     { let h = 0; const a = P.m.g.rotation.y, bx = P.x - Math.sin(a) * 0.45, bz = P.z - Math.cos(a) * 0.45, sway = P.walk ? Math.sin(P.m.ph || 0) * 0.02 : 0;
+      for (const c of CTR.carry) { drawCrate(c, bx + sway * h * 4, 0.62 + h + 0.17, bz, 0.7, a); h += 0.35; }
       for (let j = NZ - 1; j >= 0; j--) for (const t of ['o', 'p']) { const k = t + j, n = Math.min(S.bag[k] || 0, 40 - Math.round(h / 0.2)); for (let q = 0; q < n; q++) { const ih = TM.itemH(k); items.add(k, bx + sway * h * 4, 0.62 + h, bz, a); h += ih; } } }
     // Minen
     for (let i = 0; i < NZ; i++) {
@@ -1355,6 +1619,7 @@
     }
     if (LIFT.built) { const m = P.lv ? LIFT.m1 : LIFT.m0, rd = LIFT.ride; const cy = rd ? (P.lv === rd.to ? Math.max(0, 1 - rd.t) * 0 : 0) : 0; m.p.cage.position.y = 0.2 + cy; m.st.work = !!rd || LIFT.q.length > 0; for (const w of m.p.all.wheel || []) w.rotation.x += (m.st.work ? 3 : 0) * dt; m.p.clift.position.y = 0.2 + (P.lv === 1 && LIFT.q.length ? Math.abs(Math.sin(simT * 1.2)) * 2.6 : 0); TM.animate(m, dt, now);
       if (LIFT.q.length && P.lv === 1) items.add('crate', 110.95, 0.6 + m.p.clift.position.y, 74.9, 0, 0.75); }
+    renderCtr(dt, now);
     // Geldpakete im Rohrpost-Netz
     for (const m of MAIL) { const pa = pathOf(m.key); for (let b = 0; b < m.n; b++) { const d = m.d - b * 0.42; if (d < 0 || d >= pa.len) continue; const q = pathPos(pa, d); if (q && q.lv === P.lv && Math.abs(q.x - camT.x) < 36) items.add('cash', q.x, q.y, q.z, q.ry, 0.55); } }
     // Kassierer: zählt, solange Geld ankommt, sonst schaut er zum Spieler
@@ -1384,18 +1649,24 @@
     for (let k = 0; k < n; k++) { const per = cols * rows, l = Math.floor(k / per), j = k % per, c = j % cols, r = Math.floor(j / cols);
       items.add(kind, x + (c - (cols - 1) / 2) * sp, y0 + 0.08 + l * h, z + (r - (rows - 1) / 2) * sp * (kind === 'cash' ? 0.6 : 1), kind === 'cash' ? ((l * 7 + j) % 3 - 1) * 0.06 : (l % 2) * 0.3); }
   }
+  let hudH = 0;
   function hud() {
     hudT++; if (hudT % 6) return;
+    if (hudT % 30 === 0) { const hh = $('hud').offsetHeight; if (hh !== hudH) { hudH = hh; $('toast').style.top = Math.max(72, hh + 10) + 'px'; } } // Meldung unter die (evtl. zweizeilige) Leiste
     $('money').textContent = fmt(S.money); $('akt').textContent = S.aktien; $('aktChip').classList.toggle('hidden', !S.aktien);
     const n = bagCount(), c = cap(); $('bag').textContent = n + '/' + c; $('bagChip').style.color = n >= c ? '#ffab91' : '';
     const showPow = PW.dem > 0; $('powChip').classList.toggle('hidden', !showPow); if (showPow) { $('pow').textContent = (PW.sup > 1e6 ? '∞' : Math.round(PW.sup)) + '/' + Math.round(PW.dem) + ' kW'; $('powChip').style.color = PW.f < 1 ? '#ff8a80' : ''; }
     let br = 0; for (const r of R) for (const k in r.mach) if (r.mach[k].broken) br++; $('faultChip').classList.toggle('hidden', !br); $('fault').textContent = br;
     { const rc = S.res.cur; $('resChip').classList.toggle('hidden', !rc); if (rc) $('resT').textContent = fmtT((rc.end - Date.now()) / 1000);
       if (resOpen) { drawResBar(); $('r-money').textContent = fmt(S.money); if (hudT % 30 === 0) drawResCard(); } }
+    { const cu = S.ctr.cur; $('ctrChip').classList.toggle('hidden', !cu); if (cu) { let a = 0, b = 0; for (const it of cu.items) { a += Math.min(it.got, it.need); b += it.need; } $('ctrT').textContent = Math.floor((a / b) * 100) + ' %'; }
+      if (ctrOpen && hudT % 30 === 0) tickContract(); }
     const tip2 = $('tip'); if (S.tut < 6 && !uiOpen && P.lv === 0) { tip2.textContent = TUT[S.tut]; tip2.classList.remove('hidden'); } else tip2.classList.add('hidden');
     $('fade').style.opacity = LIFT.ride ? (LIFT.ride.t < 0.6 ? LIFT.ride.t / 0.6 : Math.max(0, 1 - (LIFT.ride.t - 0.6) / 0.7)) : 0;
     if (uiOpen && (tab === 'up' || tab === 'strom') && !$('panel').classList.contains('hidden') && hudT % 30 === 0) renderPanel();
   }
+  // runde Hinweis-Blase mit Icon über einem Ort
+  function bubble(x, y, z, icon, col) { const [sx, sy, ok] = toScreen(x, y, z); if (!ok) return; const pul = 1 + Math.sin(performance.now() / 180) * 0.08; ctx.save(); ctx.translate(sx, sy); ctx.scale(pul, pul); ctx.fillStyle = col; ctx.beginPath(); ctx.arc(0, 0, 17, 0, 7); ctx.fill(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 3; ctx.stroke(); ctx.translate(-11, -11); ctx.scale(22 / 24, 22 / 24); ctx.strokeStyle = '#fff'; ctx.lineWidth = 2.4; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.stroke(new Path2D(TM.ICON[icon])); ctx.restore(); }
   function toScreen(x, y, z) { v3.set(x, y, z).project(camera); return [((v3.x + 1) / 2) * vw, ((1 - v3.y) / 2) * vh, v3.z < 1]; }
   function drawOverlay(dt) {
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, vw, vh); ctx.textAlign = 'center';
@@ -1409,6 +1680,7 @@
     for (const r of R) { if (r.lv !== P.lv || !r.built || Math.abs(r.cx - camT.x) > 30) continue; for (const k in r.mach) { const e = r.mach[k]; if (!e.broken) continue; const [sx, sy, ok] = toScreen(e.x, (e.m.info.h || 2.6) + 0.9, e.z); if (!ok) continue; const pul = 1 + Math.sin(performance.now() / 150) * 0.1;
         ctx.save(); ctx.translate(sx, sy); ctx.scale(pul, pul); ctx.fillStyle = '#c62828'; ctx.beginPath(); ctx.arc(0, 0, 17, 0, 7); ctx.fill(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 3; ctx.stroke(); ctx.translate(-11, -11); ctx.scale(22 / 24, 22 / 24); ctx.strokeStyle = '#fff'; ctx.lineWidth = 2.4; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.stroke(new Path2D(TM.ICON.wrench)); ctx.restore();
         if (e.fix > 0) { ctx.strokeStyle = '#9fe8a0'; ctx.lineWidth = 5; ctx.beginPath(); ctx.arc(sx, sy, 23, -Math.PI / 2, -Math.PI / 2 + e.fix * Math.PI * 2); ctx.stroke(); } } }
+    if (CTR.built && P.lv === 0 && camT.x < 0 && !S.ctr.cur && S.ctr.offers.length) bubble(CT.off[0], 4.9, CT.off[1], 'clip', '#e0782a');
     if (bagCount() >= cap()) { const [sx, sy] = toScreen(P.x, 3.0, P.z); ctx.font = '700 15px Fredoka, sans-serif'; ctx.fillStyle = '#fff'; ctx.strokeStyle = 'rgba(0,0,0,.5)'; ctx.lineWidth = 4; ctx.strokeText('VOLL', sx, sy); ctx.fillText('VOLL', sx, sy); }
     const tg = !uiOpen && !LIFT.ride && hintTarget();
     if (tg) {
@@ -1433,7 +1705,8 @@
     for (let l = 1; l <= 5; l++) put2(M.kraftwerk(l), -20 + l * 6, 12);
     for (let l = 1; l <= 5; l++) put2(M.robot(l), 18 + l * 1.5, 12);
     put2(M.station(), 18, 15); put2(M.generator(), 22, 15); put2(M.tube(), 25, 15); put2(M.buero(), 30, 13); put2(M.cashier(), 27.22, 13.1).g.position.y = 0.11;
-    [1, 3, 5].forEach((l, k) => put2(M.lab(l), 52 + k * 8, 28)); put2(M.lore(0x8a4b3a), 18, 19); put2(M.loco(), 25, 19); put2(M.wagon(), 30, 19); put2(M.crane(), 36, 19); put2(M.elevator(), 44, 12); put2(M.signal(), 36, 13); put2(M.gate(), 40, 22); put2(M.miner(), 15, 22); put2(M.trichter(), 18, 23); put2(M.palette(), 21, 23); put2(M.dock(), 24, 23); put2(M.kasse(), 28, 23);
+    [1, 3, 5].forEach((l, k) => put2(M.lab(l), 52 + k * 8, 28));
+    put2(M.ctrOffice(), 52, 38); put2(M.truck(), 66, 38).st.work = true; put2(M.tunnel(), 70, 46); [1, 3, 5].forEach((l, k) => put2(M.sorter(l), 50 + k * 3, 46)); put2(M.rack(0.62), 60, 46); put2(M.rack(0.2, true), 60, 49); put2(M.spiral(5.38, 0.78, 1.05, 1.5), 76, 34); put2(M.lore(0x8a4b3a), 18, 19); put2(M.loco(), 25, 19); put2(M.wagon(), 30, 19); put2(M.crane(), 36, 19); put2(M.elevator(), 44, 12); put2(M.signal(), 36, 13); put2(M.gate(), 40, 22); put2(M.miner(), 15, 22); put2(M.trichter(), 18, 23); put2(M.palette(), 21, 23); put2(M.dock(), 24, 23); put2(M.kasse(), 28, 23);
     const bl = M.belt(8, false); bl.position.set(-20, 0, 24); g.add(bl); const bw = M.belt(8, true); bw.position.set(-20, 0, 27); g.add(bw); const ru = M.rutsche(6); ru.position.set(-6, 0, 22); g.add(ru);
     const hb2 = M.hochband(14, [2, 8.5], 5.5); hb2.position.set(46, 0, 22); g.add(hb2); put2(M.crateLift(5.5), 60.6, 22); put2(M.dropShaft(5.5), 45.45, 22);
     for (let k = 0; k < 8; k++) { items.add('o' + k, -2 + k * 0.6, 0.2, 26); items.add('p' + k, -2 + k * 0.6, 0.1, 27); items.add('crate', -2 + k * 0.8, 0.25, 28.5); items.add('clbl', -2 + k * 0.8, 0.49, 28.5, 0, 1, ZN[k].prodC); }
@@ -1453,6 +1726,6 @@
   applyQ(true);
   if (GALLERY) { gallery(); return; }
   initWorld();
-  if (DBG) window.__t = { get S() { return S; }, P, R, CR, BAHN, LIFT, PW, TRAIN, HOCH, FLYC, RESV, MAIL, NET, KASSE, PAYP, pathOf, rs, RN, openResearch, rStart, dbg: { slotCost, slotReady, SLOTS, SEQ, CX, CZ, LVL, L, UPS, upCost, GATE, ZN, priceM, spd, cap, U, maxed }, hbSpeed, maxed, get TS() { return TS; }, set TS(v) { TS = v; }, beltOff: TM.beltOffset, saveLocal, saveCloud, give: (n) => { S.money += n; }, set tut(v) { S.tut = v; }, buy: (i, k) => buy(i, slot(i, k)), slot, ipo: doIpo, aktTotal, setLevel, breakDown, camT, lvOf, renderer, scene, get Q() { return Q; }, get simT() { return simT; } };
+  if (DBG) window.__t = { get S() { return S; }, P, R, CR, BAHN, LIFT, PW, TRAIN, HOCH, FLYC, RESV, MAIL, NET, KASSE, PAYP, pathOf, rs, RN, openResearch, rStart, CTR, CT, ctrAccept, ctrCancel, genOffer, needOf, openContract, stepCtr, flapTake, dbg: { slotCost, slotReady, SLOTS, SEQ, CX, CZ, LVL, L, UPS, upCost, GATE, ZN, priceM, spd, cap, U, maxed }, hbSpeed, maxed, get TS() { return TS; }, set TS(v) { TS = v; }, beltOff: TM.beltOffset, saveLocal, saveCloud, give: (n) => { S.money += n; }, set tut(v) { S.tut = v; }, buy: (i, k) => buy(i, slot(i, k)), slot, ipo: doIpo, aktTotal, setLevel, breakDown, camT, lvOf, renderer, scene, get Q() { return Q; }, get simT() { return simT; } };
   requestAnimationFrame(frame);
 })();

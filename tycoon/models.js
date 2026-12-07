@@ -198,6 +198,14 @@
     plant: 'M3 21 V11 H9 V21 M9 21 V14 H21 V21 M5 11 V4 H7 V11 M3 21 H21 M12 17 H14 M16 17 H18',
     up: 'M12 4 L5 12 H9 V20 H15 V12 H19 Z',
     flask: 'M9 3 H15 M10 3 V9 L4.5 19 A1.5 1.5 0 0 0 6 21 H18 A1.5 1.5 0 0 0 19.5 19 L14 9 V3 M7 15 H17',
+    truck: 'M2 6 H14 V16 H2 Z M14 10 H18.5 L22 13.5 V16 H14 M4.6 18 A1.6 1.6 0 1 0 7.8 18 A1.6 1.6 0 1 0 4.6 18 M15.6 18 A1.6 1.6 0 1 0 18.8 18 A1.6 1.6 0 1 0 15.6 18',
+    clip: 'M9 3.5 H15 V6.5 H9 Z M7 5 H5 V21 H19 V5 H17 M8 11 H16 M8 15 H16 M8 18.5 H13',
+    flap: 'M3 18 H21 M3 21.5 H21 M6 18 V5 H18 V18 M6 8 H18 M11 18 L16 12',
+    gas: 'M6.5 16 A3.5 3.5 0 0 1 6 9 A5.5 5.5 0 0 1 16.5 8 A4 4 0 0 1 17.5 16 Z M5 20 Q7.5 18.5 10 20 T15 20 T20 20',
+    investor: 'M7 9.5 V3 H17 V9.5 M4 9.5 H20 M7 7.5 H17 M6 14 H18 V21 H6 Z M10 14 V12.5 H14 V14 M6 17 H18',
+    gold: 'M12 2.5 L13.9 8.1 L19.5 10 L13.9 11.9 L12 17.5 L10.1 11.9 L4.5 10 L10.1 8.1 Z M18.5 15 L19.3 17.2 L21.5 18 L19.3 18.8 L18.5 21 L17.7 18.8 L15.5 18 L17.7 17.2 Z',
+    rubble: 'M3 20 H21 M4.5 20 L7 15 L10 16.5 L12 12.5 L15 14.5 L17.5 11.5 L20 20 M8 9.5 L9.5 6.5 M13 8 L13.5 4.5 M17 8.5 L18.5 6',
+    fan: 'M12 3 A9 9 0 1 0 12.01 3 M12 12 L12 5.5 M12 12 L17.6 15.2 M12 12 L6.4 15.2 M12 10.5 A1.5 1.5 0 1 0 12.01 10.5',
   };
   const svgI = (k, sw = 2.3) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round"><path d="${ICON[k]}"/></svg>`;
   function paintIcon(g, k, cx, cy, size, col, lw = 2.4) { g.save(); g.translate(cx - size / 2, cy - size / 2); g.scale(size / 24, size / 24); g.strokeStyle = col; g.lineWidth = lw; g.lineCap = 'round'; g.lineJoin = 'round'; g.stroke(new Path2D(ICON[k])); g.restore(); }
@@ -817,9 +825,141 @@
     p.body.position.y = walk ? Math.abs(Math.sin(m.ph)) * 0.06 : 0;
   };
 
+  // ---------- Aufträge: Auftragsbüro, LKW-Tunnel, LKW, Sortier-Klappe, Ablage, Wendelrutsche ----------
+  // Auftragsbüro (Front nach +z): Container mit Vordach, Auftragstafel mit Zetteln, Dachschild und Fahne
+  MODELS.ctrOffice = () => make('ctrOff', (g, info) => {
+    const COL = 0xb5542c, COL2 = 0x9c4625, TRIM = 0x5a2a16, DS = { side: T3.DoubleSide };
+    box(g, 4.5, 0.15, 2.9, STEEL2, 0, 0.075, 0); warnBand(g, 4.5, 0.05, 0.02, 0, 0.1, 1.46);
+    box(g, 4.2, 2.3, 2.6, COL, 0, 1.3, 0); for (let x = -1.98; x < 2; x += 0.22) box(g, 0.05, 2.2, 2.64, COL2, x, 1.3, 0);
+    box(g, 4.3, 0.12, 2.7, TRIM, 0, 2.51, 0);
+    // kleines Vordach über der Tür
+    box(g, 1.3, 0.07, 0.75, STEEL2, 1.45, 2.3, 1.68, 0.12); for (const x of [0.88, 2.02]) strut(g, [x, 1.95, 1.33], [x, 2.27, 2.0], 0.05, STEEL);
+    // Fenster, Tür mit Stufen
+    const win = glow(0xffd98a, 0x3a3020, 'pulse');
+    box(g, 0.9, 0.66, 0.06, DARK, -1.4, 1.62, 1.31); add(g, PL(0.78, 0.54), win, -1.4, 1.62, 1.345);
+    box(g, 0.78, 1.65, 0.06, TRIM, 1.45, 0.98, 1.31); add(g, S(0.04, 6, 4), BRASS, 1.2, 0.98, 1.35);
+    for (let k = 0; k < 2; k++) box(g, 0.9, 0.08, 0.3, STEEL2, 1.45, 0.12 + k * 0.08, 1.58 + (1 - k) * 0.25);
+    // Auftragstafel mit Zetteln
+    box(g, 1.4, 1.05, 0.07, WOOD2, 0.05, 1.55, 1.33); box(g, 1.26, 0.92, 0.02, 0xc9a46c, 0.05, 1.55, 1.37);
+    for (const [x, y, c, r] of [[-0.4, 1.78, 0xfff6d8, 0.08], [-0.02, 1.82, 0xffe082, -0.06], [0.42, 1.76, 0xfff6d8, 0.1], [-0.36, 1.32, 0xffe082, -0.05], [0.06, 1.35, 0xfff6d8, 0.04], [0.45, 1.3, 0xffe082, -0.1]]) {
+      add(g, PL(0.27, 0.33), c, 0.05 + x, y, 1.385, 0, 0, r); add(g, S(0.022, 5, 4), 0xc62828, 0.05 + x, y + 0.13, 1.39); }
+    // Schild „AUFTRÄGE“ auf dem Dach, zur Kamera geneigt
+    const L2 = labelTex(512, 128, (c, w, h) => { c.fillStyle = '#f3e3c3'; rrect(c, 6, 6, w - 12, h - 12, 18); c.fill(); c.lineWidth = 8; c.strokeStyle = '#5a2a16'; c.stroke(); paintIcon(c, 'clip', 74, h / 2, 74, '#b5542c', 2.6); c.fillStyle = '#5a2a16'; c.font = '700 66px Fredoka, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('AUFTRÄGE', w / 2 + 44, h / 2 + 4); });
+    for (const x of [-1.25, 1.25]) box(g, 0.08, 0.75, 0.08, STEEL, x, 2.9, 0.5);
+    box(g, 3.12, 0.84, 0.06, TRIM, 0, 3.32, 0.52, -0.32); add(g, PL(3.0, 0.75), new T3.MeshLambertMaterial({ map: L2.tex }), 0, 3.33, 0.557, -0.32);
+    // Fahne
+    cyl(g, 0.04, 0.05, 4.3, 0x9aa3ab, -2.0, 2.15, -1.05, 8); add(g, S(0.07, 8, 6), GOLD, -2.0, 4.32, -1.05);
+    const fl = dyn(grp(g, -2.0, 3.92, -1.05), 'flag'); add(fl, PL(1.0, 0.6), lam(0xe0782a, DS), 0.52, 0, 0);
+    // Klimagerät, Rohrpost-Anschluss hinten rechts
+    box(g, 0.8, 0.45, 0.55, 0x9aa3ab, -0.9, 2.79, -0.75); add(g, geo('cirF', () => new T3.CircleGeometry(0.18, 12)), BLK, -0.9, 3.021, -0.75, -Math.PI / 2);
+    box(g, 0.5, 0.36, 0.5, STEEL, 1.6, 2.75, -1.0); cyl(g, 0.21, 0.21, 0.14, BRASS, 1.6, 2.98, -1.0, 14);
+    info.r = 0; info.h = 3.8;
+    info.anim = (p, st, dt, t) => { if (p.flag) p.flag.rotation.y = Math.sin(t * 1.9) * 0.28 + Math.sin(t * 4.7) * 0.06; };
+  });
+  // LKW-Tunnel in der Höhlenwand (Öffnung nach +x): Portal mit Warnstreifen, Rolltor, dunkles Inneres, Fahrspur in der Halle
+  MODELS.tunnel = () => make('tunnel', (g, info) => {
+    const CON = 0x8d877d, CON2 = 0x6d675f, HW = 1.6, H = 3.1;
+    add(g, PL(HW * 2 + 0.4, H + 0.3), basic(0x060505), -0.95, (H + 0.3) / 2, 0, 0, Math.PI / 2, 0);
+    for (const sz of [-1, 1]) box(g, 1.0, H, 0.25, CON2, -0.5, H / 2, sz * (HW + 0.12));
+    box(g, 1.0, 0.3, HW * 2 + 0.5, CON2, -0.5, H + 0.15, 0);
+    for (const sz of [-1, 1]) { box(g, 0.55, H + 0.7, 0.55, CON, 0.05, (H + 0.7) / 2, sz * (HW + 0.3)); warnBand(g, 0.57, 0.5, 0.57, 0.05, 0.5, sz * (HW + 0.3)); }
+    box(g, 0.75, 0.8, HW * 2 + 1.2, CON, 0.05, H + 0.4, 0); warnBand(g, 0.02, 0.18, HW * 2 + 1.1, 0.43, H + 0.4, 0);
+    // Rolltor: rollt in den Kasten über der Öffnung
+    const door = dyn(grp(g, 0.14, H, 0), 'door');
+    box(door, 0.06, H, HW * 2, 0x7d858b, 0, -H / 2, 0); for (let y = 0.2; y < H; y += 0.26) box(door, 0.08, 0.04, HW * 2, 0x60686e, 0, -y, 0);
+    box(g, 0.5, 0.5, HW * 2 + 0.3, STEEL2, 0.3, H + 0.05, 0);
+    beacon(g, 0.3, H + 0.82, HW + 0.3);
+    // Fahrspur mit Haltelinie und Schrift in der Halle
+    for (const sz of [-1, 1]) box(g, 7.3, 0.012, 0.1, YEL, 3.95, 0.012, sz * 1.36);
+    box(g, 0.14, 0.012, 2.82, 0xe8e8e8, 7.45, 0.012, 0);
+    const L2 = labelTex(256, 96, (c, w, h) => { c.clearRect(0, 0, w, h); c.fillStyle = 'rgba(232,232,232,.85)'; c.font = '700 80px Fredoka, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('LKW', w / 2, h / 2 + 4); });
+    add(g, PL(1.6, 0.6), new T3.MeshLambertMaterial({ map: L2.tex, transparent: true, depthWrite: false }), 5.9, 0.014, 0, -Math.PI / 2, 0, 0);
+    info.r = 0;
+  });
+  // LKW mit Pritsche (Heck bei x = 0, Führerhaus vorne bei x ≈ −6,7): die Ladung ist von oben zu sehen, die Heckklappe klappt herunter
+  MODELS.truck = () => make('truck', (g, info) => {
+    const CAB = 0xc8462c, CAB2 = 0x9e3420, GLS = 0x1f2d38, TIRE = BLK, hl = glow(0xfff2c0, 0x3a3020, 'pulse'), tl = glow(0xff3a2a, 0x4a1010, 'work');
+    // Fahrgestell, Räder, Kotflügel, Tank
+    box(g, 6.3, 0.24, 0.9, DARK, -3.25, 0.74, 0);
+    for (const x of [-5.4, -2.0, -0.95]) for (const sz of [-1, 1]) { cyl(g, 0.47, 0.47, 0.34, TIRE, x, 0.47, sz * 0.9, 16, Math.PI / 2); cyl(g, 0.25, 0.25, 0.36, 0x9aa3ab, x, 0.47, sz * 0.9, 10, Math.PI / 2); cyl(g, 0.08, 0.08, 0.38, DARK, x, 0.47, sz * 0.9, 8, Math.PI / 2); }
+    for (const sz of [-1, 1]) { box(g, 1.75, 0.08, 0.44, BLK, -1.47, 1.0, sz * 0.92); box(g, 1.05, 0.08, 0.44, CAB2, -5.4, 1.02, sz * 0.92); box(g, 0.05, 0.42, 0.4, BLK, -0.42, 0.66, sz * 0.92); }
+    box(g, 0.9, 0.42, 0.34, 0x9aa3ab, -3.85, 0.68, 0.66); for (const x of [-4.25, -3.45]) box(g, 0.05, 0.44, 0.36, STEEL2, x, 0.68, 0.66);
+    // Führerhaus mit Scheiben, Scheinwerfern, Spiegeln, Auspuff und Rundumleuchte
+    box(g, 1.9, 1.75, 2.2, CAB, -5.65, 1.95, 0); box(g, 1.94, 0.12, 2.24, CAB2, -5.65, 2.88, 0); box(g, 1.1, 0.36, 2.0, CAB2, -5.25, 3.1, 0);
+    add(g, PL(2.0, 0.8), GLS, -6.605, 2.3, 0, 0, -Math.PI / 2, 0);
+    for (const sz of [-1, 1]) { add(g, PL(0.95, 0.62), GLS, -6.0, 2.3, sz * 1.105, 0, sz < 0 ? Math.PI : 0, 0); box(g, 0.06, 0.06, 0.36, DARK, -6.5, 2.45, sz * 1.27); box(g, 0.08, 0.34, 0.16, DARK, -6.5, 2.3, sz * 1.44); box(g, 0.5, 0.06, 0.3, STEEL2, -6.1, 0.95, sz * 1.0); }
+    box(g, 0.08, 0.62, 1.6, DARK, -6.64, 1.32, 0); for (let y = 1.1; y < 1.6; y += 0.12) box(g, 0.1, 0.04, 1.5, STEEL2, -6.66, y, 0);
+    for (const sz of [-1, 1]) add(g, B(0.04, 0.2, 0.36), hl, -6.67, 1.25, sz * 0.82);
+    box(g, 0.25, 0.26, 2.3, DARK, -6.72, 0.84, 0);
+    cyl(g, 0.07, 0.07, 1.6, 0x9aa3ab, -4.78, 2.3, -0.98, 8); cyl(g, 0.09, 0.07, 0.2, BLK, -4.78, 3.15, -0.98, 8);
+    beacon(g, -5.3, 3.28, 0.55);
+    // Pritsche: Boden, Stirnwand mit Gitter, Bordwände mit Rungen, Aufschrift
+    box(g, 4.5, 0.14, 2.3, WOOD2, -2.35, 1.05, 0);
+    box(g, 0.1, 1.35, 2.3, STEEL2, -4.58, 1.8, 0); for (let z = -0.9; z < 0.95; z += 0.3) box(g, 0.12, 1.3, 0.04, STEEL, -4.52, 1.8, z);
+    for (const sz of [-1, 1]) { box(g, 4.5, 0.58, 0.07, WOOD, -2.35, 1.41, sz * 1.115); box(g, 4.5, 0.06, 0.09, STEEL2, -2.35, 1.72, sz * 1.115); for (const x of [-4.4, -3.3, -2.2, -1.1, -0.2]) box(g, 0.09, 0.72, 0.11, STEEL2, x, 1.4, sz * 1.13); }
+    const L2 = labelTex(512, 96, (c, w, h) => { c.fillStyle = '#f3e3c3'; rrect(c, 4, 4, w - 8, h - 8, 12); c.fill(); c.fillStyle = '#9e3420'; c.font = '700 58px Fredoka, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('ERZ-SPEDITION', w / 2, h / 2 + 3); });
+    add(g, PL(2.6, 0.48), new T3.MeshLambertMaterial({ map: L2.tex }), -2.35, 1.41, 1.152);
+    // Heckklappe (klappt nach außen herunter), Unterfahrschutz, Rücklichter, Kennzeichen
+    const gate = dyn(grp(g, -0.1, 1.12, 0), 'gate');
+    box(gate, 0.07, 0.58, 2.3, WOOD, 0, 0.29, 0); box(gate, 0.09, 0.06, 2.32, STEEL2, 0, 0.58, 0); for (const sz of [-1, 1]) box(gate, 0.1, 0.12, 0.1, STEEL, 0.02, 0.45, sz * 1.02);
+    box(g, 0.14, 0.2, 2.3, DARK, -0.06, 0.6, 0);
+    for (const sz of [-1, 1]) add(g, B(0.04, 0.16, 0.34), tl, 0.03, 0.86, sz * 0.88);
+    info.r = 0; info.h = 3.4;
+  });
+  // Sortier-Klappe (Stufe 1–5): Scanner-Bogen über dem Band, Lichtvorhang (Farbe steuert das Spiel), Schwenkarm.
+  // Band entlang x (die Kisten fahren nach −x, Oberkante y 0,52); der Arm schwenkt von der +z-Seite quer übers Band.
+  // elev: sitzt auf dem Hochband (Pfosten auf Konsolen statt auf dem Boden)
+  MODELS.sorter = (L, elev) => make('sort' + L + (elev ? 'e' : ''), (g, info) => {
+    const by = elev ? 0.36 : 0, top = 1.78, ac = ACC[L - 1], gs = glow(0x7cff7a, 0x1a3a1a, 'pulse');
+    for (const sz of [-1, 1]) {
+      box(g, 0.14, top - by, 0.14, STEEL, 0, (top + by) / 2, sz * 0.74);
+      if (elev) box(g, 0.14, 0.1, 0.34, STEEL2, 0, by, sz * 0.62); else box(g, 0.36, 0.06, 0.36, STEEL2, 0, 0.03, sz * 0.74);
+      add(g, B(0.05, 0.92, 0.05), gs, 0, 1.03, sz * 0.665);
+    }
+    box(g, 0.22, 0.22, 1.7, ac, 0, top, 0);
+    box(g, 0.46, 0.24, 0.56, DARK, 0, top - 0.22, 0); add(g, PL(0.3, 0.08), glow(0xff4a3a, 0x3a1010, 'pulse'), 0, top - 0.22, 0.282);
+    const cm = glow(0x3aff7a, 0x0a3a1a, 'pulse'); Object.assign(cm, { transparent: true, opacity: 0.32, depthWrite: false, blending: T3.AdditiveBlending, side: T3.DoubleSide });
+    dyn(add(g, PL(1.24, 0.95), cm, 0, 1.03, 0, 0, Math.PI / 2, 0), 'cur');
+    // Schwenkarm mit Motor (Drehpunkt stromaufwärts, Arm zeigt stromabwärts)
+    const arm = dyn(grp(g, 0.6, 0.76, 0.58), 'flap');
+    cyl(arm, 0.07, 0.07, 0.42, DARK, 0, 0, 0, 10); box(arm, 1.4, 0.26, 0.06, YEL, -0.72, 0, 0); box(arm, 1.4, 0.05, 0.07, DARK, -0.72, 0.1, 0);
+    cyl(g, 0.05, 0.05, 0.3, STEEL, 0.6, 1.0, 0.58, 8); box(g, 0.32, 0.3, 0.32, 0x3d5a73, 0.6, 1.3, 0.6); strut(g, [0.6, 1.3, 0.6], [0.06, 1.6, 0.74], 0.07, STEEL2);
+    if (L >= 2) { box(g, 0.3, 0.42, 0.18, 0x3d5a73, 0, 1.2, 0.86); add(g, PL(0.16, 0.06), gs, 0, 1.3, 0.951); add(g, PL(0.16, 0.06), glow(0xffb340, 0x3a2a10, 'work'), 0, 1.18, 0.951); }
+    if (L >= 3) { box(g, 0.3, 0.18, 0.32, DARK, -0.34, top - 0.2, 0); add(g, PL(0.2, 0.06), glow(0x6ae4ff, 0x0c2a33, 'pulse'), -0.34, top - 0.2, 0.162); }
+    if (L >= 4) { beacon(g, 0, top + 0.11, 0.62); cyl(g, 0.06, 0.06, 0.5, STEEL, 0.6, 1.62, 0.6, 8); }
+    if (L >= 5) { box(g, 0.24, 0.04, 1.74, GOLD, 0, top + 0.13, 0); for (const sz of [-1, 1]) box(g, 0.18, 0.05, 0.18, GOLD, 0, top + 0.13, sz * 0.74); }
+    info.r = 0; info.h = top + 0.4;
+  });
+  // Ablage: Rollentisch für 6 Kisten (Oberkante h), Anschlag bei −z; bridge: Rollenbrücke nach +z zum Band
+  MODELS.rack = (h, bridge) => make('rack' + h + (bridge ? 'b' : ''), (g, info) => {
+    for (const [x, z] of [[-0.94, -0.56], [0.94, -0.56], [-0.94, 0.56], [0.94, 0.56]]) box(g, 0.08, h - 0.05, 0.08, STEEL, x, (h - 0.05) / 2, z);
+    for (const sx of [-1, 1]) box(g, 0.08, 0.12, 1.34, STEEL2, sx * 1.0, h - 0.06, 0);
+    for (let z = -0.56; z < 0.6; z += 0.16) cyl(g, 0.045, 0.045, 1.94, 0x9aa3ab, 0, h - 0.035, z, 8, 0, 0, Math.PI / 2);
+    box(g, 2.1, 0.26, 0.06, YEL, 0, h + 0.1, -0.69);
+    for (const sx of [-1, 1]) box(g, 0.05, 0.2, 1.36, YEL, sx * 1.04, h + 0.09, 0);
+    if (bridge) { for (let z = 0.72; z < 1.3; z += 0.16) cyl(g, 0.045, 0.045, 1.6, 0x9aa3ab, 0.1, h - 0.035, z, 8, 0, 0, Math.PI / 2); for (const sx of [-1, 1]) box(g, 0.06, 0.1, 0.62, STEEL2, 0.1 + sx * 0.82, h - 0.06, 1.0); }
+    info.r = 0;
+  });
+  // Wendelrutsche vom Hochband hinunter: Mittelsäule, Rutschfläche als Schraubenband (oben bei −z, Winkel 0 = Norden)
+  MODELS.spiral = (y0, y1, R, turns) => make('spiral' + y0 + '_' + R + '_' + turns, (g, info) => {
+    const N = Math.round(turns * 28), DS = { side: T3.DoubleSide };
+    const ribbon = (r0, r1, dy0, dy1) => {
+      const pos = [], idx = [];
+      for (let k = 0; k <= N; k++) { const t = k / N, a = t * turns * Math.PI * 2, y = y0 + (y1 - y0) * t; pos.push(Math.sin(a) * r0, y + dy0, -Math.cos(a) * r0, Math.sin(a) * r1, y + dy1, -Math.cos(a) * r1); }
+      for (let k = 0; k < N; k++) { const a = k * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+      const G = new T3.BufferGeometry(); G.setAttribute('position', new T3.Float32BufferAttribute(pos, 3)); G.setIndex(idx); G.computeVertexNormals(); return G;
+    };
+    add(g, ribbon(R - 0.38, R + 0.38, 0, 0), lam(0x8a949b, DS));
+    add(g, ribbon(R + 0.38, R + 0.38, 0, 0.3), lam(STEEL2, DS));
+    add(g, ribbon(R - 0.38, R - 0.38, 0, 0.1), lam(STEEL2, DS));
+    cyl(g, 0.12, 0.12, y0 + 0.5, STEEL, 0, (y0 + 0.5) / 2, 0, 10); box(g, 0.6, 0.06, 0.6, STEEL2, 0, 0.03, 0); add(g, S(0.14, 8, 6), BRASS, 0, y0 + 0.52, 0);
+    for (let k = 1; k < N; k += 4) { const t = k / N, a = t * turns * Math.PI * 2, y = y0 + (y1 - y0) * t; strut(g, [0, y - 0.02, 0], [Math.sin(a) * (R + 0.3), y - 0.04, -Math.cos(a) * (R + 0.3)], 0.05, STEEL2); }
+    info.r = 0;
+  });
+
   // Sicherung: Stufen-Modelle gibt es nur für Stufe 1–5
-  { const LV5 = (L) => Math.max(1, Math.min(5, L | 0 || 1)), d = MODELS.drill, a = MODELS.arm, o = MODELS.oven, k = MODELS.kraftwerk, r = MODELS.robot;
-    MODELS.drill = (L) => d(LV5(L)); MODELS.arm = (L, kind) => a(LV5(L), kind); MODELS.oven = (zi, L) => o(zi, LV5(L)); MODELS.kraftwerk = (L) => k(LV5(L)); MODELS.robot = (L) => r(LV5(L)); }
+  { const LV5 = (L) => Math.max(1, Math.min(5, L | 0 || 1)), d = MODELS.drill, a = MODELS.arm, o = MODELS.oven, k = MODELS.kraftwerk, r = MODELS.robot, so = MODELS.sorter;
+    MODELS.drill = (L) => d(LV5(L)); MODELS.arm = (L, kind) => a(LV5(L), kind); MODELS.oven = (zi, L) => o(zi, LV5(L)); MODELS.kraftwerk = (L) => k(LV5(L)); MODELS.robot = (L) => r(LV5(L)); MODELS.sorter = (L, e) => so(LV5(L), e); }
 
   // Holzschild auf einem Pfosten (Icon + Text)
   TM.signPost = (text, icon, x, z, parent) => {
