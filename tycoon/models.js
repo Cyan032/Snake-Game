@@ -197,6 +197,7 @@
     lift: 'M6 3 V21 M18 3 V21 M6 3 H18 M8 9 H16 V17 H8 Z M12 9 V3 M10 13 L12 11 L14 13',
     plant: 'M3 21 V11 H9 V21 M9 21 V14 H21 V21 M5 11 V4 H7 V11 M3 21 H21 M12 17 H14 M16 17 H18',
     up: 'M12 4 L5 12 H9 V20 H15 V12 H19 Z',
+    flask: 'M9 3 H15 M10 3 V9 L4.5 19 A1.5 1.5 0 0 0 6 21 H18 A1.5 1.5 0 0 0 19.5 19 L14 9 V3 M7 15 H17',
   };
   const svgI = (k, sw = 2.3) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round"><path d="${ICON[k]}"/></svg>`;
   function paintIcon(g, k, cx, cy, size, col, lw = 2.4) { g.save(); g.translate(cx - size / 2, cy - size / 2); g.scale(size / 24, size / 24); g.strokeStyle = col; g.lineWidth = lw; g.lineCap = 'round'; g.lineJoin = 'round'; g.stroke(new Path2D(ICON[k])); g.restore(); }
@@ -616,6 +617,39 @@
     for (const sx of [-1, 1]) box(g, 0.1, 1.3, 0.1, STEEL, sx * 0.6, 0.65, -0.55); box(g, 1.3, 0.14, 0.14, STEEL2, 0, 1.3, -0.55);
     add(g, PL(0.5, 0.08), glow(0x6ae4ff, 0x0c2a33, 'pulse'), 0, 1.3, -0.475); box(g, 0.3, 0.4, 0.2, 0x3d5a73, 0.35, 0.2, -0.55);
     info.r = 0;
+  });
+
+  // Forschungslabor, Stufe 1–5: Labor-Container mit Fensterband, Glastanks mit leuchtender Flüssigkeit und Rohren,
+  // ab Stufe 2 Satellitenschüssel, ab 3 Tesla-Spule, ab 4 Rechnerschränke, Stufe 5 Glaskuppel und Goldbänder
+  MODELS.lab = (L) => make('lab' + L, (g, info) => {
+    const WH = 0xd6dde1, WH2 = 0xc3ccd2, TEAL = 0x23807f, em = (info.emit = { steam: [], spark: [], smoke: [] });
+    basePlate(g, 6.4, 4.4);
+    box(g, 3.8, 2.4, 3.4, WH, 1.0, 1.42, -0.3); for (let x = -0.7; x <= 2.75; x += 0.43) box(g, 0.04, 2.3, 3.44, WH2, x, 1.42, -0.3);
+    box(g, 3.84, 0.3, 3.44, TEAL, 1.0, 0.37, -0.3); box(g, 3.96, 0.14, 3.56, STEEL2, 1.0, 2.69, -0.3);
+    const win = glow(0x9ff4ff, 0x1d3a40, 'work');
+    for (const x of [0.45, 1.45, 2.4]) { box(g, 0.82, 0.7, 0.06, DARK, x, 1.75, 1.42); add(g, PL(0.7, 0.58), win, x, 1.75, 1.455); }
+    box(g, 0.62, 1.45, 0.06, 0x2a3f52, -0.45, 0.95, 1.42); add(g, S(0.035, 6, 4), BRASS, -0.25, 0.95, 1.46);
+    const L2 = labelTex(256, 64, (c, w, h) => { c.fillStyle = '#e8e2d0'; rrect(c, 4, 4, w - 8, h - 8, 10); c.fill(); c.fillStyle = '#23807f'; c.font = '700 40px Fredoka, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('LABOR', w / 2, h / 2 + 2); });
+    add(g, PL(1.3, 0.32), new T3.MeshLambertMaterial({ map: L2.tex }), 1.45, 2.35, 1.43);
+    // Glastanks mit leuchtender Flüssigkeit, Rohre und Pumpe
+    const liq = glow(0x5dff8f, 0x1b4a26, 'work');
+    for (const [x, z] of [[-2.25, 0.75], [-2.25, -0.85]]) {
+      cyl(g, 0.52, 0.58, 0.24, STEEL2, x, 0.34, z, 14); add(g, C(0.37, 0.37, 1.25, 14), liq, x, 1.1, z);
+      add(g, C(0.43, 0.43, 1.75, 16, true), tglass(), x, 1.33, z); cyl(g, 0.47, 0.47, 0.14, STEEL, x, 2.27, z, 14);
+      for (const y of [0.85, 1.75]) cyl(g, 0.45, 0.45, 0.04, BRASS, x, y, z, 14);
+      pipe(g, [[x, 2.27, z], [x, 2.45, z], [-1.35, 2.45, z], [-0.9, 2.1, z]], 0.06, BRASS); em.steam.push([x, 2.5, z]);
+    }
+    box(g, 0.5, 0.6, 0.5, 0x3a3d42, -1.4, 0.55, -0.05); add(g, PL(0.3, 0.12), glow(0xffd27a, 0x3a2a10, 'pulse'), -1.4, 0.72, 0.205);
+    beacon(g, 2.7, 2.76, -1.75);
+    if (L >= 2) { const dish = dyn(grp(g, 2.15, 2.76, -1.0), 'dish'); cyl(dish, 0.05, 0.07, 0.5, STEEL, 0, 0.25, 0, 8); const d = add(dish, HS(0.5, 14), 0xe8ecef, 0, 0.62, 0.05, -1.1); d.scale.y = 0.35; rod(dish, [0, 0.62, 0.1], [0, 0.95, 0.42], 0.02, BLK); }
+    if (L >= 3) { const tx = 0.15, tz = -0.95; cyl(g, 0.28, 0.32, 0.25, DARK, tx, 2.88, tz, 12); cyl(g, 0.1, 0.1, 1.1, COPPER, tx, 3.55, tz, 10);
+      for (let k = 0; k < 4; k++) add(g, TO(0.22 - k * 0.025, 0.035, 6, 16), COPPER, tx, 3.15 + k * 0.22, tz, Math.PI / 2);
+      add(g, S(0.24, 12, 9), glow(0xb68cff, 0x2a1a40, 'work'), tx, 4.22, tz); em.spark.push([tx, 4.22, tz]); }
+    if (L >= 4) for (const z of [0.55, -0.35]) { box(g, 0.55, 1.6, 0.75, 0x2a3136, 3.25, 0.98, z); for (let k = 0; k < 4; k++) add(g, PL(0.36, 0.05), glow(k % 2 ? 0x7cff7a : 0x6ae4ff, 0x10201a, 'work'), 3.25, 0.5 + k * 0.32, z + 0.381); }
+    if (L >= 5) { cyl(g, 0.95, 0.95, 0.12, STEEL, 1.6, 2.82, -0.45, 18); add(g, S(0.36, 14, 10), glow(0xffe07a, 0x5a4010, 'work'), 1.6, 3.2, -0.45); for (let k = 0; k < 3; k++) add(g, TO(0.5 - k * 0.04, 0.025, 6, 18), GOLD, 1.6, 3.2, -0.45, Math.PI / 2 + k * 0.9, k * 0.7, 0);
+      add(g, HS(0.88, 16), new T3.MeshPhongMaterial({ color: 0xd8f4ff, transparent: true, opacity: 0.22, shininess: 100, depthWrite: false }), 1.6, 2.86, -0.45); for (const y of [0.53, 2.6]) box(g, 3.86, 0.05, 3.46, GOLD, 1.0, y, -0.3); }
+    info.r = 0; info.h = L >= 3 ? 4.4 : 3.2;
+    info.anim = (p, st, dt) => { if (p.dish) p.dish.rotation.y += dt * (st.work ? 0.8 : 0.15); };
   });
 
   // Container-Büro
