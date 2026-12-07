@@ -17,19 +17,19 @@
 
   // ---------- Minen ----------
   const ZN = [
-    { name: 'Kohle', ore: 'Kohle', prod: 'Briketts', mach: 'Ofen', val: 5, F: 1, oreC: 0x46464d, spot: 0x1c1c22, prodC: 0x3a3a40, floor: 0x5a534c, lore: 0x8a4b3a },
-    { name: 'Eisen', ore: 'Eisenerz', prod: 'Eisenbarren', mach: 'Hochofen', val: 32, F: 12, oreC: 0x8a8580, spot: 0xa0522d, prodC: 0xb9c0c8, floor: 0x664f40, lore: 0x4a6a8a },
-    { name: 'Kupfer', ore: 'Kupfererz', prod: 'Kupferdraht', mach: 'Drahtzieherei', val: 200, F: 140, oreC: 0x7d7468, spot: 0x2fa58f, prodC: 0xd9813b, floor: 0x5f5140, lore: 0x8a6a3a },
-    { name: 'Gold', ore: 'Golderz', prod: 'Goldbarren', mach: 'Schmelze', val: 1250, F: 1600, oreC: 0x8a7f6c, spot: 0xffc928, shine: 1, prodC: 0xffcf3a, prodGlow: 0x6b4a00, floor: 0x6f6040, lore: 0x6a4a8a },
-    { name: 'Diamant', ore: 'Rohdiamant', prod: 'Diamanten', mach: 'Schleiferei', val: 8000, F: 18000, oreC: 0x6e7c88, spot: 0x9fe8ff, shine: 1, prodC: 0x7fe6ff, prodGlow: 0x1d5866, floor: 0x48545e, lore: 0x3a7a6a },
-    { name: 'Silber', ore: 'Silbererz', prod: 'Silberbarren', mach: 'Silberhütte', val: 5e4, F: 2.2e5, oreC: 0x4d4a4a, spot: 0xdfe6ee, shine: 1, prodC: 0xd8dde3, prodGlow: 0x2a3036, floor: 0x3a3432, lore: 0x5a5a6a },
-    { name: 'Platin', ore: 'Platinerz', prod: 'Platinbarren', mach: 'Elektrolyse', val: 3.2e5, F: 2.6e6, oreC: 0x4a4644, spot: 0xb7d0e0, shine: 1, prodC: 0xe5e4e2, prodGlow: 0x22303c, floor: 0x3d3633, lore: 0x4a5a7a },
-    { name: 'Magma', ore: 'Magmakristall', prod: 'Energiekerne', mach: 'Kristall-Presse', val: 2e6, F: 3e7, oreC: 0x3a2a28, spot: 0xff3ad0, shine: 1, prodC: 0xff5ad8, prodGlow: 0x7a1a60, floor: 0x3a2522, lore: 0x7a2a3a },
+    { name: 'Kohle', ore: 'Kohle', prod: 'Briketts', mach: 'Ofen', val: 18, F: 1, oreC: 0x46464d, spot: 0x1c1c22, prodC: 0x3a3a40, floor: 0x5a534c, lore: 0x8a4b3a },
+    { name: 'Eisen', ore: 'Eisenerz', prod: 'Eisenbarren', mach: 'Hochofen', val: 110, F: 12, oreC: 0x8a8580, spot: 0xa0522d, prodC: 0xb9c0c8, floor: 0x664f40, lore: 0x4a6a8a },
+    { name: 'Kupfer', ore: 'Kupfererz', prod: 'Kupferdraht', mach: 'Drahtzieherei', val: 700, F: 140, oreC: 0x7d7468, spot: 0x2fa58f, prodC: 0xd9813b, floor: 0x5f5140, lore: 0x8a6a3a },
+    { name: 'Gold', ore: 'Golderz', prod: 'Goldbarren', mach: 'Schmelze', val: 4400, F: 1600, oreC: 0x8a7f6c, spot: 0xffc928, shine: 1, prodC: 0xffcf3a, prodGlow: 0x6b4a00, floor: 0x6f6040, lore: 0x6a4a8a },
+    { name: 'Diamant', ore: 'Rohdiamant', prod: 'Diamanten', mach: 'Schleiferei', val: 28000, F: 18000, oreC: 0x6e7c88, spot: 0x9fe8ff, shine: 1, prodC: 0x7fe6ff, prodGlow: 0x1d5866, floor: 0x48545e, lore: 0x3a7a6a },
+    { name: 'Silber', ore: 'Silbererz', prod: 'Silberbarren', mach: 'Silberhütte', val: 1.75e5, F: 2.2e5, oreC: 0x4d4a4a, spot: 0xdfe6ee, shine: 1, prodC: 0xd8dde3, prodGlow: 0x2a3036, floor: 0x3a3432, lore: 0x5a5a6a },
+    { name: 'Platin', ore: 'Platinerz', prod: 'Platinbarren', mach: 'Elektrolyse', val: 1.1e6, F: 2.6e6, oreC: 0x4a4644, spot: 0xb7d0e0, shine: 1, prodC: 0xe5e4e2, prodGlow: 0x22303c, floor: 0x3d3633, lore: 0x4a5a7a },
+    { name: 'Magma', ore: 'Magmakristall', prod: 'Energiekerne', mach: 'Kristall-Presse', val: 7e6, F: 3e7, oreC: 0x3a2a28, spot: 0xff3ad0, shine: 1, prodC: 0xff5ad8, prodGlow: 0x7a1a60, floor: 0x3a2522, lore: 0x7a2a3a },
   ];
   ZN.forEach((z) => { z.oreItem = z.spot; z.oreGlow = z.shine ? new T3.Color(z.spot).multiplyScalar(0.45).getHex() : 0; });
   const NZ = ZN.length, ZW = 26, LZ = [0, 70];
   const LVL = (i) => (i < 5 ? 0 : 1), CX = (i) => i * ZW, CZ = (i) => LZ[LVL(i)];
-  const GATE = { 0: 1500, 1: 2e4, 2: 2.6e5, 3: 3.2e6, 4: 4e7, 5: 5.5e8, 6: 7.5e9 };
+  const GATE = { 0: 900, 1: 2e4, 2: 2.6e5, 3: 3.2e6, 4: 4e7, 5: 5.5e8, 6: 7.5e9 };
   // feste Orte in jeder Mine (lokal zur Minenmitte)
   const L = {
     rock: [-1.5, 1, 3.5, 6, 8.5, 11], rockZ: -8.6, hopZ: -7.25, armX: [-0.25, 4.75, 9.75], armZ: -6.45,
@@ -455,10 +455,11 @@
       else if (lp(...L.dock)) { for (let j = NZ - 1; j >= 0; j--) if (S.bag['p' + j] > 0) { S.bag['p' + j]--; zs.dk['p' + j] = (zs.dk['p' + j] || 0) + 1; sfx('drop'); if (S.tut === 3) S.tut = 4; break; } }
     }
     if (Math.hypot(P.x - cx - L.kasse[0], P.z - cz - L.kasse[1]) < 1.7 && zs.cash > 0) { earn(zs.cash, cx + L.kasse[0], cz + L.kasse[1], P); zs.cash = 0; if (S.tut === 4) S.tut = 5; }
-    // Kauf-Felder
+    // Kauf-Felder: bezahlt wird erst nach kurzem Stehenbleiben, beim Darüberlaufen geht kein Geld weg
     for (const k in r.pads) {
-      const rec = r.pads[k], sl = rec.sl; if (Math.abs(P.x - rec.x) > rec.sz / 2 + 0.05 || Math.abs(P.z - rec.z) > rec.sz / 2 + 0.05) continue;
+      const rec = r.pads[k], sl = rec.sl; if (Math.abs(P.x - rec.x) > rec.sz / 2 + 0.05 || Math.abs(P.z - rec.z) > rec.sz / 2 + 0.05) { rec.dw = 0; continue; }
       if (maxed(i, sl)) continue; // Feld verschwindet erst beim nächsten Abgleich – nichts mehr bezahlen
+      rec.dw = (rec.dw || 0) + dt; if (rec.dw < 0.3 || (DBG && window.__botNoPad)) continue;
       const cur = sl.kind === 'gate' || sl.kind === 'lift' ? 0 : lvOf(i, sl.k), cost = slotCost(i, sl, cur + 1), paid = zs.paid[k] || 0, left = cost - paid;
       if (S.money > 0 && left > 0) { const pay = devInf ? left : Math.min(S.money, left, Math.max(cost * dt / 1.3, 30 * dt)); S.money -= pay; zs.paid[k] = paid + pay; payT += dt; if (payT > 0.09) { payT = 0; sfx('pay'); } }
       if ((zs.paid[k] || 0) >= cost - 1e-6) { buy(i, sl); if (S.tut === 5 && sl.kind === 'drill') S.tut = 9; break; }
@@ -1301,6 +1302,6 @@
   applyQ(true);
   if (GALLERY) { gallery(); return; }
   initWorld();
-  if (DBG) window.__t = { get S() { return S; }, P, R, CR, BAHN, LIFT, PW, TRAIN, HOCH, FLYC, RESV, MAIL, NET, KASSE, PAYP, pathOf, hbSpeed, maxed, get TS() { return TS; }, set TS(v) { TS = v; }, beltOff: TM.beltOffset, saveLocal, saveCloud, give: (n) => { S.money += n; }, set tut(v) { S.tut = v; }, buy: (i, k) => buy(i, slot(i, k)), slot, ipo: doIpo, aktTotal, setLevel, breakDown, camT, lvOf, renderer, scene, get Q() { return Q; }, get simT() { return simT; } };
+  if (DBG) window.__t = { get S() { return S; }, P, R, CR, BAHN, LIFT, PW, TRAIN, HOCH, FLYC, RESV, MAIL, NET, KASSE, PAYP, pathOf, dbg: { slotCost, slotReady, SLOTS, SEQ, CX, CZ, LVL, L, UPS, upCost, GATE, ZN, priceM, spd, cap, U, maxed }, hbSpeed, maxed, get TS() { return TS; }, set TS(v) { TS = v; }, beltOff: TM.beltOffset, saveLocal, saveCloud, give: (n) => { S.money += n; }, set tut(v) { S.tut = v; }, buy: (i, k) => buy(i, slot(i, k)), slot, ipo: doIpo, aktTotal, setLevel, breakDown, camT, lvOf, renderer, scene, get Q() { return Q; }, get simT() { return simT; } };
   requestAnimationFrame(frame);
 })();
