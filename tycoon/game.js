@@ -623,7 +623,7 @@
       if (tot === 0) lo.idle += dt;
       if (have >= LORECAP || (have > 0 && lo.idle > 2.2)) {
         let v = 0, va = 0; for (const p in lo.load) { const pv = ZN[+p.slice(1)].val * priceM() * lo.load[p]; v += pv; if (p === 'p' + r.i && lo.load[p] > 0) va += pv * Math.min(1, lo.loadA / lo.load[p]); }
-        zs.cash += v; sold(v, false); autoAcc += va; lo.load = {}; lo.loadA = 0; lo.st = 'out'; lo.t = 0; if (r.lv === P.lv && Math.abs(r.cx - P.x) < 30) sfxAt('truck', lo.x, r.cz + L.loreZ);
+        for (const p in lo.load) ctrNote(+p.slice(1), lo.load[p]); zs.cash += v; sold(v, false); autoAcc += va; lo.load = {}; lo.loadA = 0; lo.st = 'out'; lo.t = 0; if (r.lv === P.lv && Math.abs(r.cx - P.x) < 30) sfxAt('truck', lo.x, r.cz + L.loreZ);
       }
     } else if (lo.st === 'out') { lo.t += dt; lo.x = lo.home + Math.min(2.5, lo.t) * 9; if (lo.t > 2.5) { lo.st = 'back'; lo.t = 0; } }
     else { lo.t += dt; lo.x = lo.home + Math.max(0, 2.5 - lo.t) * 9; if (lo.t > 2.5) { lo.st = 'home'; lo.t = 0; lo.x = lo.home; lo.idle = 0; } }
@@ -915,10 +915,11 @@
   function genOffer(sz) {
     const av = []; for (let p = 0; p < NZ; p++) { const q = S.ctr.rt[p]; if (q && q.g > 0.02 && q.n > 0 && (LVL(p) === 0 || HOCH.built)) av.push(p); }
     if (!av.length) return null;
-    const m = Math.min(sz + 1, av.length), pick = [];
-    while (pick.length < m) { let tot = 0; av.forEach((p, j) => (tot += j + 1)); let r = Math.random() * tot, j = 0; while (j < av.length - 1 && (r -= j + 1) > 0) j++; pick.push(av.splice(j, 1)[0]); }
+    let m = Math.min(sz + 1, av.length); const pick = [];
+    if (av.length > 1 && S.ctr.offers.some((o) => o.items.every((q) => q.p === 0))) av.splice(av.indexOf(0), av.includes(0) ? 1 : 0);
+    const m2 = Math.min(m, av.length); while (pick.length < m2) { const w = (j) => (j + 1) * (j + 1); let tot = 0; av.forEach((p, j) => (tot += w(j))); let r = Math.random() * tot, j = 0; while (j < av.length - 1 && (r -= w(j)) > 0) j++; pick.push(av.splice(j, 1)[0]); }
     let v = 0, exp = 0, cr = 0;
-    const items = pick.sort((a, b) => a - b).map((p) => { const q = S.ctr.rt[p], cs = Math.max(3, q.n), need = niceN(Math.max((cs * SZK[0][sz]) / m, Math.min((cs * SZK[1][sz]) / m, (q.g * SZK[2][sz]) / m)));
+    const items = pick.sort((a, b) => a - b).map((p) => { const q = S.ctr.rt[p], cs = Math.max(3, q.n), need = niceN(Math.max((cs * SZK[0][sz]) / pick.length, Math.min((cs * SZK[1][sz]) / pick.length, (q.g * SZK[2][sz]) / pick.length)));
       v += need * ZN[p].val; exp = Math.max(exp, need / q.g); cr += need / cs; return { p, need, got: 0 }; });
     return { sz, items, v, rush: Math.round(exp * 1.9 + cr * 4 + 60) };
   }
@@ -946,6 +947,7 @@
     if (!CTR.built) return;
     const C2 = S.ctr, tr = CTR.tr, cur = C2.cur;
     // Angebote: immer eins je Größe, alle 10 Minuten neue
+    { const nw = Object.keys(C2.rt).filter((p) => C2.rt[p].g > 0.02).length; if (nw > (CTR.nw || 0) && CTR.nw) { C2.offers = []; CTR.gT = 0; } CTR.nw = Math.max(CTR.nw || 0, nw); }
     C2.offT += dt; if (C2.offT >= 600) { C2.offT = 0; C2.offers = []; CTR.gT = 0; }
     CTR.gT -= dt;
     if (C2.offers.length < 3 && CTR.gT <= 0) { CTR.gT = 2; const sz = [0, 1, 2].find((s) => !C2.offers.some((o) => o.sz === s)), o = genOffer(sz); if (o) { C2.offers.push(o); C2.offers.sort((a, b) => a.sz - b.sz); } }
@@ -979,6 +981,12 @@
     CTR.pk += dt;
     if (CTR.carry.length < CARRY && CTR.pk >= 0.35) for (let k = 0; k < 2; k++) { const [rx, rz] = k ? CT.r2 : CT.r1; if (CTR.rack[k].length && Math.abs(P.x - rx) < 1.75 && Math.abs(P.z - rz) < 1.4) { CTR.carry.push(CTR.rack[k].pop()); CTR.pk = 0; sfx('drop'); break; } }
     const tr = CTR.tr, cur = S.ctr.cur;
+    if (cur && tr.st === 'park' && tr.door > 0.9 && P.x > CT.park - 0.3 && P.x < CT.park + 2.2 && Math.abs(P.z - CT.lane) < 1.4) {
+      CTR.bg = (CTR.bg || 0) + dt;
+      while (CTR.bg >= 0.05) { CTR.bg -= 0.05; const it = cur.items.find((q) => q.got < q.need && S.bag['p' + q.p] > 0); if (!it) { CTR.bg = 0; break; }
+        S.bag['p' + it.p]--; it.got++; cur.bgN = (cur.bgN || 0) + 1; if (cur.bgN % 20 === 0) cur.ld.push(it.p); sfx('drop');
+        if (cur.items.every((q) => q.got >= q.need)) return ctrFinish(); }
+    }
     if (!(cur && tr.st === 'park' && tr.door > 0.9 && CTR.carry.length && P.x > CT.park - 0.3 && P.x < CT.park + 2.2 && Math.abs(P.z - CT.lane) < 1.4)) { CTR.ld = 0.15; return; }
     CTR.ld += dt; if (CTR.ld < 0.3) return; CTR.ld = 0;
     // nur einladen, was der Auftrag noch braucht
@@ -1043,7 +1051,7 @@
       for (const it of o.items) h += `<div class="it">${sw(it.p)}<span class="nm">${fmt(it.need)} × ${ZN[it.p].prod}</span></div>`;
       h += `<div class="row"><div class="rw">Belohnung <b>${fmt(ctrRew(o))}</b><br>+35 % Eil-Bonus bei Lieferung in ${fmtT(o.rush)}</div><button class="buy" type="button" data-k="${k}" ${cur ? 'disabled' : ''}>Annehmen</button></div></div>`;
     });
-    h += `<p class="note">Sortier-Klappe Stufe ${l}: erwischt ${Math.round(FACC[l - 1] * 100)} % der passenden Kisten, höchstens eine alle ${String(FCD[l - 1]).replace('.', ',')} s. ${HOCH.built ? 'Die zweite Klappe am Hochband holt die Waren der Ebene 2.' : 'Mit dem Hochband kommt eine zweite Klappe für die Waren der Ebene 2 dazu.'} Kein Zeitlimit – nur der Eil-Bonus wird mit der Zeit kleiner.</p>`;
+    h += `<p class="note">Sortier-Klappe Stufe ${l}: erwischt ${Math.round(FACC[l - 1] * 100)} % der passenden Kisten, höchstens eine alle ${String(FCD[l - 1]).replace('.', ',')} s. ${HOCH.built ? 'Die zweite Klappe am Hochband holt die Waren der Ebene 2.' : 'Mit dem Hochband kommt eine zweite Klappe für die Waren der Ebene 2 dazu.'} Waren aus Minen ohne Hauptband bringst du im Rucksack zum Heck des LKW. Kein Zeitlimit – nur der Eil-Bonus wird mit der Zeit kleiner.</p>`;
     $('cbody').innerHTML = h;
     $('cbody').querySelectorAll('button[data-k]').forEach((b) => (b.onclick = () => { if (ctrAccept(+b.dataset.k)) drawContract(); }));
     const cc = $('cCancel'); if (cc) cc.onclick = () => { if (confirm('Auftrag wirklich abbrechen? Die Kisten werden dann normal verkauft.')) { ctrCancel(); drawContract(); } };
