@@ -600,8 +600,8 @@
   function exF(i, e, dt) {
     e.run = (e.run || 0) + dt;
     switch (i) {
-      case 2: return 0.55 + 0.6 * Math.min(1, e.run / 20);
-      case 3: return lvOf(3, 'sp') ? 1.1 : 0.85;
+      case 2: return 0.8 + 0.4 * Math.min(1, e.run / 15);
+      case 3: return lvOf(3, 'sp') ? 1.1 : 0.9;
       case 6: e.wear = (e.wear || 0) + dt / 240; if (e.wear >= 1) { e.wear = 0; breakDown(e); tip(20, 'Die Schneidwalze ist stumpf – stell dich an die Fräse und wechsle sie, oder lass den Wartungs-Roboter ran.'); } return 1.15 - 0.4 * e.wear;
       case 7: e.heat = (e.heat || 0) + dt / 25; if (e.heat >= 1) { e.heat = 0; e.cool = 6 / (1 + 0.3 * lvOf(7, 'sp')); } return 1.22;
       default: return 1;
@@ -619,7 +619,7 @@
     for (const rk of r.rocks) { if (!rk.drill && rk.hp <= 0) { rk.t += dt; if (rk.t > 7) { rk.hp = rk.max; rk.t = 0; } } const s = rk.drill ? 0.85 : rk.hp <= 0 ? 0.32 : 0.55 + 0.45 * (rk.hp / rk.max); rk.m.g.scale.setScalar(s * (1 + (rk.hit > 0 ? 0.12 : 0))); rk.m.g.visible = !(rk.drill && i > 0); rk.hit = Math.max(0, rk.hit - dt); }
     // Bohrtürme
     for (let k = 0; k < 6; k++) { const e = r.mach['d' + k]; if (!e) continue; const l = lvOf(i, e.key);
-      const hc = hopCap(), B = EXB[i]; e.work = !e.broken && zs.hop[k] < hc && f > 0.02 && !(e.cool > 0); if (e.cool > 0) e.cool -= dt * f; if (e.work) { e.acc = (e.acc || 0) + DRILL[l - 1] * (1 + 0.06 * rs('b_drill')) * f * exF(i, e, dt) * dt; while (e.acc >= B && zs.hop[k] + B <= hc) { e.acc -= B; zs.hop[k] += B; exOut(i, e, B); } } else e.run = 0; maybeBreak(e, dt); }
+      const hc = hopCap(), B = EXB[i]; e.work = !e.broken && zs.hop[k] < hc && f > 0.02 && !(e.cool > 0); if (e.cool > 0) e.cool -= dt * f; if (e.work) { e.acc = (e.acc || 0) + DRILL[l - 1] * (1 + 0.06 * rs('b_drill')) * f * exF(i, e, dt) * dt; while (e.acc >= B && zs.hop[k] + B <= hc) { e.acc -= B; zs.hop[k] += B; exOut(i, e, B); } } else e.run = Math.max(0, (e.run || 0) - dt * 2); maybeBreak(e, dt); }
     // Greifarme
     for (let k = 0; k < 3; k++) { const e = r.mach['a' + k]; if (e) { stepArm(e, dt, f); maybeBreak(e, dt); } }
     // Erzband → Ofen (in der Kohle-Mine mit Weiche zum Kraftwerk)
@@ -1720,7 +1720,7 @@
       stepEvents(dt);
       simT += dt;
     }
-    rateT += dt; if (rateT >= 1) { S.rate = S.rate * 0.97 + (autoAcc / rateT) * 0.03; autoAcc = 0; rateT = 0; }
+    rateT += dt * TS; if (rateT >= 1) { S.rate = S.rate * 0.97 + (autoAcc / rateT) * 0.03; autoAcc = 0; rateT = 0; }
     padT += dt; if (padT > 0.1) { padT = 0; syncPads(); }
     saveT += dt; if (saveT > 5) { saveT = 0; saveLocal(); }
     cloudT += dt; if (cloudT > 120) { cloudT = 0; saveCloud(); }
