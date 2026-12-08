@@ -162,7 +162,7 @@
     const wallX = (a, b, z, hMin, hMax, step = 1.5, skip, holes = []) => { for (let x = a; x <= b; x += step * (0.8 + rnd() * 0.4)) { if (skip && skip(x)) continue; rock(x, z + (rnd() - 0.5) * 0.8, hMin + rnd() * (hMax - hMin), 1.1 + rnd() * 0.6, holes.some(([h0, h1]) => x > h0 && x < h1)); } };
     // holes: Felsen werden berechnet, aber nicht gesetzt – so bleibt die Zufallsfolge (und damit der Rest der Höhle) gleich
     const wallZ = (x, a, b, hMin, hMax, gaps = [], holes = []) => { for (let z = a; z <= b; z += 1.4 * (0.8 + rnd() * 0.4)) { if (gaps.some(([g0, g1]) => z - z0 > g0 && z - z0 < g1)) continue; rock(x + (rnd() - 0.5) * 0.6, z, hMin + rnd() * (hMax - hMin), 1 + rnd() * 0.5, holes.some(([g0, g1]) => z - z0 > g0 && z - z0 < g1)); } };
-    wallX(x0, x1, z0 - 12, 2.4, 4.5, 1.5, null, lv ? [] : [[-35.6, -31.0]]); // Ebene 1: LKW-Tunnel hinten wallX(x0 - 2, x1 + 2, z0 - 14, 4.5, 8, 1.9); wallX(x0 - 2, x1 + 2, z0 - 16.5, 6, 10, 2.4);
+    wallX(x0, x1, z0 - 12, 2.4, 4.5, 1.5, null, lv ? [] : [[-36.6, -30.0]]); // Ebene 1: LKW-Tunnel hinten wallX(x0 - 2, x1 + 2, z0 - 14, 4.5, 8, 1.9); wallX(x0 - 2, x1 + 2, z0 - 16.5, 6, 10, 2.4);
     wallX(x0, x1, z0 + 11.9, 0.6, 1.3, 1.3);
     // Seitenwände außen (mit Tunnel für Gleis und Band)
     wallZ(x0, z0 - 12, z0 + 12, 2, 4.5, [[7.2, 11]], lv ? [] : [[2.3, 6.7]]); wallZ(x0 - 2.3, z0 - 14, z0 + 12, 3, 6, [[7.2, 11]], lv ? [] : [[2.3, 6.7]]); // Ebene 1: LKW-Tunnel links
@@ -888,7 +888,7 @@
   // ---------- Aufträge: Auftragsbüro, LKW und Sortier-Klappen ----------
   // Im Büro nimmt man Aufträge an. Die Sortier-Klappen am Hauptband (Klappe 1) und am Hochband (Klappe 2) scannen die Kisten und leiten
   // benötigte auf die Ablagen; von dort trägt man sie (bis zu 3) zum LKW. Ist er voll, fährt er los und die Belohnung kommt per Rohrpost.
-  const CT = { off: [-37.2, -7.2], pad: [-37.2, -4.6], lane: -33.3, park: -4.0, tx: -11.5, f1: -27.4, r1: [-28.4, 6.25], f2: -18.4, sp: [-19.0, -8.0], r2: [-19.0, -5.9], rx: -35.6, ry: 3.05, rz: -8.2 };
+  const CT = { off: [-37.2, -7.2], pad: [-37.2, -4.6], lane: -33.3, park: -4.0, tx: -10.8, f1: -27.4, r1: [-28.4, 6.25], f2: -18.4, sp: [-19.0, -8.0], r2: [-19.0, -5.9], rx: -35.6, ry: 3.05, rz: -8.2 };
   const FACC = [0.55, 0.7, 0.82, 0.92, 1.0], FCD = [2.5, 1.8, 1.2, 0.8, 0.45], CARRY = 3, RACK = 6, RUSH = 0.35;
   const SZN = ['Kleiner Auftrag', 'Mittlerer Auftrag', 'Großer Auftrag'], SZK = [[2, 3, 4], [6, 10, 14], [75, 150, 240]], SZM = [2.2, 2.6, 3.0]; // Kisten min/max, Sekunden Produktion
   const SPR = 1.05, SPT = 1.5, SPY0 = HY - 0.12, SPY1 = 0.78; // Wendelrutsche: Radius, Windungen, Höhe oben und unten
