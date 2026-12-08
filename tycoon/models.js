@@ -1191,7 +1191,7 @@
     // Ladestationen vorne
     for (let k = 0; k < 6; k++) { box(g, 0.35, 0.9, 0.25, 0x3d5a73, -5.6 + k * 1.3, 0.55, 4.25); add(g, PL(0.18, 0.1), glow(0x7cff7a, 0x1a3a1a, 'pulse'), -5.6 + k * 1.3, 0.75, 4.38); }
     if (L >= 2) for (const x of [-9.2, 9.2]) beacon(g, x, H + 0.1, 4.5);
-    if (L >= 3) for (let k = 0; k < 4; k++) box(g, 0.9, 0.012, 2.4, 0xe8e8e8, -7.5 + k * 1.3, 0.115, 6.0);
+    for (let k = 0; k <= 6; k++) box(g, 0.06, 0.012, 1.8, YEL, -6.25 + k * 1.3, 0.115, 5.5); box(g, 7.86, 0.012, 0.06, YEL, -2.35, 0.115, 6.4); // Parkbuchten der Stapler
     if (L >= 4) for (let x = -8; x <= 8; x += 4) add(g, PL(1.2, 0.1), lamp, x, 3.4, 4.3, Math.PI / 2);
     if (L >= 5) { box(g, 19.8, 0.1, 0.24, GOLD, 0, H + 0.12, 4.6); for (const sx of [-1, 1]) box(g, 0.34, 0.1, 0.34, GOLD, sx * 9.75, H + 0.35, 4.6); }
     info.r = 0; info.h = H + 2;

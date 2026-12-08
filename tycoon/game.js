@@ -1133,10 +1133,15 @@
     const rock = (x, z, h, w) => it.push(['r', x, h * 0.45, z, w * (0.8 + rnd() * 0.5), h, w * (0.8 + rnd() * 0.5), rnd() * 6, RC[Math.floor(rnd() * 4)]]);
     for (let x = -71; x <= -42; x += 1.5 * (0.8 + rnd() * 0.4)) { rock(x, -12 + (rnd() - 0.5) * 0.8, 2.6 + rnd() * 2.2, 1.2 + rnd() * 0.6); rock(x, -14.5, 4.5 + rnd() * 3.5, 1.6); rock(x, 11.9, 0.6 + rnd() * 0.7, 1.1); }
     for (let z = -14; z <= 12; z += 1.4 * (0.8 + rnd() * 0.4)) { rock(-69.4 + (rnd() - 0.5) * 0.6, z, 2.2 + rnd() * 2.4, 1.2 + rnd() * 0.5); rock(-71.8, z, 4 + rnd() * 3, 1.5); }
+    // Felswand vor dem Gleis-Tunnel (der Zug fährt dahinter im Berg) und Felsen obendrauf
+    for (let x = -70; x <= -42.6; x += 1.3 * (0.8 + rnd() * 0.4)) { rock(x, 7.9 + (rnd() - 0.5) * 0.4, 2.6 + rnd() * 2, 1.3 + rnd() * 0.5); rock(x, 9.8 + (rnd() - 0.5) * 1.2, 3.6 + rnd() * 1.4, 1.8 + rnd() * 0.6); }
+    // Felsklotz hinter dem LKW-Tunnel
+    for (let z = -3.8; z <= 1.8; z += 1.0) for (const x of [-43.4, -44.8]) rock(x + (rnd() - 0.5) * 0.5, z, 4 + rnd() * 1.4, 1.6 + rnd() * 0.5);
     LG[0].add(mergeRocks(it, rnd));
-    const fl = new T3.Mesh(new T3.PlaneGeometry(29, 24, 20, 12), lam(0x3a3733)); fl.rotation.x = -Math.PI / 2; fl.position.set(-56.4, 0.004, -1); fl.receiveShadow = true; LG[0].add(fl);
+    const fl = new T3.Mesh(new T3.PlaneGeometry(29, 18.5, 20, 10), lam(0x3a3733)); fl.rotation.x = -Math.PI / 2; fl.position.set(-56.4, 0.004, -1.75); fl.receiveShadow = true; LG[0].add(fl);
     const st = grp(LG[0]), lampM = new T3.MeshBasicMaterial({ color: 0xffc46b });
     for (let x = -66; x < -44; x += 8.5) { for (const dx of [-1.4, 1.4]) box(st, 0.28, 3.2, 0.28, 0x5d3f25, x + dx, 1.6, -10.55); box(st, 3.3, 0.3, 0.34, 0x5d3f25, x, 3.2, -10.55); add(st, TM.geo('lampS', () => new T3.SphereGeometry(0.16, 8, 6)), lampM, x, 2.95, -10.3); }
+    box(st, 30, 0.5, 4.4, 0x2a2420, -56.2, 3.3, 9.9); // Felsdecke über dem Gleis
     for (const z of [2.3, 6.7]) box(st, 0.35, 2.8, 0.35, 0x6b4a2c, -42.2, 1.4, z); box(st, 0.4, 0.35, 4.8, 0x5d3f25, -42.2, 2.9, 4.5);
     TM.bake(st);
     LG2.gate = M.gate(); LG2.gate.g.position.set(-41.6, 0, 4.5); LG[0].add(LG2.gate.g);
