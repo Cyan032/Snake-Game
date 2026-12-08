@@ -35,7 +35,7 @@
     rock: [-1.5, 1, 3.5, 6, 8.5, 11], rockZ: -8.6, hopZ: -7.25, armX: [-0.25, 4.75, 9.75], armZ: -6.45,
     beltZ: -5.6, beltX0: -4.1, beltX1: 11.9, o1: [-5.6, -7.0], o2: [-9.9, -7.2], trich: [-5.4, -4.1], pal: [-8.1, -3.9],
     oarm: [-9.9, -4.2], rutX: -11.2, rutZ0: -3.5, rutZ1: 3.7, dock: [-11.0, 4.7], kasse: [-6.2, 4.8], tube: [-7.75, 4.8],
-    hbZ: 8.0, loreZ: 9.7, station: [2.2, 6.0], gate: [11.4, 1.8], buero: [9.4, 5.6], bueroPad: [4.7, 5.9], gen: [11.6, 3.4], spawn: [2, 1.5], lab: [-27.5, -1.3], labPad: [-27.5, 2.15], labBuy: [-23.2, 2.4], ctrBuy: [-33.4, -4.7],
+    hbZ: 8.0, loreZ: 9.7, station: [2.2, 6.0], gate: [11.4, 1.8], buero: [9.4, 5.6], bueroPad: [4.7, 5.9], gen: [11.6, 3.4], spawn: [2, 1.5], lab: [-27.5, -1.3], labPad: [-27.5, 2.15], labBuy: [-23.2, 2.4], ctrBuy: [-38.6, -1.2],
   };
   // Abbau je Mine: jede Mine hat ihre eigene Maschine statt überall Bohrtürmen
   const EXN = ['Bohrturm', 'Schaufelbagger', 'Laugungsbecken', 'Waschrinne', 'Steinbrecher', 'Förderschacht', 'Schrämfräse', 'Kristall-Laser'];
@@ -159,13 +159,13 @@
     const z0 = LZ[lv], items2 = [], RC = lv ? [0x2a2626, 0x332c2a, 0x231f1e, 0x2e2725] : [0x3a332d, 0x433a32, 0x4a4038, 0x362f2a];
     const x0 = lv ? 101.5 : -41, x1 = lv ? 198 : 131;
     const rock = (x, z, h, w, hide) => items2.push([hide ? '' : 'r', x, h * 0.45, z, w * (0.8 + rnd() * 0.5), h, w * (0.8 + rnd() * 0.5), rnd() * 6, RC[Math.floor(rnd() * 4)]]);
-    const wallX = (a, b, z, hMin, hMax, step = 1.5, skip) => { for (let x = a; x <= b; x += step * (0.8 + rnd() * 0.4)) { if (skip && skip(x)) continue; rock(x, z + (rnd() - 0.5) * 0.8, hMin + rnd() * (hMax - hMin), 1.1 + rnd() * 0.6); } };
+    const wallX = (a, b, z, hMin, hMax, step = 1.5, skip, holes = []) => { for (let x = a; x <= b; x += step * (0.8 + rnd() * 0.4)) { if (skip && skip(x)) continue; rock(x, z + (rnd() - 0.5) * 0.8, hMin + rnd() * (hMax - hMin), 1.1 + rnd() * 0.6, holes.some(([h0, h1]) => x > h0 && x < h1)); } };
     // holes: Felsen werden berechnet, aber nicht gesetzt – so bleibt die Zufallsfolge (und damit der Rest der Höhle) gleich
     const wallZ = (x, a, b, hMin, hMax, gaps = [], holes = []) => { for (let z = a; z <= b; z += 1.4 * (0.8 + rnd() * 0.4)) { if (gaps.some(([g0, g1]) => z - z0 > g0 && z - z0 < g1)) continue; rock(x + (rnd() - 0.5) * 0.6, z, hMin + rnd() * (hMax - hMin), 1 + rnd() * 0.5, holes.some(([g0, g1]) => z - z0 > g0 && z - z0 < g1)); } };
-    wallX(x0, x1, z0 - 12, 2.4, 4.5); wallX(x0 - 2, x1 + 2, z0 - 14, 4.5, 8, 1.9); wallX(x0 - 2, x1 + 2, z0 - 16.5, 6, 10, 2.4);
+    wallX(x0, x1, z0 - 12, 2.4, 4.5, 1.5, null, lv ? [] : [[-35.6, -31.0]]); // Ebene 1: LKW-Tunnel hinten wallX(x0 - 2, x1 + 2, z0 - 14, 4.5, 8, 1.9); wallX(x0 - 2, x1 + 2, z0 - 16.5, 6, 10, 2.4);
     wallX(x0, x1, z0 + 11.9, 0.6, 1.3, 1.3);
     // Seitenwände außen (mit Tunnel für Gleis und Band)
-    wallZ(x0, z0 - 12, z0 + 12, 2, 4.5, [[7.2, 11]], lv ? [] : [[-3.4, 1.4], [2.3, 6.7]]); wallZ(x0 - 2.3, z0 - 14, z0 + 12, 3, 6, [[7.2, 11]], lv ? [] : [[2.3, 6.7]]); // Ebene 1: LKW-Tunnel links
+    wallZ(x0, z0 - 12, z0 + 12, 2, 4.5, [[7.2, 11]], lv ? [] : [[2.3, 6.7]]); wallZ(x0 - 2.3, z0 - 14, z0 + 12, 3, 6, [[7.2, 11]], lv ? [] : [[2.3, 6.7]]); // Ebene 1: LKW-Tunnel links
     wallZ(x1, z0 - 12, z0 + 12, 2, 4.5, [[7.2, 11]]); wallZ(x1 + 2.3, z0 - 14, z0 + 12, 3, 6, [[7.2, 11]]);
     // Innenwände zwischen Minen und Hallen: Durchgang in der Mitte, unten Öffnung für Band und Gleis
     const borders = lv ? [117, 143, 169] : [-13, 13, 39, 65, 91, 117];
@@ -888,24 +888,24 @@
   // ---------- Aufträge: Auftragsbüro, LKW und Sortier-Klappen ----------
   // Im Büro nimmt man Aufträge an. Die Sortier-Klappen am Hauptband (Klappe 1) und am Hochband (Klappe 2) scannen die Kisten und leiten
   // benötigte auf die Ablagen; von dort trägt man sie (bis zu 3) zum LKW. Ist er voll, fährt er los und die Belohnung kommt per Rohrpost.
-  const CT = { off: [-37.2, -7.2], pad: [-37.2, -4.6], lane: -1.0, park: -33.6, tx: -40.9, f1: -27.4, r1: [-28.4, 6.25], f2: -18.4, sp: [-19.0, -8.0], r2: [-19.0, -5.9], rx: -35.6, ry: 3.05, rz: -8.2 };
+  const CT = { off: [-37.2, -7.2], pad: [-37.2, -4.6], lane: -33.3, park: -4.0, tx: -11.5, f1: -27.4, r1: [-28.4, 6.25], f2: -18.4, sp: [-19.0, -8.0], r2: [-19.0, -5.9], rx: -35.6, ry: 3.05, rz: -8.2 };
   const FACC = [0.55, 0.7, 0.82, 0.92, 1.0], FCD = [2.5, 1.8, 1.2, 0.8, 0.45], CARRY = 3, RACK = 6, RUSH = 0.35;
   const SZN = ['Kleiner Auftrag', 'Mittlerer Auftrag', 'Großer Auftrag'], SZK = [[2, 3, 4], [6, 10, 14], [75, 150, 240]], SZM = [2.2, 2.6, 3.0]; // Kisten min/max, Sekunden Produktion
   const SPR = 1.05, SPT = 1.5, SPY0 = HY - 0.12, SPY1 = 0.78; // Wendelrutsche: Radius, Windungen, Höhe oben und unten
   const CTR = { built: false, off: null, tun: null, truck: null, sp: null, fl: [null, null], rack: [[], []], slide: [], carry: [], tr: { st: 'none', ph: 0, x: CT.tx - 0.6, v: 0, door: 0, bt: 0, ld: [] }, gate: 0, gateT: 0, pk: 0, ld: 0, rtT: 0, acc: {}, gT: 0, sig: '' };
-  const CLIPT = new T3.Plane(new T3.Vector3(1, 0, 0), -CT.tx); // der LKW ist nur vor dem Tunnelmund zu sehen
-  function buildTunnel() { CTR.tun = M.tunnel(); CTR.tun.g.position.set(CT.tx, 0, CT.lane); LG[0].add(CTR.tun.g); }
+  const CLIPT = new T3.Plane(new T3.Vector3(0, 0, 1), -CT.tx); // der LKW ist nur vor dem Tunnelmund zu sehen
+  function buildTunnel() { CTR.tun = M.tunnel(); CTR.tun.g.position.set(CT.lane, 0, CT.tx); CTR.tun.g.rotation.y = -Math.PI / 2; LG[0].add(CTR.tun.g); }
   function buildCtr() {
     if (!CTR.built) {
       CTR.built = true; const g0 = LG[0], [px, pz] = CT.pad;
       CTR.off = M.ctrOffice(); CTR.off.g.position.set(CT.off[0], 0, CT.off[1]); g0.add(CTR.off.g);
       const g = grp(g0); box(g, 1.6, 0.04, 1.2, 0x5a3a20, px, 0.02, pz); box(g, 1.3, 0.045, 0.9, 0x9a6232, px, 0.025, pz);
-      TM.signPost('Aufträge', 'clip', px + 1.75, pz - 0.2, g); TM.signPost('Ladezone', 'truck', CT.park + 1.6, CT.lane + 2.5, g); TM.bake(g);
+      TM.signPost('Aufträge', 'clip', px + 1.75, pz - 0.2, g); TM.signPost('Ladezone', 'truck', CT.lane + 2.4, CT.park + 1.7, g); TM.bake(g);
       const r1 = M.rack(0.2, true); r1.g.position.set(CT.r1[0], 0.3, CT.r1[1]); g0.add(r1.g);
       // LKW: eigene Materialien mit Schnittebene am Tunnelmund (Leuchten sind schon eigene Kopien)
       const t = M.truck(), gl = new Set(t.glows);
       t.g.traverse((o) => { if (!o.isMesh) return; const f = (m) => { const c = gl.has(m) ? m : m.clone(); c.clippingPlanes = [CLIPT]; c.clipShadows = true; return c; }; o.material = Array.isArray(o.material) ? o.material.map(f) : f(o.material); });
-      t.g.position.set(CT.tx - 1, 0, CT.lane); t.g.visible = false; g0.add(t.g); CTR.truck = t;
+      t.g.position.set(CT.lane, 0, CT.tx - 1); t.g.rotation.y = -Math.PI / 2; t.g.visible = false; g0.add(t.g); CTR.truck = t;
       buildNet();
     }
     setFlaps();
@@ -923,7 +923,7 @@
   }
   function ctrObs(out, x) {
     const [ox, oz] = CT.off; if (Math.abs(x - ox) < 14) out.push([ox - 1.2, oz, 1.5], [ox + 1.2, oz, 1.5]);
-    const tr = CTR.tr; if (tr.st !== 'none') for (let k = 0; k < 5; k++) { const tx = tr.x - 0.9 - 1.25 * k; if (tx > CT.tx + 0.3) out.push([tx, CT.lane, 1.15]); }
+    const tr = CTR.tr; if (tr.st !== 'none') for (let k = 0; k < 5; k++) { const tx = tr.x - 0.9 - 1.25 * k; if (tx > CT.tx + 0.3) out.push([CT.lane, tx, 1.15]); }
     out.push([CT.r1[0] - 0.5, CT.r1[1], 0.72], [CT.r1[0] + 0.5, CT.r1[1], 0.72]);
     if (CTR.sp) out.push([CT.sp[0], CT.sp[1], 1.5], [CT.r2[0] - 0.5, CT.r2[1], 0.72], [CT.r2[0] + 0.5, CT.r2[1], 0.72]);
   }
@@ -980,19 +980,19 @@
     // Kisten rutschen auf die Ablagen
     for (let k = 0; k < CTR.slide.length; k++) { const s = CTR.slide[k]; s.t += dt / (s.k ? 3.0 : 0.9); if (s.t >= 1) { CTR.slide.splice(k--, 1); CTR.rack[s.k].push(s.c); const [rx, rz] = s.k ? CT.r2 : CT.r1; sfxAt('thunk', rx, rz, 0.5); } }
     // LKW: rückwärts aus dem Tunnel an die Rampe, Heckklappe auf; voll (oder abgebrochen): Klappe zu, vorwärts zurück in den Tunnel
-    const blocked = (a, b) => P.lv === 0 && Math.abs(P.z - CT.lane) < 1.35 && P.x > a && P.x < b;
+    const blocked = (a, b) => P.lv === 0 && Math.abs(P.x - CT.lane) < 1.35 && P.z > a && P.z < b;
     if (tr.st === 'none') { tr.x = CT.tx - 0.6; tr.door = 0; CTR.gateT = 0; if (cur) { tr.st = 'in'; tr.ld = cur.ld; tr.bt = 0; } }
     else if (tr.st === 'in') {
       if (!cur) { tr.st = 'out'; tr.ph = 1; }
       else {
         CTR.gateT = 1;
         if (CTR.gate > 0.97 && !blocked(tr.x - 6.8, tr.x + 0.9)) tr.x = Math.min(CT.park, tr.x + Math.min(2.6, (CT.park - tr.x) * 1.1 + 0.35) * dt);
-        tr.bt -= dt; if (tr.bt <= 0 && CTR.gate > 0.5) { tr.bt = 0.7; sfxAt('beep', tr.x, CT.lane, 1.4); }
-        if (tr.x >= CT.park - 1e-3) { tr.x = CT.park; tr.st = 'park'; sfxAt('clank', tr.x, CT.lane, 0.8); }
+        tr.bt -= dt; if (tr.bt <= 0 && CTR.gate > 0.5) { tr.bt = 0.7; sfxAt('beep', CT.lane, tr.x, 1.4); }
+        if (tr.x >= CT.park - 1e-3) { tr.x = CT.park; tr.st = 'park'; sfxAt('clank', CT.lane, tr.x, 0.8); }
       }
     } else if (tr.st === 'park') { CTR.gateT = 0; tr.door = Math.min(1, tr.door + dt / 0.8); if (!cur) { tr.st = 'out'; tr.ph = 0; } }
     else if (tr.st === 'out') {
-      if (tr.ph === 0) { tr.door = Math.max(0, tr.door - dt / 0.7); if (tr.door <= 0) { tr.ph = 1; sfxAt('truck', tr.x - 3, CT.lane, 1.4); } }
+      if (tr.ph === 0) { tr.door = Math.max(0, tr.door - dt / 0.7); if (tr.door <= 0) { tr.ph = 1; sfxAt('truck', CT.lane, tr.x - 3, 1.4); } }
       else { CTR.gateT = 1; if (CTR.gate > 0.97 && !blocked(CT.tx, tr.x - 6.3)) { tr.v = Math.min(7, tr.v + 3.5 * dt); tr.x -= tr.v * dt; } if (tr.x < CT.tx - 0.6) { tr.st = 'none'; tr.v = 0; tr.ld = []; } }
     }
     CTR.gate = CTR.gateT > CTR.gate ? Math.min(CTR.gateT, CTR.gate + dt / 1.1) : Math.max(CTR.gateT, CTR.gate - dt / 1.1);
@@ -1005,19 +1005,19 @@
     CTR.pk += dt;
     if (CTR.carry.length < CARRY && CTR.pk >= 0.35) for (let k = 0; k < 2; k++) { const [rx, rz] = k ? CT.r2 : CT.r1; if (CTR.rack[k].length && Math.abs(P.x - rx) < 1.75 && Math.abs(P.z - rz) < 1.4) { CTR.carry.push(CTR.rack[k].pop()); CTR.pk = 0; sfx('drop'); break; } }
     const tr = CTR.tr, cur = S.ctr.cur;
-    if (cur && tr.st === 'park' && tr.door > 0.9 && P.x > CT.park - 0.3 && P.x < CT.park + 2.2 && Math.abs(P.z - CT.lane) < 1.4) {
+    if (cur && tr.st === 'park' && tr.door > 0.9 && P.z > CT.park - 0.3 && P.z < CT.park + 2.2 && Math.abs(P.x - CT.lane) < 1.4) {
       CTR.bg = (CTR.bg || 0) + dt;
       while (CTR.bg >= 0.05) { CTR.bg -= 0.05; const it = cur.items.find((q) => q.got < q.need && S.bag['p' + q.p] > 0); if (!it) { CTR.bg = 0; break; }
         S.bag['p' + it.p]--; it.got++; cur.bgN = (cur.bgN || 0) + 1; if (cur.bgN % 20 === 0) cur.ld.push(it.p); sfx('drop');
         if (cur.items.every((q) => q.got >= q.need)) return ctrFinish(); }
     }
-    if (!(cur && tr.st === 'park' && tr.door > 0.9 && CTR.carry.length && P.x > CT.park - 0.3 && P.x < CT.park + 2.2 && Math.abs(P.z - CT.lane) < 1.4)) { CTR.ld = 0.15; return; }
+    if (!(cur && tr.st === 'park' && tr.door > 0.9 && CTR.carry.length && P.z > CT.park - 0.3 && P.z < CT.park + 2.2 && Math.abs(P.x - CT.lane) < 1.4)) { CTR.ld = 0.15; return; }
     CTR.ld += dt; if (CTR.ld < 0.3) return; CTR.ld = 0;
     // nur einladen, was der Auftrag noch braucht
     const j = CTR.carry.findIndex((c) => { const it = cur.items.find((q) => q.p === c.p); return it && it.got < it.need; }); if (j < 0) return;
     const c = CTR.carry.splice(j, 1)[0], it = cur.items.find((q) => q.p === c.p), use = Math.min(c.n, it.need - it.got);
     it.got += use; if (c.n > use) cur.exc += (c.n - use) * ZN[c.p].val; autoAcc += c.n > 0 ? crateVal(c) * (c.a / c.n) : 0;
-    cur.ld.push(c.p); sfx('thunk'); addFloat(fmt(Math.min(it.got, it.need)) + ' / ' + fmt(it.need), CT.park + 0.4, 2.3, CT.lane, '#ffe082');
+    cur.ld.push(c.p); sfx('thunk'); addFloat(fmt(Math.min(it.got, it.need)) + ' / ' + fmt(it.need), CT.lane, 2.3, CT.park + 0.4, '#ffe082');
     if (cur.items.every((q) => q.got >= q.need)) ctrFinish();
   }
   // übrige Kisten (Ablagen, getragen, unterwegs) normal verkaufen
@@ -1118,8 +1118,8 @@
     for (const s of CTR.slide) { const q = slidePos(s, cnt[s.k]++); drawCrate(s.c, q[0], q[1], q[2], q[3], q[4]); }
     // LKW mit Ladung (hinter dem Tunnelmund unsichtbar)
     const tr = CTR.tr, m = CTR.truck; m.g.visible = tr.st !== 'none'; if (!m.g.visible) return;
-    m.g.position.x = tr.x; m.p.gate.rotation.z = (-tr.door * Math.PI) / 2; m.st.work = tr.st === 'in' || (tr.st === 'out' && tr.ph === 1); TM.animate(m, dt, now);
-    for (let j = 0; j < Math.min(42, tr.ld.length); j++) { const r = j % 21, x = tr.x - 4.15 + Math.floor(r / 3) * 0.6; if (x < CT.tx + 0.25) continue; drawCrate({ p: tr.ld[j] }, x, 1.3 + Math.floor(j / 21) * 0.37, CT.lane + ((r % 3) - 1) * 0.68, 0.75); }
+    m.g.position.z = tr.x; m.p.gate.rotation.z = (-tr.door * Math.PI) / 2; m.st.work = tr.st === 'in' || (tr.st === 'out' && tr.ph === 1); TM.animate(m, dt, now);
+    for (let j = 0; j < Math.min(42, tr.ld.length); j++) { const r = j % 21, z = tr.x - 4.15 + Math.floor(r / 3) * 0.6; if (z < CT.tx + 0.25) continue; drawCrate({ p: tr.ld[j] }, CT.lane - ((r % 3) - 1) * 0.68, 1.3 + Math.floor(j / 21) * 0.37, z, 0.75); }
   }
 
   // ---------- Lagerhaus mit Gabelstaplern (eigener Bereich links hinter der Bahnhofshalle, Ebene 1) ----------
@@ -1488,7 +1488,7 @@
     // Auftrag: Kisten von der Ablage holen bzw. zum LKW bringen
     if (S.ctr.cur && CTR.built && P.lv === 0 && (P.x < -12.5 || CTR.carry.length)) {
       let t = null;
-      if (CTR.carry.length && CTR.tr.st === 'park') t = [CT.park + 0.9, CT.lane];
+      if (CTR.carry.length && CTR.tr.st === 'park') t = [CT.lane, CT.park + 0.9];
       else if (CTR.carry.length < CARRY) { let b2 = 1e9; for (let k = 0; k < 2; k++) if (CTR.rack[k].length) { const [rx, rz] = k ? CT.r2 : CT.r1, d = Math.hypot(rx - P.x, rz - P.z); if (d < b2) { b2 = d; t = [rx, rz + (k ? 1.2 : -1.2)]; } } }
       if (t) return Math.hypot(t[0] - P.x, t[1] - P.z) > 2.2 ? t : null;
     }
