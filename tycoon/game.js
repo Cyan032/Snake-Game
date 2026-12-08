@@ -35,7 +35,7 @@
     rock: [-1.5, 1, 3.5, 6, 8.5, 11], rockZ: -8.6, hopZ: -7.25, armX: [-0.25, 4.75, 9.75], armZ: -6.45,
     beltZ: -5.6, beltX0: -4.1, beltX1: 11.9, o1: [-5.6, -7.0], o2: [-9.9, -7.2], trich: [-5.4, -4.1], pal: [-8.1, -3.9],
     oarm: [-9.9, -4.2], rutX: -11.2, rutZ0: -3.5, rutZ1: 3.7, dock: [-11.0, 4.7], kasse: [-6.2, 4.8], tube: [-7.75, 4.8],
-    hbZ: 8.0, loreZ: 9.7, station: [2.2, 6.0], gate: [11.4, 1.8], buero: [9.4, 5.6], bueroPad: [4.7, 5.9], gen: [11.6, 3.4], spawn: [2, 1.5], lab: [-21.0, -1.3], labPad: [-21.0, 2.2], labBuy: [-25.6, 2.3], ctrBuy: [-38.6, -1.4],
+    hbZ: 8.0, loreZ: 9.7, station: [2.2, 6.0], gate: [11.4, 1.8], buero: [9.4, 5.6], bueroPad: [4.7, 5.9], gen: [11.6, 3.4], spawn: [2, 1.5], lab: [-26.5, -8.0], labPad: [-26.5, -4.4], labBuy: [-21.6, -4.4], ctrBuy: [-38.6, -1.4],
   };
   // Abbau je Mine: jede Mine hat ihre eigene Maschine statt überall Bohrtürmen
   const EXN = ['Bohrturm', 'Schaufelbagger', 'Laugungsbecken', 'Waschrinne', 'Steinbrecher', 'Förderschacht', 'Schrämfräse', 'Kristall-Laser'];
@@ -302,12 +302,13 @@
     box(g, 22, 0.3, 1.6, 0x8a8a86, -27, 0.15, 6.3); TM.add(g, TM.B(22, 0.04, 0.2), TM.warnM(), -27, 0.31, 7.05);
     // Lampenmasten am Bahnsteig, Stationsgebäude und Kistenstapel im Hintergrund
     for (let x = -37; x <= -17; x += 6.5) { box(g, 0.14, 3.0, 0.14, C.STEEL, x, 1.5, 5.7); box(g, 0.6, 0.08, 0.14, C.STEEL, x, 3.0, 5.9); TM.add(g, TM.geo('lampS', () => new T3.SphereGeometry(0.16, 8, 6)), new T3.MeshBasicMaterial({ color: 0xffe0a0 }), x, 2.88, 6.15); }
-    box(g, 6, 2.6, 3, 0x6a5a4a, -26.5, 1.3, -8.0); box(g, 6.4, 0.28, 3.4, C.STEEL2, -26.5, 2.74, -8.0); for (const x of [-28.6, -24.4]) { box(g, 1.2, 1.0, 0.06, C.DARK, x, 1.55, -6.48); TM.add(g, TM.geo('winP', () => new T3.PlaneGeometry(1.0, 0.8)), new T3.MeshBasicMaterial({ color: 0xffd98a }), x, 1.55, -6.44); }
-    box(g, 1.3, 1.9, 0.08, 0x3a2a1a, -26.5, 0.95, -6.46);
-    for (const [x, z, h] of HALLOBS.slice(4).map(([x, z], k) => [x, z, [3, 2, 1, 2, 3][k]])) for (let k = 0; k < h; k++) box(g, 1.0, 0.8, 1.0, 0x8d6a42, x, 0.4 + k * 0.8, z);
+    for (const [x, z, h] of HALLOBS.slice(1).map(([x, z], k) => [x, z, [3, 2, 1, 2, 3][k]])) for (let k = 0; k < h; k++) box(g, 1.0, 0.8, 1.0, 0x8d6a42, x, 0.4 + k * 0.8, z);
     const sig = M.signal(); sig.g.position.set(-15.5, 0, 6.6); g.add(sig.g); BAHN.sig = sig;
-    TM.signPost('Verladebahnhof', 'train', -20, 5.2, g);
+    TM.signPost('Verladebahnhof', 'train', -24.9, 4.9, g);
     TM.bake(g);
+    // Bahnhofskasse am Bahnsteig: Kassierer am Tisch, Rohrpost-Sauger daneben
+    DESK.m = M.stationDesk(); DESK.m.g.position.set(DESK.x, 0, DESK.z); LG[0].add(DESK.m.g);
+    DESK.c = M.cashier(); DESK.c.g.position.set(DESK.x - 0.2, 0, DESK.z - 0.62); LG[0].add(DESK.c.g);
     BAHN.crane = M.crane(); BAHN.crane.g.position.set(-34.5, 0, 8.85); BAHN.crane.g.rotation.y = Math.PI / 2; LG[0].add(BAHN.crane.g);
     BAHN.train = grp(LG[0]); const loco = M.loco(); BAHN.train.add(loco.g); BAHN.loco = loco;
     for (let k = 0; k < 3; k++) { const w = M.wagon(); w.g.position.x = -4.1 - 4 * k; BAHN.train.add(w.g); BAHN.wag.push(w); }
@@ -433,7 +434,8 @@
     return out;
   }
   // Stationsgebäude und Kistenstapel im Verladebahnhof
-  const HALLOBS = [[-28.4, -8.0, 1.6], [-26.5, -8.0, 1.6], [-24.6, -8.0, 1.6], [-26.5, -8.0, 1.6], [-15.4, -8.8, 0.75], [-16.6, -8.8, 0.75], [-15.4, -7.6, 0.75], [-14.4, -8.8, 0.75], [-14.4, -7.6, 0.75]];
+  const DESK = { x: -21.6, z: 4.25, m: null, c: null, last: 9, pile: 0 };
+  const HALLOBS = [[-21.4, 4.1, 1.25], [-15.4, -8.8, 0.75], [-16.6, -8.8, 0.75], [-15.4, -7.6, 0.75], [-14.4, -8.8, 0.75], [-14.4, -7.6, 0.75]];
   let uiOpen = false;
   // begehbarer Bereich in x auf einer Ebene
   function xBounds(lv) {
@@ -817,7 +819,7 @@
   // ---------- Rohrpost-Netz: alle Geld-Sauger verbunden, Ziel ist der Kassierer am Büro ----------
   // Sammelrohr an der Rückwand (y TY, z TZ), Zuleitung bei x BX nach vorn in den Kassenschalter, Ebene 2 über den Förderturm
   const TY = 7.0, TZ = -11.2, BX = 7.1, BZ = 6.38, BY = 0.94, MAILV = 24, RIDE = 24;
-  const EX1 = 109.2, EZ1 = 73.0, EX0 = 123.4, EZ0 = 3.0, STX = -24.2, STY = 2.9, STZ = -8.6, SHY = HY + 0.95, SHZ = -10.45;
+  const EX1 = 109.2, EZ1 = 73.0, EX0 = 123.4, EZ0 = 3.0, STX = -20.15, STY = 1.0, STZ = 4.25, SHY = HY + 0.95, SHZ = -10.45;
   const NET = { t0: null, e0: null, t1: null, e1: null, feed: null, lift: null, station: null, shaft: null, ctr: null }, MAIL = [], PATHS = {};
   let booting = false;
   const disposeTree = (o) => { o.parent && o.parent.remove(o); o.traverse((q) => q.geometry && q.geometry.dispose()); };
@@ -867,7 +869,7 @@
     return _mp;
   }
   // Geldpaket losschicken (1–4 Bündel je nach Betrag); gebucht wird erst beim Kassierer
-  function sendMail(key, v) { if (!(v > 0)) return; MAIL.push({ key, v, d: 0, n: Math.max(1, Math.min(4, Math.round(Math.log10(v + 1) * 0.7))) }); }
+  function sendMail(key, v) { if (!(v > 0)) return; if (key === 'station') { DESK.last = 0; DESK.pile = Math.min(6, DESK.pile + 2); } MAIL.push({ key, v, d: 0, n: Math.max(1, Math.min(4, Math.round(Math.log10(v + 1) * 0.7))) }); }
   function stepMail(dt) {
     for (let k = MAIL.length - 1; k >= 0; k--) { const m = MAIL[k]; m.d += MAILV * (1 + 0.25 * rs('l_rp')) * dt; if (m.d >= pathOf(m.key).len + (m.n - 1) * 0.42) { MAIL.splice(k, 1); S.money += m.v; PAYP.buero.acc += m.v; KASSE.last = 0; KASSE.pile = Math.min(8, KASSE.pile + m.n); } }
   }
@@ -1885,6 +1887,13 @@
       TM.animate(KASSE.m, dt, now);
       KASSE.pile = Math.max(0, KASSE.pile - dt * 1.2); const n = Math.ceil(KASSE.pile); if (n) pileAt('cash', n, BX, BZ, 1, 2, 8, 0.83);
       KASSE.t += dt; if (KASSE.t > 2) { KASSE.t = 0; drawKasseSign(); }
+    }
+    // Bahnhofskasse: zählt das Geld vom Kran, dann saugt die Rohrpost es weg
+    if (DESK.c && P.lv === 0 && Math.abs(DESK.x - camT.x) < 40) {
+      DESK.last += dt; const st = DESK.c.st; st.work = DESK.last < 2.2;
+      const dx = P.x - DESK.x, dz = P.z - DESK.z; st.look = st.work ? 0 : Math.hypot(dx, dz) < 6 ? Math.max(-1, Math.min(1, Math.atan2(dx, dz))) : 0;
+      TM.animate(DESK.c, dt, now); DESK.m.st.work = DESK.last < 2.6; TM.animate(DESK.m, dt, now);
+      DESK.pile = Math.max(0, DESK.pile - dt * 1.4); const n = Math.ceil(DESK.pile); if (n) pileAt('cash', n, DESK.x - 0.35, DESK.z + 0.05, 2, 2, 6, 0.9);
     }
     // fliegende Geldbündel
     for (const f of flyCash) { f.t += dt * 2.4; if (f.t < 0) { items.add('cash', f.x, f.y, f.z, 0); continue; } const t = Math.min(1, f.t), e = t * t * (3 - 2 * t); items.add('cash', f.x + (f.tgt.x - f.x) * e, f.y + (1.1 - f.y) * e + Math.sin(Math.PI * t) * 1.3, f.z + (f.tgt.z - f.z) * e, f.ry + t * 4); }

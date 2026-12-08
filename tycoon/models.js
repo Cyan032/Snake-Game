@@ -883,6 +883,36 @@
     };
   });
 
+  // Bahnhofskasse: Holztisch mit Zählmaschine, Bankerlampe und Kassenbuch, Saugtrichter auf dem Tisch,
+  // Schlauch zum Rohrpost-Sauger rechts daneben (das Steigrohr baut das Spiel), Schild „KASSE“ dahinter
+  MODELS.stationDesk = () => make('stDesk', (g, info) => {
+    box(g, 3.4, 0.06, 1.7, 0x5a4a3a, 0.35, 0.03, -0.25);
+    // Tisch: Platte, Beine, Front mit Kassettenfeldern
+    box(g, 1.9, 0.07, 0.86, WOOD, -0.2, 0.83, 0); for (const [x, z] of [[-1.07, 0.36], [0.67, 0.36], [-1.07, -0.36], [0.67, -0.36]]) box(g, 0.08, 0.8, 0.08, WOOD2, x, 0.4, z);
+    box(g, 1.84, 0.62, 0.05, WOOD2, -0.2, 0.48, 0.4); for (const x of [-0.75, -0.2, 0.35]) box(g, 0.44, 0.42, 0.02, WOOD, x, 0.48, 0.43);
+    box(g, 1.92, 0.03, 0.88, BRASS, -0.2, 0.795, 0);
+    // Zählmaschine, Kassenbuch, Bankerlampe
+    box(g, 0.36, 0.2, 0.3, 0x3a3d42, -0.95, 0.965, 0.05); add(g, PL(0.22, 0.06), glow(0x7cff7a, 0x1a3a1a, 'pulse'), -0.95, 1.0, 0.205); box(g, 0.26, 0.02, 0.05, BLK, -0.95, 1.075, 0.0);
+    box(g, 0.34, 0.04, 0.26, 0x7a2a2a, 0.15, 0.885, -0.12, 0, 0.2); box(g, 0.3, 0.045, 0.24, 0xf2ecd8, 0.15, 0.89, -0.12, 0, 0.2);
+    cyl(g, 0.08, 0.1, 0.03, BRASS, 0.4, 0.88, -0.28, 10); cyl(g, 0.012, 0.012, 0.3, BRASS, 0.4, 1.02, -0.28, 6);
+    const sh = add(g, HS(0.13, 12), 0x2e7d32, 0.4, 1.2, -0.22, Math.PI); sh.scale.set(1.4, 0.55, 0.8); add(g, S(0.04, 6, 4), basic(0xfff2c8), 0.4, 1.17, -0.22);
+    // Saugtrichter auf dem Tisch, Schlauch hinüber zum Sauger
+    const fy = 0.86; cyl(g, 0.26, 0.12, 0.2, BRASS, 0.42, fy + 0.12, 0.18, 14); cyl(g, 0.27, 0.27, 0.03, STEEL2, 0.42, fy + 0.225, 0.18, 14);
+    add(g, geo('cirT', () => new T3.CircleGeometry(0.34, 14)), BLK, 0.42, fy + 0.21, 0.18, -Math.PI / 2).scale.setScalar(0.62);
+    pipe(g, [[0.42, fy + 0.02, 0.18], [0.42, 0.5, 0.18], [0.8, 0.42, 0.18], [1.12, 0.5, 0.1]], 0.06, 0x2a2e33);
+    // Rohrpost-Sauger: Kasten, Messingdeckel, Lüfterrad, grüne Lampe
+    box(g, 0.62, 0.9, 0.62, STEEL, 1.45, 0.45, 0); box(g, 0.64, 0.08, 0.64, BRASS, 1.45, 0.9, 0); cyl(g, 0.21, 0.21, 0.14, BRASS, 1.45, 0.98, 0, 14);
+    add(g, PL(0.3, 0.16), glow(0x7cff7a, 0x1a3a1a, 'work'), 1.45, 0.72, 0.315);
+    cyl(g, 0.22, 0.22, 0.04, DARK, 1.45, 0.38, 0.32, 14, Math.PI / 2);
+    const fan = dyn(grp(g, 1.45, 0.38, 0.345), 'fan'); for (let k = 0; k < 3; k++) box(fan, 0.36, 0.06, 0.015, STEEL2, 0, 0, 0, 0, 0, k * Math.PI / 3);
+    // Schild hinter dem Kassierer
+    for (const x of [-1.05, 0.65]) box(g, 0.07, 2.2, 0.07, STEEL, x, 1.1, -1.0);
+    const L2 = labelTex(256, 72, (c, w, h) => { c.fillStyle = '#2e5a3a'; rrect(c, 4, 4, w - 8, h - 8, 10); c.fill(); c.strokeStyle = '#d8b25a'; c.lineWidth = 4; rrect(c, 10, 10, w - 20, h - 20, 8); c.stroke(); c.fillStyle = '#f2ecd8'; c.font = '700 40px Fredoka, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('KASSE', w / 2, h / 2 + 2); });
+    box(g, 1.86, 0.56, 0.05, DARK, -0.2, 2.0, -1.02); add(g, PL(1.76, 0.48), new T3.MeshLambertMaterial({ map: L2.tex }), -0.2, 2.0, -0.99);
+    info.r = 0.6;
+    info.anim = (p, st, dt) => { p.fan.rotation.z -= dt * (st.work ? 22 : 1.5); };
+  });
+
   // Lore
   MODELS.lore = (col) => make('lore' + col, (g, info) => {
     box(g, 2.3, 0.14, 1.25, DARK, 0, 0.42, 0);
