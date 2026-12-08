@@ -327,10 +327,14 @@
       if (L >= 4) { for (const [x, z] of [[-0.01, -0.3], [0.49, -0.3], [-0.01, 0.2], [0.49, 0.2]]) box(cab, 0.04, 0.6, 0.04, YEL, x, 0.78, z); box(cab, 0.54, 0.04, 0.54, YEL, 0.24, 1.09, -0.05); }
       if (L >= 5) box(cab, 1.02, 0.05, 0.92, GOLD, 0, 0.02, 0.1);
       info.h = 1.8; em.dust = [[0, 0.4, -0.8]];
-      info.anim = (p, st, dt, t) => { const on = st.work && !st.broken; p.ph = (p.ph || 0) + (on ? dt * 0.55 * (0.6 + 0.4 * st.speed) : 0); const ph = p.ph % 1;
-        const sw = ph < 0.4 ? 0 : ph < 0.5 ? (ph - 0.4) / 0.1 : ph < 0.85 ? 1 : 1 - (ph - 0.85) / 0.15, ss = sw * sw * (3 - 2 * sw);
-        p.cab.rotation.y = ss * Math.PI; p.boom.rotation.x = -0.55 + (ph < 0.4 ? Math.sin(ph / 0.4 * Math.PI) * 0.35 : -0.1 * ss);
-        p.bucket.rotation.x = ph > 0.55 && ph < 0.8 ? -1.2 : ph < 0.4 ? Math.sin(ph * 30) * 0.15 : 0; p.load.visible = ph > 0.3 && ph < 0.62; };
+      // ruhiger Ablauf (~6 s): graben, Ausleger heben und langsam schwenken, über dem Bunker auskippen, zurückschwenken und absenken
+      const sm = (x) => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); };
+      info.anim = (p, st, dt, t) => { const on = st.work && !st.broken; p.ph = (p.ph || 0) + (on ? dt * 0.16 * (0.7 + 0.3 * st.speed) : 0); const ph = p.ph % 1;
+        const sw = ph < 0.3 ? 0 : ph < 0.5 ? sm((ph - 0.3) / 0.2) : ph < 0.72 ? 1 : ph < 0.92 ? 1 - sm((ph - 0.72) / 0.2) : 0;
+        const up = ph < 0.25 ? 0 : ph < 0.35 ? sm((ph - 0.25) / 0.1) : ph < 0.85 ? 1 : 1 - sm((ph - 0.85) / 0.12);
+        const dig = ph < 0.25 ? Math.sin((ph / 0.25) * Math.PI) : 0;
+        p.cab.rotation.y = sw * Math.PI; p.boom.rotation.x = -0.55 - 0.25 * dig + 1.05 * up; p.stick.rotation.x = 1.25 - 0.35 * up + 0.3 * dig;
+        p.bucket.rotation.x = ph > 0.52 && ph < 0.7 ? -1.3 * sm((ph - 0.52) / 0.06) : ph < 0.25 ? 0.6 * dig : 0.35; p.load.visible = ph > 0.2 && ph < 0.56; };
     } else if (zi === 2) { // Laugungsbecken: Sprinkler beregnet die Erzhalde, die Lösung läuft ins Sammelbecken
       const hp = cyl(g, 0.15, 0.95, 0.75, oreC, -0.2, 0.37, -0.3, 6); hp.scale.z = 0.75; heap(g, oreC, spot, -0.2, -0.3, 5, 0.6, 21);
       box(g, 2.0, 0.1, 1.7, 0x2a3a36, 0, 0.05, 0); // Folie
