@@ -35,7 +35,7 @@
     rock: [-1.5, 1, 3.5, 6, 8.5, 11], rockZ: -8.6, hopZ: -7.25, armX: [-0.25, 4.75, 9.75], armZ: -6.45,
     beltZ: -5.6, beltX0: -4.1, beltX1: 11.9, o1: [-5.6, -7.0], o2: [-9.9, -7.2], trich: [-5.4, -4.1], pal: [-8.1, -3.9],
     oarm: [-9.9, -4.2], rutX: -11.2, rutZ0: -3.5, rutZ1: 3.7, dock: [-11.0, 4.7], kasse: [-6.2, 4.8], tube: [-7.75, 4.8],
-    hbZ: 8.0, loreZ: 9.7, station: [2.2, 6.0], gate: [11.4, 1.8], buero: [9.4, 5.6], bueroPad: [4.7, 5.9], gen: [11.6, 3.4], spawn: [2, 1.5], lab: [-27.5, -1.3], labPad: [-27.5, 2.15], labBuy: [-23.2, 2.4], ctrBuy: [-38.6, -1.2],
+    hbZ: 8.0, loreZ: 9.7, station: [2.2, 6.0], gate: [11.4, 1.8], buero: [9.4, 5.6], bueroPad: [4.7, 5.9], gen: [11.6, 3.4], spawn: [2, 1.5], lab: [-37.6, -1.3], labPad: [-37.6, 2.2], labBuy: [-33.3, 2.0], ctrBuy: [-30.0, -3.2],
   };
   // Abbau je Mine: jede Mine hat ihre eigene Maschine statt überall Bohrtürmen
   const EXN = ['Bohrturm', 'Schaufelbagger', 'Laugungsbecken', 'Waschrinne', 'Steinbrecher', 'Förderschacht', 'Schrämfräse', 'Kristall-Laser'];
@@ -49,7 +49,7 @@
     s.push({ k: 'eb', kind: 'eb', name: 'Erzband', icon: 'belt', base: 120, max: 1, pad: [2.25, -1.0] });
     L.armX.forEach((x, k) => s.push({ k: 'a' + k, kind: 'arm', idx: k, name: 'Greifarm ' + (k + 1), icon: 'arm', base: 150 * Math.pow(1.6, k), max: 5, pad: [x, -1.0] }));
     s.push({ k: 'o1', kind: 'oven', idx: 0, name: ZN[i].mach, icon: 'factory', base: 150, max: 5, pad: [-5.6, -1.0] });
-    if (i === 0) s.push({ k: 'kw', kind: 'kw', name: 'Kraftwerk', icon: 'plant', base: 350, max: 5, pad: [-9.4, -1.0] }, { k: 'lab', kind: 'lab', name: 'Forschungslabor', icon: 'flask', base: LABBASE, max: 5, pad: L.labBuy }, { k: 'ctr', kind: 'ctr', name: 'Auftragsbüro', icon: 'truck', base: CTRBASE, max: 5, pad: L.ctrBuy }, { k: 'lager', kind: 'lager', name: 'Lagerhaus', icon: 'box', base: 60000, max: 5, pad: [-38.4, 3.4] });
+    if (i === 0) s.push({ k: 'kw', kind: 'kw', name: 'Kraftwerk', icon: 'plant', base: 350, max: 5, pad: [-9.4, -1.0] }, { k: 'lab', kind: 'lab', name: 'Forschungslabor', icon: 'flask', base: LABBASE, max: 5, pad: L.labBuy }, { k: 'ctr', kind: 'ctr', name: 'Auftragsbüro', icon: 'truck', base: CTRBASE, max: 5, pad: L.ctrBuy }, { k: 'lager', kind: 'lager', name: 'Lagerhaus', icon: 'box', base: 60000, max: 5, pad: [-39.4, 4.9] });
     else s.push({ k: 'o2', kind: 'oven', idx: 1, name: '2. ' + ZN[i].mach, icon: 'factory', base: 900, max: 5, pad: [-9.4, -1.0] });
     s.push({ k: 'oa', kind: 'oarm', name: 'Ausgabe-Arm', icon: 'arm', base: 300, max: 5, pad: [-9.2, 1.7] });
     s.push({ k: 'rp', kind: 'rp', name: 'Rohrpost', icon: 'tube', base: 400, max: 1, pad: [-6.2, 2.4] });
@@ -433,7 +433,7 @@
     return out;
   }
   // Stationsgebäude und Kistenstapel im Verladebahnhof
-  const HALLOBS = [[-28.4, -8.0, 1.6], [-26.5, -8.0, 1.6], [-24.6, -8.0, 1.6], [-26.5, -8.0, 1.6], [-39.6, -3.8, 0.75], [-38.4, -3.8, 0.75], [-39.6, -4.9, 0.75], [-15.4, -8.8, 0.75], [-15.4, -7.6, 0.75]];
+  const HALLOBS = [[-28.4, -8.0, 1.6], [-26.5, -8.0, 1.6], [-24.6, -8.0, 1.6], [-26.5, -8.0, 1.6], [-14.6, -5.0, 0.75], [-15.8, -5.0, 0.75], [-14.6, -3.9, 0.75], [-15.4, -8.8, 0.75], [-15.4, -7.6, 0.75]];
   let uiOpen = false;
   // begehbarer Bereich in x auf einer Ebene
   function xBounds(lv) {
@@ -459,7 +459,7 @@
     // Aufzug
     stepCage(dt);
     const i = zoneOfP(); P.work = false;
-    if (i < 0) { if (P.lv === 0 && P.x < -12.5 && R[0].built) { stepPads(0, dt); labPadStep(); ctrPlayer(dt); } return; }
+    if (i < 0) { if (P.lv === 0 && P.x < -12.5 && R[0].built) { stepPads(0, dt); labPadStep(dt); ctrPlayer(dt); } return; }
     if (!R[i].built) return;
     const r = R[i], zs = S.z[i], cx = r.cx, cz = r.cz, n = bagCount(), full = n >= cap();
     const lp = (a, b, h = 1.05) => Math.abs(P.x - cx - a) < h && Math.abs(P.z - cz - b) < h;
@@ -502,9 +502,11 @@
     }
   }
   // Feld vor dem Labor öffnet das Forschungsfenster
-  function labPadStep() {
+  // öffnet erst, wenn man kurz auf dem Feld stehen bleibt – beim Drüberlaufen nicht
+  function labPadStep(dt) {
     const [px, pz] = W(0, ...L.labPad), on = lvOf(0, 'lab') > 0 && Math.abs(P.x - px) < 1.0 && Math.abs(P.z - pz) < 0.9;
-    if (on && !P.onLab && !P.walkedOffLab) openResearch(); P.onLab = on; if (!on) P.walkedOffLab = false;
+    P.labT = on && !P.walk ? (P.labT || 0) + dt : 0;
+    if (on && P.labT > 0.45 && !P.onLab && !P.walkedOffLab) { P.onLab = true; openResearch(); } if (!on) { P.onLab = false; P.walkedOffLab = false; }
   }
   function buildLabPad() {
     if (R[0].labPad) return; const [px, pz] = W(0, ...L.labPad), g = grp(R[0].grp);
