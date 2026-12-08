@@ -204,6 +204,13 @@
     gas: 'M6.5 16 A3.5 3.5 0 0 1 6 9 A5.5 5.5 0 0 1 16.5 8 A4 4 0 0 1 17.5 16 Z M5 20 Q7.5 18.5 10 20 T15 20 T20 20',
     investor: 'M7 9.5 V3 H17 V9.5 M4 9.5 H20 M7 7.5 H17 M6 14 H18 V21 H6 Z M10 14 V12.5 H14 V14 M6 17 H18',
     gold: 'M12 2.5 L13.9 8.1 L19.5 10 L13.9 11.9 L12 17.5 L10.1 11.9 L4.5 10 L10.1 8.1 Z M18.5 15 L19.3 17.2 L21.5 18 L19.3 18.8 L18.5 21 L17.7 18.8 L15.5 18 L17.7 17.2 Z',
+    dig: 'M3 20 H14 M4 20 V17 H13 V20 M6 17 V13 H11 V17 M11 14 L17 6 L21 9 M21 9 L19 13 L16 12',
+    pan: 'M3 9 L21 15 M3 9 V12 L21 18 V15 M7 12.5 L7 10.5 M11 14 L11 12 M15 15.5 L15 13.5 M12 4 Q14 6 12 8',
+    crush: 'M4 4 H20 L15 14 H9 Z M9 14 V18 M15 14 V18 M6 21 H18 M10 9 L14 9',
+    shaft: 'M5 21 L12 4 L19 21 M8 14 H16 M12 4 V17 M10 17 H14 V21 H10 Z M11 2.5 A1.5 1.5 0 1 0 13 2.5',
+    saw: 'M3 18 H13 V13 H3 Z M13 15 L17 11 M19 9 A2.5 2.5 0 1 0 19.01 9 M17.5 5.5 L18 7 M21.5 7.5 L20 8',
+    laser: 'M4 20 L8 12 L12 20 M8 12 V8 H12 L21 4 M14 8 L21 4 M18 3 L21 4 L19.5 6.8',
+    leach: 'M5 21 L12 9 L19 21 Z M12 3 V6 M8 4 L9.5 6.5 M16 4 L14.5 6.5',
     rubble: 'M3 20 H21 M4.5 20 L7 15 L10 16.5 L12 12.5 L15 14.5 L17.5 11.5 L20 20 M8 9.5 L9.5 6.5 M13 8 L13.5 4.5 M17 8.5 L18.5 6',
     fan: 'M12 3 A9 9 0 1 0 12.01 3 M12 12 L12 5.5 M12 12 L17.6 15.2 M12 12 L6.4 15.2 M12 10.5 A1.5 1.5 0 1 0 12.01 10.5',
   };
@@ -287,6 +294,152 @@
       if (p.drum) p.drum.rotation.x += (on ? 0.8 : 0) * dt;
       if (p.fan) p.fan.rotation.z += (on ? 14 : 1) * dt;
     };
+  });
+
+  // ---------- Abbau-Maschinen je Mine (Stufe 1–5): jede Mine baut anders ab ----------
+  // 0 Bohrturm, 1 Schaufelbagger, 2 Laugungsbecken, 3 Waschrinne, 4 Steinbrecher, 5 Förderschacht, 6 Schrämfräse, 7 Kristall-Laser.
+  // Jede Maschine bringt ihre Rohstoff-Quelle selbst mit (Erzhalde, Kiesbett, Kimberlit, Schacht, Flöz, Kristalle); vorne (+z) steht der Bunker.
+  const heap = (p, oreC, spot, x, z, n, r, seed, shine) => {
+    let s = seed; const rnd = () => ((s = (s * 9301 + 49297) % 233280) / 233280);
+    for (let k = 0; k < n; k++) { const a = rnd() * 6.28, d = rnd() * r; const m = add(p, geo('rockD2', () => new T3.DodecahedronGeometry(0.42, 0)), oreC, x + Math.cos(a) * d, 0.12 + rnd() * 0.18, z + Math.sin(a) * d * 0.6, rnd() * 3, rnd() * 3, rnd() * 3); m.scale.setScalar(0.45 + rnd() * 0.5); }
+    const cm = shine ? lam(spot, { emissive: spot, emissiveIntensity: 0.5 }) : lam(spot);
+    for (let k = 0; k < n; k++) { const a = rnd() * 6.28, d = rnd() * r; add(p, geo('crysO', () => new T3.OctahedronGeometry(0.12, 0)), cm, x + Math.cos(a) * d, 0.2 + rnd() * 0.25, z + Math.sin(a) * d * 0.6, rnd() * 3, rnd() * 3, rnd() * 3).scale.set(0.8, 1.3, 0.8); }
+  };
+  MODELS.extract = (zi, L, oreC, spot) => (zi === 0 ? MODELS.drill(L) : make('ex' + zi + '_' + L, (g, info) => {
+    const acc = ACC[L - 1], shine = zi >= 3, em = (info.emit = {}); info.r = 1.0;
+    if (zi === 1) { // Schaufelbagger: gräbt hinten in der Erzhalde, schwenkt und kippt in den Bunker
+      heap(g, oreC, spot, 0, -0.85, 9, 0.75, 11);
+      const COL = [0xe0a020, 0xe8b020, 0xd88a18, 0xc9761a, 0x2e3338][L - 1];
+      for (const sz of [-1, 1]) { box(g, 1.5, 0.32, 0.36, BLK, 0, 0.2, 0.25 + sz * 0.48); for (const x of [-0.6, 0, 0.6]) cyl(g, 0.12, 0.12, 0.38, STEEL2, x, 0.2, 0.25 + sz * 0.48, 8, Math.PI / 2); for (let x = -0.68; x < 0.7; x += 0.17) box(g, 0.06, 0.04, 0.38, STEEL2, x, 0.38, 0.25 + sz * 0.48); }
+      cyl(g, 0.45, 0.5, 0.14, DARK, 0, 0.42, 0.25, 14);
+      const cab = dyn(grp(g, 0, 0.5, 0.25), 'cab');
+      box(cab, 1.0, 0.5, 0.9, COL, 0, 0.25, 0.1); box(cab, 1.02, 0.36, 0.3, DARK, 0, 0.2, 0.55); // Gegengewicht
+      box(cab, 0.5, 0.55, 0.5, COL, 0.24, 0.77, -0.05); add(cab, PL(0.42, 0.3), glow(0xbfe8ff, 0x22303a, 'work'), 0.24, 0.85, -0.305, 0, Math.PI, 0); add(cab, PL(0.42, 0.3), 0x22303a, 0.495, 0.85, -0.05, 0, Math.PI / 2, 0);
+      box(cab, 0.52, 0.05, 0.52, DARK, 0.24, 1.06, -0.05); beacon(cab, 0.24, 1.08, 0.05, 0xffa21a);
+      const boom = dyn(grp(cab, -0.18, 0.45, -0.3), 'boom'); boom.rotation.x = -0.55;
+      box(boom, 0.16, 0.16, 1.05, COL, 0, 0, -0.5); const stick = dyn(grp(boom, 0, 0, -1.0), 'stick'); stick.rotation.x = 1.25;
+      box(stick, 0.12, 0.12, 0.75, COL, 0, 0, -0.35); const bk = dyn(grp(stick, 0, 0, -0.72), 'bucket');
+      box(bk, 0.42, 0.28, 0.08, STEEL, 0, -0.1, 0); box(bk, 0.42, 0.06, 0.3, STEEL, 0, -0.24, 0.12); for (let k = -1; k <= 1; k++) box(bk, 0.05, 0.08, 0.1, 0x9aa3ab, k * 0.15, -0.28, 0.3);
+      rod(boom, [0, 0.12, -0.05], [0, 0.12, -0.7], 0.035, 0x9aa3ab);
+      if (L >= 2) for (const sx of [-0.4, 0.4]) add(cab, B(0.1, 0.08, 0.05), glow(0xfff2c0, 0x3a3020, 'work'), sx, 0.45, -0.36);
+      if (L >= 3) box(cab, 1.06, 0.1, 0.96, acc, 0, 0.52, 0.1);
+      if (L >= 4) { for (const [x, z] of [[-0.01, -0.3], [0.49, -0.3], [-0.01, 0.2], [0.49, 0.2]]) box(cab, 0.04, 0.6, 0.04, YEL, x, 0.78, z); box(cab, 0.54, 0.04, 0.54, YEL, 0.24, 1.09, -0.05); }
+      if (L >= 5) box(cab, 1.02, 0.05, 0.92, GOLD, 0, 0.02, 0.1);
+      info.h = 1.8; em.dust = [[0, 0.4, -0.8]];
+      info.anim = (p, st, dt, t) => { const on = st.work && !st.broken; p.ph = (p.ph || 0) + (on ? dt * 0.55 * (0.6 + 0.4 * st.speed) : 0); const ph = p.ph % 1;
+        const sw = ph < 0.4 ? 0 : ph < 0.5 ? (ph - 0.4) / 0.1 : ph < 0.85 ? 1 : 1 - (ph - 0.85) / 0.15, ss = sw * sw * (3 - 2 * sw);
+        p.cab.rotation.y = ss * Math.PI; p.boom.rotation.x = -0.55 + (ph < 0.4 ? Math.sin(ph / 0.4 * Math.PI) * 0.35 : -0.1 * ss);
+        p.bucket.rotation.x = ph > 0.55 && ph < 0.8 ? -1.2 : ph < 0.4 ? Math.sin(ph * 30) * 0.15 : 0; };
+    } else if (zi === 2) { // Laugungsbecken: Sprinkler beregnet die Erzhalde, die Lösung läuft ins Sammelbecken
+      const hp = cyl(g, 0.15, 0.95, 0.75, oreC, -0.2, 0.37, -0.3, 6); hp.scale.z = 0.75; heap(g, oreC, spot, -0.2, -0.3, 5, 0.6, 21);
+      box(g, 2.0, 0.1, 1.7, 0x2a3a36, 0, 0.05, 0); // Folie
+      for (const [x, z] of [[-1.0, -0.95], [0.6, -0.95]]) box(g, 0.07, 1.6, 0.07, STEEL, x, 0.8, z);
+      box(g, 1.7, 0.07, 0.07, STEEL, -0.2, 1.6, -0.95); pipe(g, [[-0.2, 1.6, -0.95], [-0.2, 1.45, -0.3]], 0.04, 0x9aa3ab);
+      const spr = dyn(grp(g, -0.2, 1.4, -0.3), 'spr'); box(spr, 1.3, 0.04, 0.05, 0x9aa3ab, 0, 0, 0); for (const x of [-0.6, 0.6]) cyl(spr, 0.04, 0.02, 0.1, BRASS, x, -0.06, 0, 6);
+      const liq = glow(0x2fe0c0, 0x165a50, 'work'); // Sammelbecken
+      box(g, 0.9, 0.45, 0.7, 0x5d6168, 0.45, 0.3, 0.55); add(g, PL(0.8, 0.6), liq, 0.45, 0.53, 0.55, -Math.PI / 2);
+      pipe(g, [[0.45, 0.55, 0.9], [0.45, 0.8, 1.05], [0.1, 0.8, 1.2]], 0.05, 0x2e7d9a); box(g, 0.3, 0.3, 0.3, 0x3d5a73, 0.95, 0.25, 0.25);
+      if (L >= 2) { box(g, 0.5, 0.6, 0.5, 0x5d6168, -0.75, 0.4, 0.6); add(g, PL(0.42, 0.42), liq, -0.75, 0.705, 0.6, -Math.PI / 2); }
+      if (L >= 3) { cyl(g, 0.12, 0.12, 0.5, 0x3d5a73, 0.95, 0.65, 0.25, 10); add(g, PL(0.15, 0.08), glow(0x7cff7a, 0x1a3a1a, 'pulse'), 0.95, 0.3, 0.405); }
+      if (L >= 4) { box(g, 1.9, 0.05, 0.25, acc, -0.2, 1.68, -0.95); for (const x of [-0.9, 0.5]) box(g, 0.05, 0.05, 0.9, acc, x, 1.66, -0.5); }
+      if (L >= 5) for (const y of [0.1, 0.5]) box(g, 0.92, 0.04, 0.72, GOLD, 0.45, y, 0.55);
+      info.h = 1.8; em.steam = [[-0.6, 1.3, -0.3], [0.2, 1.3, -0.3]];
+      info.anim = (p, st, dt) => { p.spr.rotation.y += dt * (st.work && !st.broken ? 2.5 : 0); };
+    } else if (zi === 3) { // Waschrinne: Kiesbett hinten, schräge Holzrinne mit Riffeln, Wasser, ab Stufe 2 Wasserrad
+      box(g, 2.0, 0.06, 0.9, 0x6f6040, 0, 0.03, -0.75); heap(g, oreC, spot, 0, -0.75, 7, 0.8, 31, true);
+      add(g, PL(1.9, 0.35), lam(0x4fa3d0, { transparent: true, opacity: 0.7 }), 0, 0.075, -0.25, -Math.PI / 2);
+      const tr = grp(g, 0, 0.82, 0.05); tr.rotation.x = 0.32;
+      box(tr, 0.62, 0.05, 1.9, WOOD2, 0, 0, 0); for (const sx of [-1, 1]) box(tr, 0.05, 0.22, 1.9, WOOD, sx * 0.31, 0.09, 0);
+      for (let z = -0.8; z < 0.9; z += 0.2) box(tr, 0.56, 0.04, 0.03, 0x4a3524, 0, 0.04, z);
+      const wat = dyn(add(tr, PL(0.54, 1.86), lam(0x6ec6ff, { transparent: true, opacity: 0.55, depthWrite: false }), 0, 0.07, 0, -Math.PI / 2), 'water');
+      for (const [x, z, h] of [[-0.3, -0.75, 1.15], [0.3, -0.75, 1.15], [-0.3, 0.75, 0.62], [0.3, 0.75, 0.62]]) box(g, 0.07, h, 0.07, WOOD2, x, h / 2, z);
+      box(g, 0.7, 0.35, 0.5, WOOD, 0, 1.3, -0.85); box(g, 0.6, 0.05, 0.4, 0x6f6040, 0, 1.46, -0.85); // Aufgabe-Kasten
+      if (L >= 2) { const wh = dyn(grp(g, -0.75, 0.7, -0.5), 'wheel'); add(wh, TO(0.5, 0.05, 6, 20), WOOD2, 0, 0, 0, 0, Math.PI / 2, 0); for (let k = 0; k < 8; k++) box(wh, 0.2, 0.06, 0.18, WOOD, 0, Math.cos(k * 0.785) * 0.5, Math.sin(k * 0.785) * 0.5, k * 0.785); cyl(wh, 0.06, 0.06, 0.25, STEEL, 0, 0, 0, 8, 0, 0, Math.PI / 2); }
+      if (L >= 3) { const sh = dyn(grp(g, 0, 1.55, -0.85), 'shake'); for (let x = -0.25; x < 0.3; x += 0.1) box(sh, 0.03, 0.03, 0.42, STEEL2, x, 0, 0); box(g, 0.2, 0.3, 0.2, 0x3d5a73, 0.5, 1.35, -0.85); }
+      if (L >= 4) { box(g, 0.6, 0.4, 0.45, 0x5d6168, 0.62, 0.25, 0.8); add(g, PL(0.5, 0.36), lam(0x6ec6ff, { transparent: true, opacity: 0.6 }), 0.62, 0.46, 0.8, -Math.PI / 2); }
+      if (L >= 5) for (const sx of [-1, 1]) box(tr, 0.06, 0.04, 1.92, GOLD, sx * 0.31, 0.21, 0);
+      info.h = 1.8; em.steam = [[0, 0.6, 0.9]];
+      info.anim = (p, st, dt, t) => { const on = st.work && !st.broken; p.water.visible = on; if (p.wheel) p.wheel.rotation.x += dt * (on ? 2 : 0); if (p.shake) p.shake.position.x = on ? Math.sin(t * 34) * 0.03 : 0; };
+    } else if (zi === 4) { // Steinbrecher: Kimberlit-Brocken, Brechbacken, zwei Schwungräder, Förderband zum Bunker
+      heap(g, oreC, spot, 0, -0.85, 8, 0.8, 41, true);
+      box(g, 1.6, 0.18, 1.3, STEEL2, 0, 0.09, 0.05);
+      box(g, 0.95, 0.9, 0.8, 0x4a5a66, 0, 0.62, 0); box(g, 0.97, 0.08, 0.82, acc, 0, 1.08, 0);
+      const ch = grp(g, 0, 1.25, -0.45); ch.rotation.x = -0.6; box(ch, 0.8, 0.05, 0.7, STEEL, 0, 0, 0); for (const sx of [-1, 1]) box(ch, 0.05, 0.25, 0.7, STEEL, sx * 0.4, 0.12, 0);
+      const jaw = dyn(grp(g, 0, 0.75, 0.1), 'jaw'); box(jaw, 0.7, 0.6, 0.1, 0x7d878d, 0, 0, 0); for (let y = -0.2; y < 0.25; y += 0.1) box(jaw, 0.72, 0.03, 0.04, 0x5d6168, 0, y, -0.06);
+      for (const sx of [-1, 1]) { const fw = dyn(grp(g, sx * 0.58, 0.72, 0.05), 'fly'); cyl(fw, 0.42, 0.42, 0.1, 0x3a3d42, 0, 0, 0, 16, 0, 0, Math.PI / 2); box(fw, 0.12, 0.8, 0.1, acc, 0, 0, 0); cyl(fw, 0.08, 0.08, 0.14, BRASS, 0, 0, 0, 8, 0, 0, Math.PI / 2); }
+      const bt = grp(g, 0, 0.42, 0.78); bt.rotation.x = 0.15; box(bt, 0.45, 0.05, 0.8, BLK, 0, 0, 0); for (const sx of [-1, 1]) box(bt, 0.04, 0.1, 0.8, STEEL2, sx * 0.24, 0.03, 0);
+      box(g, 0.4, 0.35, 0.4, 0x3d5a73, -0.62, 0.35, 0.5);
+      if (L >= 2) add(g, PL(0.18, 0.08), glow(0x7cff7a, 0x1a3a1a, 'work'), -0.62, 0.4, 0.705);
+      if (L >= 3) { for (const sx of [-1, 1]) box(g, 0.08, 1.3, 0.08, YEL, sx * 0.75, 0.75, -0.5); box(g, 1.58, 0.08, 0.08, YEL, 0, 1.4, -0.5); }
+      if (L >= 4) beacon(g, 0.7, 1.44, -0.5);
+      if (L >= 5) box(g, 0.98, 0.05, 0.84, GOLD, 0, 0.2, 0);
+      info.h = 1.6; em.dust = [[0, 0.9, 0.2], [0, 0.5, 0.9]];
+      info.anim = (p, st, dt, t) => { const on = st.work && !st.broken; for (const f of p.all.fly || []) f.rotation.x += dt * (on ? 8 : 0); p.jaw.position.z = 0.1 + (on ? Math.sin(t * 16) * 0.05 : 0); };
+    } else if (zi === 5) { // Förderschacht: Schachtloch mit Holzkranz, Fördergerüst mit Seilscheibe, Kübel fährt auf und ab
+      add(g, geo('cirSh', () => new T3.CircleGeometry(0.55, 16)), basic(0x050505), 0, 0.03, -0.25, -Math.PI / 2);
+      for (const [x, z, w, d] of [[0, -0.88, 1.5, 0.2], [0, 0.38, 1.5, 0.2], [-0.68, -0.25, 0.2, 1.1], [0.68, -0.25, 0.2, 1.1]]) box(g, w, 0.16, d, WOOD2, x, 0.08, z);
+      heap(g, oreC, spot, 0.75, 0.55, 4, 0.3, 51, true);
+      const H = [2.2, 2.4, 2.7, 2.9, 3.2][L - 1];
+      for (const sx of [-1, 1]) { strut(g, [sx * 0.7, 0.15, -0.85], [sx * 0.12, H, -0.25], 0.09, L >= 3 ? STEEL : WOOD2); strut(g, [sx * 0.7, 0.15, 0.35], [sx * 0.12, H, -0.25], 0.09, L >= 3 ? STEEL : WOOD2); }
+      box(g, 0.4, 0.1, 0.3, DARK, 0, H, -0.25);
+      const sh = dyn(grp(g, 0, H + 0.25, -0.25), 'sheave'); add(sh, TO(0.28, 0.04, 6, 18), 0xc62828, 0, 0, 0, 0, Math.PI / 2, 0); for (let k = 0; k < 3; k++) box(sh, 0.03, 0.54, 0.03, STEEL2, 0, 0, 0, k * 1.05, 0, 0);
+      const rp = dyn(add(g, C(0.015, 0.015, 1, 4), BLK, 0, H, -0.25), 'rope');
+      const bu = dyn(grp(g, 0, 0.6, -0.25), 'bucket'); cyl(bu, 0.24, 0.2, 0.34, 0x6d7178, 0, 0, 0, 10); add(bu, TO(0.2, 0.02, 4, 12), STEEL2, 0, 0.25, 0, 0, Math.PI / 2, 0);
+      box(g, 0.6, 0.55, 0.5, 0x5a4a3a, -0.6, 0.3, 0.75); const dr = dyn(grp(g, -0.6, 0.65, 0.75), 'drum'); cyl(dr, 0.16, 0.16, 0.45, acc, 0, 0, 0, 12, 0, 0, Math.PI / 2);
+      if (L >= 2) add(g, PL(0.2, 0.1), glow(0xfff2c0, 0x3a3020, 'work'), -0.6, 0.35, 1.005);
+      if (L >= 4) beacon(g, 0, H + 0.1, 0.0);
+      if (L >= 5) { add(sh, TO(0.3, 0.02, 4, 18), GOLD, 0, 0, 0, 0, Math.PI / 2, 0); }
+      info.h = H + 0.5; em.dust = [[0, 0.2, -0.25]];
+      info.anim = (p, st, dt, t) => { const on = st.work && !st.broken; p.ph = (p.ph || 0) + (on ? dt * 0.4 * (0.6 + 0.4 * st.speed) : 0); const y = 0.2 + Math.abs(Math.sin(p.ph * Math.PI)) * (H - 0.9);
+        p.bucket.position.y = y; p.rope.position.y = (H + y + 0.2) / 2; p.rope.scale.y = Math.max(0.05, H - y - 0.2); p.sheave.rotation.x += on ? dt * 3 : 0; p.drum.rotation.x += on ? dt * 3 : 0; };
+    } else if (zi === 6) { // Schrämfräse: Raupe mit Ausleger, rotierende Schneidwalze im Flöz, Ladeband nach vorn
+      for (let k = 0; k < 4; k++) box(g, 2.0 - k * 0.15, 0.22, 0.5, k % 2 ? 0x3a3432 : oreC, 0, 0.11 + k * 0.22, -0.85);
+      heap(g, oreC, spot, 0, -0.55, 4, 0.7, 61, true);
+      for (const sz of [-1, 1]) { box(g, 1.2, 0.3, 0.3, BLK, 0, 0.17, 0.35 + sz * 0.38); for (let x = -0.55; x < 0.6; x += 0.15) box(g, 0.05, 0.04, 0.32, STEEL2, x, 0.33, 0.35 + sz * 0.38); }
+      box(g, 1.0, 0.45, 0.9, 0x4a6a8a, 0, 0.55, 0.35); box(g, 1.02, 0.07, 0.92, acc, 0, 0.8, 0.35); box(g, 0.4, 0.35, 0.4, 0x22303a, 0.3, 0.95, 0.5);
+      const bm = dyn(grp(g, 0, 0.8, -0.05), 'boom'); box(bm, 0.28, 0.28, 0.75, 0x4a6a8a, 0, 0, -0.35);
+      const cut = dyn(grp(bm, 0, 0, -0.78), 'cut'); cyl(cut, 0.24, 0.24, 0.6, 0x7d878d, 0, 0, 0, 10, 0, 0, Math.PI / 2); for (let k = 0; k < 10; k++) { const a = k * 0.63; box(cut, 0.06, 0.1, 0.06, 0xd0d4d8, -0.25 + (k % 5) * 0.12, Math.cos(a) * 0.26, Math.sin(a) * 0.26, a); }
+      const ld = grp(g, 0, 0.5, 0.95); ld.rotation.x = -0.2; box(ld, 0.4, 0.05, 0.55, BLK, 0, 0, 0);
+      if (L >= 2) for (const sx of [-0.35, 0.35]) add(g, B(0.1, 0.08, 0.04), glow(0xfff2c0, 0x3a3020, 'work'), sx, 0.6, -0.11);
+      if (L >= 3) { const fn = dyn(fan(g, 0.18), 'fan'); fn.position.set(-0.3, 0.6, 0.81); }
+      if (L >= 4) beacon(g, -0.35, 0.84, 0.6);
+      if (L >= 5) box(g, 1.04, 0.04, 0.94, GOLD, 0, 0.34, 0.35);
+      info.h = 1.4; em.spark = [[0, 0.8, -0.85]]; em.dust = [[0, 0.6, -0.8]];
+      info.anim = (p, st, dt, t) => { const on = st.work && !st.broken; p.cut.rotation.x += dt * (on ? 12 : 0); p.boom.rotation.x = on ? Math.sin(t * 1.3) * 0.3 : 0; if (p.fan) p.fan.rotation.z += dt * (on ? 12 : 1); };
+    } else { // Kristall-Laser: leuchtender Kristallhaufen, Laser-Kopf auf Dreibein mit Strahl, Energiezelle, Kühlrippen
+      const cm = lam(spot, { emissive: spot, emissiveIntensity: 0.9 });
+      for (let k = 0; k < 7; k++) { const a = k * 0.9, r = 0.2 + (k % 3) * 0.22; add(g, geo('crysO', () => new T3.OctahedronGeometry(0.12, 0)), cm, Math.cos(a) * r, 0.35, -0.75 + Math.sin(a) * r * 0.5, Math.sin(k) * 0.4, k, Math.cos(k) * 0.4).scale.set(1.6, 3.5 + (k % 3), 1.6); }
+      heap(g, oreC, spot, 0, -0.75, 5, 0.7, 71, true);
+      for (let k = 0; k < 3; k++) { const a = k * 2.09 + 0.3; strut(g, [Math.cos(a) * 0.6, 0.05, 0.45 + Math.sin(a) * 0.5], [0, 1.15, 0.45], 0.06, STEEL); }
+      const hd = dyn(grp(g, 0, 1.25, 0.45), 'head'); box(hd, 0.36, 0.3, 0.55, 0x2e3338, 0, 0, 0); for (let k = 0; k < 4; k++) box(hd, 0.4, 0.03, 0.4, STEEL2, 0, -0.12 + k * 0.08, 0.1);
+      cyl(hd, 0.08, 0.1, 0.25, acc, 0, -0.05, -0.36, 10, Math.PI / 2); const bm = dyn(add(hd, C(0.035, 0.035, 1.35, 6), glow(0xff8af0, 0x3a1030, 'work'), 0, -0.33, -0.6, 1.01), 'beam');
+      box(g, 0.45, 0.5, 0.45, 0x3a2a3a, 0.75, 0.25, 0.65); add(g, PL(0.3, 0.3), glow(0xff5ad8, 0x4a1040, 'pulse'), 0.75, 0.3, 0.876);
+      if (L >= 3) for (let k = 0; k < 4; k++) box(g, 0.05, 0.4, 0.45, STEEL2, 0.55 + k * 0.13, 0.75, 0.65);
+      if (L >= 4) beacon(g, 0.75, 0.52, 0.5);
+      if (L >= 5) add(hd, TO(0.2, 0.025, 4, 14), GOLD, 0, 0, 0.05, Math.PI / 2);
+      info.h = 1.7; em.spark = [[0, 0.5, -0.75]];
+      info.anim = (p, st, dt, t) => { const on = st.work && !st.broken; p.beam.visible = on; p.head.rotation.y = Math.sin(t * 0.9) * 0.35; };
+    }
+    alarmLamp(g, -0.9, 0.12, 0.85);
+  }));
+
+  // Deko je Mine (lokal zur Minenmitte): gibt jeder Mine ihren eigenen Charakter
+  MODELS.decor = (zi, oreC, spot) => make('decor' + zi, (g, info) => {
+    const A = [4.7, 6.5], B2 = [11.7, 5.6], cm = lam(spot, { emissive: spot, emissiveIntensity: 0.6 });
+    const barrel = (x, z, c) => { cyl(g, 0.26, 0.26, 0.62, c, x, 0.31, z, 12); for (const y of [0.12, 0.5]) cyl(g, 0.275, 0.275, 0.04, STEEL2, x, y, z, 12); };
+    const cart = (x, z) => { box(g, 1.0, 0.45, 0.6, 0x6b4a2c, x, 0.42, z); for (const sx of [-0.32, 0.32]) for (const sz of [-0.3, 0.3]) cyl(g, 0.12, 0.12, 0.06, STEEL2, x + sx, 0.15, z + sz, 8, Math.PI / 2); heap(g, oreC, spot, x, z, 4, 0.3, zi * 7 + 3); };
+    if (zi === 0) { for (let k = 0; k < 3; k++) box(g, 0.55, 0.3, 0.4, 0x3a3328, A[0] + (k % 2) * 0.3, 0.15 + Math.floor(k / 2) * 0.3, A[1] + (k % 2) * 0.1); barrel(B2[0], B2[1], 0x3a3d42); }
+    else if (zi === 1) { cart(A[0], A[1]); for (let k = 0; k < 3; k++) box(g, 0.06, 1.1, 0.06, WOOD2, B2[0] - 0.2 + k * 0.15, 0.55, B2[1], 0, 0, -0.2 + k * 0.2); box(g, 0.3, 0.05, 0.25, STEEL, B2[0] - 0.2, 0.05, B2[1]); }
+    else if (zi === 2) { for (const [x, z, s] of [[A[0], A[1], 1], [A[0] + 1.2, A[1] - 0.4, 0.6]]) { const pd = add(g, geo('cirP', () => new T3.CircleGeometry(0.6, 14)), lam(0x2fb59a, { transparent: true, opacity: 0.75 }), x, 0.015, z, -Math.PI / 2); pd.scale.set(s * 1.3, s, 1); } barrel(B2[0], B2[1], 0x2e7d5a); barrel(B2[0] - 0.6, B2[1] + 0.2, 0x2e7d5a); }
+    else if (zi === 3) { add(g, PL(25, 0.7), lam(0x4f9fd0, { transparent: true, opacity: 0.8 }), 0, 0.02, -9.95, -Math.PI / 2); for (let x = -12; x < 12.5; x += 1.6) add(g, geo('rockD2', () => new T3.DodecahedronGeometry(0.42, 0)), 0x7a6f62, x, 0.08, -9.55 - (x * 7 % 3) * 0.05, x, x * 2, 0).scale.set(0.4, 0.25, 0.35);
+      cyl(g, 0.35, 0.3, 0.08, 0x6d7178, A[0], 0.25, A[1], 14); box(g, 0.06, 0.5, 0.06, WOOD2, A[0] - 0.1, 0.25, A[1]); heap(g, oreC, spot, A[0] + 0.6, A[1], 3, 0.2, 9, true); barrel(B2[0], B2[1], WOOD); }
+    else if (zi === 4) { for (let k = 0; k < 4; k++) { box(g, 0.5, 0.3, 0.35, 0xc62828, A[0] + (k % 2) * 0.52, 0.15 + Math.floor(k / 2) * 0.3, A[1]); box(g, 0.25, 0.08, 0.36, 0xf2e8d0, A[0] + (k % 2) * 0.52, 0.17 + Math.floor(k / 2) * 0.3, A[1]); }
+      cyl(g, 0.04, 0.04, 1.2, WOOD2, B2[0], 0.6, B2[1], 6); add(g, B(0.5, 0.5, 0.04), 0xf2c21a, B2[0], 1.2, B2[1] + 0.03, 0, 0, Math.PI / 4); }
+    else if (zi === 5) { cart(A[0], A[1]); for (let k = 0; k < 4; k++) box(g, 1.4, 0.14, 0.18, WOOD2, B2[0], 0.07 + k * 0.14, B2[1] + (k % 2) * 0.05); }
+    else if (zi === 6) { cyl(g, 0.45, 0.45, 0.4, 0x6b4a2c, A[0], 0.45, A[1], 14, Math.PI / 2); cyl(g, 0.3, 0.3, 0.42, 0x1d1d1f, A[0], 0.45, A[1], 14, Math.PI / 2); box(g, 0.7, 0.9, 0.5, 0x5d6168, B2[0], 0.45, B2[1]); add(g, PL(0.2, 0.2), glow(0xffe07a, 0x3a3010, 'pulse'), B2[0], 0.7, B2[1] + 0.255); }
+    else if (zi === 7) { for (const [x, z, s] of [[A[0], A[1], 1], [A[0] + 0.5, A[1] + 0.2, 0.7], [B2[0], B2[1], 0.9]]) add(g, geo('crysO', () => new T3.OctahedronGeometry(0.12, 0)), cm, x, 0.35 * s, z, 0.2, x, 0.3).scale.set(1.8 * s, 3.5 * s, 1.8 * s);
+      add(g, geo('cirP', () => new T3.CircleGeometry(0.6, 14)), glow(0xff5a1a, 0x5a1a08, 'pulse'), A[0] + 1.4, 0.016, A[1] - 0.5, -Math.PI / 2); }
+    info.r = 0; info.emit = zi === 7 ? { steam: [[A[0] + 1.4, 0.2, A[1] - 0.5]] } : zi === 2 ? { steam: [[A[0], 0.1, A[1]]] } : {};
   });
 
   // Greifarm mit 2 Gelenken und Zange
@@ -1004,7 +1157,9 @@
     if (zi === 1) { cyl(g, 0.8, 0.8, 2.4, 0x5d6168, 0, 1.42, -0.2, 14); add(g, C(0.8, 0.2, 0.6, 14), 0x4a4e53, 0, 2.92, -0.2); cyl(g, 0.82, 0.82, 0.1, ac, 0, 2.2, -0.2, 14); box(g, 0.9, 0.5, 0.6, 0x3a3a40, 0, 0.5, 0.75); add(g, B(0.7, 0.08, 0.4), 0x1d1d1f, 0, 0.78, 0.75); info.h = 3.3; }
     else if (zi === 2) { box(g, 1.2, 1.0, 1.0, 0x3d6a8a, -0.3, 0.72, 0); const w = dyn(grp(g, 0.55, 1.0, 0.3), 'wheel'); add(w, TO(0.35, 0.05, 6, 16), 0xc62828, 0, 0, 0, 0, Math.PI / 2, 0); box(w, 0.04, 0.7, 0.04, STEEL, 0, 0, 0); box(w, 0.04, 0.04, 0.7, STEEL, 0, 0, 0);
       pipe(g, [[-0.3, 1.2, -0.3], [-0.3, 2.2, -0.3], [-0.3, 2.2, -1.1]], 0.12, 0x2e7d9a); cyl(g, 0.18, 0.18, 0.6, 0x2e7d9a, -0.7, 0.5, 0.6, 10); info.h = 2.5; }
-    else if (zi === 3) { const sv = dyn(grp(g, 0, 0.9, 0), 'sieve'); box(sv, 1.8, 0.1, 1.1, 0x8a949b, 0, 0, 0, 0, 0, 0.12); for (const z of [-0.55, 0.55]) box(sv, 1.8, 0.3, 0.06, 0x6b4a2c, 0, 0.12, z, 0, 0, 0.12);
+    else if (zi === 3) { const wh = dyn(grp(g, -0.2, 1.1, 0), 'wheel'); add(wh, TO(0.85, 0.07, 6, 24), WOOD2, 0, 0, 0, 0, Math.PI / 2, 0); for (let k = 0; k < 10; k++) box(wh, 0.3, 0.08, 0.26, WOOD, 0, Math.cos(k * 0.628) * 0.85, Math.sin(k * 0.628) * 0.85, k * 0.628);
+      for (const sx of [-1, 1]) box(g, 0.1, 1.2, 0.1, WOOD2, -0.2 + sx * 0.2, 0.6, 0); box(g, 0.4, 0.3, 1.9, WOOD, 0.55, 1.6, -0.1); add(g, PL(0.3, 1.8), lam(0x6ec6ff, { transparent: true, opacity: 0.6 }), 0.55, 1.76, -0.1, -Math.PI / 2); info.emit = { steam: [[-0.2, 0.3, 0.6]] }; info.h = 2.2; }
+    else if (zi === 33) { const sv = dyn(grp(g, 0, 0.9, 0), 'sieve'); box(sv, 1.8, 0.1, 1.1, 0x8a949b, 0, 0, 0, 0, 0, 0.12); for (const z of [-0.55, 0.55]) box(sv, 1.8, 0.3, 0.06, 0x6b4a2c, 0, 0.12, z, 0, 0, 0.12);
       for (const x of [-0.8, 0.8]) for (const z of [-0.5, 0.5]) box(g, 0.08, 0.9, 0.08, WOOD2, x, 0.45, z); cyl(g, 0.4, 0.4, 0.5, 0x2e7d9a, -0.6, 1.6, -0.6, 12); info.h = 2.2; }
     else if (zi === 4) { box(g, 1.6, 1.4, 1.3, WOOD, -0.2, 0.92, -0.2); box(g, 1.8, 0.12, 1.5, 0x7a1c1c, -0.2, 1.68, -0.2, 0, 0, 0.08); box(g, 0.4, 0.35, 0.3, 0xc62828, 0.75, 0.42, 0.6); const h = dyn(grp(g, 0.75, 0.6, 0.6), 'plunger'); box(h, 0.06, 0.4, 0.06, STEEL, 0, 0.2, 0); box(h, 0.36, 0.06, 0.08, BLK, 0, 0.42, 0);
       for (let k = 0; k < 3; k++) cyl(g, 0.12, 0.12, 0.5, 0xd84315, -0.7 + k * 0.3, 0.45, 0.75, 8); info.h = 2.0; }
@@ -1014,12 +1169,12 @@
     add(g, PL(0.16, 0.1), lamp, 0.95, 0.6, 1.105); box(g, 0.24, 0.24, 0.06, 0x3d5a73, 0.95, 0.6, 1.07);
     if (L >= 5) box(g, 2.45, 0.05, 0.05, GOLD, 0, 0.24, 1.12);
     info.r = 1.15;
-    info.anim = (p, st, dt, t) => { if (p.wheel) p.wheel.rotation.x += dt * (st.work ? 6 : 0.3); if (p.sieve) p.sieve.position.x = st.work ? Math.sin(t * 30) * 0.03 : 0; if (p.plunger) p.plunger.position.y = 0.6 - (st.fire || 0) * 0.3; };
+    info.anim = (p, st, dt, t) => { if (p.wheel) p.wheel.rotation.x += dt * (st.work ? 6 : 0.6); if (p.sieve) p.sieve.position.x = st.work ? Math.sin(t * 30) * 0.03 : 0; if (p.plunger) p.plunger.position.y = 0.6 - (st.fire || 0) * 0.3; };
   });
 
   // Sicherung: Stufen-Modelle gibt es nur für Stufe 1–5
   { const LV5 = (L) => Math.max(1, Math.min(5, L | 0 || 1)), d = MODELS.drill, a = MODELS.arm, o = MODELS.oven, k = MODELS.kraftwerk, r = MODELS.robot, so = MODELS.sorter;
-    MODELS.drill = (L) => d(LV5(L)); MODELS.arm = (L, kind) => a(LV5(L), kind); MODELS.oven = (zi, L) => o(zi, LV5(L)); MODELS.kraftwerk = (L) => k(LV5(L)); MODELS.robot = (L) => r(LV5(L)); MODELS.sorter = (L, e) => so(LV5(L), e); const sp = MODELS.special; MODELS.special = (zi, L) => sp(zi, LV5(L)); }
+    MODELS.drill = (L) => d(LV5(L)); MODELS.arm = (L, kind) => a(LV5(L), kind); MODELS.oven = (zi, L) => o(zi, LV5(L)); MODELS.kraftwerk = (L) => k(LV5(L)); MODELS.robot = (L) => r(LV5(L)); MODELS.sorter = (L, e) => so(LV5(L), e); const sp = MODELS.special; MODELS.special = (zi, L) => sp(zi, LV5(L)); const ex = MODELS.extract; MODELS.extract = (zi, L, o, s2) => ex(zi, LV5(L), o, s2); }
 
   // Holzschild auf einem Pfosten (Icon + Text)
   TM.signPost = (text, icon, x, z, parent) => {

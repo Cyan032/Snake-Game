@@ -41,17 +41,20 @@
   const SPD = [null,
     { n: 'Koks-Silo', ic: 'factory', bar: 'Koks', col: '#9e9e9e', t: 'Der Hochofen braucht Koks. Wirf Kohle oder Briketts aus dem Rucksack ins Silo – leer läuft die Mine langsamer.' },
     { n: 'Wasserpumpe', ic: 'tube', bar: 'Wasser', col: '#4fc3f7', t: 'In der Kupfer-Mine steigt Grundwasser. Die Pumpe hält es unten – stell dich ans Rad und pump mit, wenn es zu hoch steht.' },
-    { n: 'Waschrinne', ic: 'box', bar: 'Rinne', col: '#ffd54f', t: 'Die Waschrinne wäscht das Golderz. Wenn sie verstopft, stell dich daneben und rüttle sie frei.' },
+    { n: 'Wasserrad', ic: 'pan', bar: 'Zulauf', col: '#4fc3f7', t: 'Das Wasserrad versorgt die Waschrinnen. Wenn Geröll den Zulauf verstopft, stell dich daneben und mach ihn frei.' },
     { n: 'Sprengmeister', ic: 'rubble', bar: 'Sprengung', col: '#ff7043', t: 'Diamanten sitzen im harten Fels. Stell dich an den Zündkasten und spreng – das gibt Erz und macht die Bohrer schneller.' },
     { n: 'Kühlturm', ic: 'fan', bar: 'Kühlung', col: '#80deea', t: 'Die Lava heizt die Maschinen auf. Der Kühlturm kühlt – wird es zu heiß, schalten sie ab. Am Ventil kannst du nachkühlen.' },
     { n: 'Akku-Bank', ic: 'bolt', bar: 'Akku', col: '#ffee58', t: 'Die Elektrolyse zieht alle 40 s eine Stromspitze. Volle Akkus fangen sie ab – an der Kurbel kannst du nachladen.' },
     { n: 'Kühlkammer', ic: 'flask', bar: 'Stabilität', col: '#f48fb1', t: 'Magmakristalle zerfallen schnell. Die Kühlkammer hält sie stabil – stell dich davor, um nachzukühlen.' }];
+  // Abbau je Mine: jede Mine hat ihre eigene Maschine statt überall Bohrtürmen
+  const EXN = ['Bohrturm', 'Schaufelbagger', 'Laugungsbecken', 'Waschrinne', 'Steinbrecher', 'Förderschacht', 'Schrämfräse', 'Kristall-Laser'];
+  const EXI = ['drill', 'dig', 'leach', 'pan', 'crush', 'shaft', 'saw', 'laser'];
   const LABBASE = 20000; // Forschungslabor (Kohle-Mine, steht in der Bahnhofshalle)
   const CTRBASE = 40000; // Auftragsbüro mit Sortier-Klappen (Kohle-Mine, steht in der Bahnhofshalle)
   // Kauf-Felder: ein Feld pro Maschine (erst bauen, dann Stufe 2–5)
   function slotsOf(i) {
     const s = [];
-    L.rock.forEach((x, k) => s.push({ k: 'd' + k, kind: 'drill', idx: k, name: 'Bohrturm ' + (k + 1), icon: 'drill', base: 50 * Math.pow(1.45, k), max: 5, pad: [x, -3.5] }));
+    L.rock.forEach((x, k) => s.push({ k: 'd' + k, kind: 'drill', idx: k, name: EXN[i] + ' ' + (k + 1), icon: EXI[i], base: 50 * Math.pow(1.45, k), max: 5, pad: [x, -3.5] }));
     s.push({ k: 'eb', kind: 'eb', name: 'Erzband', icon: 'belt', base: 120, max: 1, pad: [2.25, -1.0] });
     L.armX.forEach((x, k) => s.push({ k: 'a' + k, kind: 'arm', idx: k, name: 'Greifarm ' + (k + 1), icon: 'arm', base: 150 * Math.pow(1.6, k), max: 5, pad: [x, -1.0] }));
     s.push({ k: 'o1', kind: 'oven', idx: 0, name: ZN[i].mach, icon: 'factory', base: 150, max: 5, pad: [-5.6, -1.0] });
@@ -233,7 +236,7 @@
   function setMachine(i, key) {
     const r = R[i], zs = S.z[i], P0 = r.grp, l = lvOf(i, key), old = r.mach[key];
     if (old && old.m) P0.remove(old.m.g);
-    if (key[0] === 'd') { const k = +key[1], { x, z } = rockAt(i, k); const m = place(M.drill(l), x, z, P0); const e = mEntry(i, key, 'drill', x, z, 1.0, m); if (!e.hop) e.hop = place(M.hopper(), x, z + (L.hopZ - L.rockZ), P0); r.rocks[k].drill = true; return e; }
+    if (key[0] === 'd') { const k = +key[1], { x, z } = rockAt(i, k); const m = place(M.extract(i, l, ZN[i].oreC, ZN[i].spot), x, z, P0); const e = mEntry(i, key, 'drill', x, z, 1.0, m); if (!e.hop) e.hop = place(M.hopper(), x, z + (L.hopZ - L.rockZ), P0); r.rocks[k].drill = true; return e; }
     if (key[0] === 'a') { const k = +key[1], [x, z] = W(i, L.armX[k], L.armZ); const e = mEntry(i, key, 'arm', x, z, 0.45, place(M.arm(l, 'ore'), x, z, P0)); if (!e.a) e.a = { ph: 'idle', t: 0, n: 0, aa: 0 }; poseRest(e); return e; }
     if (key === 'o1' || key === 'o2') { const [x, z] = W(i, ...L[key]); return mEntry(i, key, 'oven', x, z, 1.75, place(M.oven(i, l), x, z, P0)); }
     if (key === 'kw') { const [x, z] = W(i, ...L.o2); const e = mEntry(i, key, 'kw', x, z, 1.9, place(M.kraftwerk(l), x, z, P0)); buildWeiche(i); return e; }
@@ -285,6 +288,7 @@
     const stat = (m, lx, lz) => { const [x, z] = W(i, lx, lz); return place(m, x, z, P0); };
     stat(M.trichter(), ...L.trich); stat(M.palette(), ...L.pal); stat(M.dock(), ...L.dock); stat(M.kasse(), ...L.kasse);
     buildDockBridge(i);
+    if (i > 0) place(M.decor(i, zn.oreC, zn.spot), r.cx, r.cz, P0); // eigener Charakter je Mine
     const sg = (t, ic, lx, lz) => { const [x, z] = W(i, lx, lz); TM.signPost(t, ic, x, z, P0); };
     sg(zn.ore, 'box', L.trich[0] + 1.25, L.trich[1] - 1.0); sg('Abholen', 'box', L.pal[0] + 0.4, L.pal[1] - 1.25); sg('Verkauf', 'cash', L.dock[0] + 1.9, L.dock[1] - 0.6); sg('Kasse', 'cash', L.kasse[0] + 1.6, L.kasse[1] - 0.95);
     // Lore
@@ -594,7 +598,7 @@
     const r = R[i], zs = S.z[i]; if (!r.built) return;
     stepSpecial(i, dt); const gf = gasF(i) * mineF(i); f *= gf;
     // Felsen wachsen nach (nur ohne Bohrturm)
-    for (const rk of r.rocks) { if (!rk.drill && rk.hp <= 0) { rk.t += dt; if (rk.t > 7) { rk.hp = rk.max; rk.t = 0; } } const s = rk.drill ? 0.85 : rk.hp <= 0 ? 0.32 : 0.55 + 0.45 * (rk.hp / rk.max); rk.m.g.scale.setScalar(s * (1 + (rk.hit > 0 ? 0.12 : 0))); rk.hit = Math.max(0, rk.hit - dt); }
+    for (const rk of r.rocks) { if (!rk.drill && rk.hp <= 0) { rk.t += dt; if (rk.t > 7) { rk.hp = rk.max; rk.t = 0; } } const s = rk.drill ? 0.85 : rk.hp <= 0 ? 0.32 : 0.55 + 0.45 * (rk.hp / rk.max); rk.m.g.scale.setScalar(s * (1 + (rk.hit > 0 ? 0.12 : 0))); rk.m.g.visible = !(rk.drill && i > 0); rk.hit = Math.max(0, rk.hit - dt); }
     // Bohrtürme
     for (let k = 0; k < 6; k++) { const e = r.mach['d' + k]; if (!e) continue; const l = lvOf(i, e.key);
       const hc = hopCap(); e.work = !e.broken && zs.hop[k] < hc && f > 0.02; if (e.work) { e.acc = (e.acc || 0) + DRILL[l - 1] * (1 + 0.06 * rs('b_drill')) * f * dt; while (e.acc >= 1 && zs.hop[k] < hc) { e.acc -= 1; zs.hop[k]++; } } maybeBreak(e, dt); }
@@ -1235,7 +1239,7 @@
   // ---------- Forschungslabor: dauerhafte Boni, kostet Geld und Zeit (läuft auch offline weiter) ----------
   // Knoten: [id, Name, Tier, Vorgänger, Icon]; je Knoten 3 Stufen, immer nur ein Projekt gleichzeitig, bleibt beim Börsengang
   const RB = [
-    { name: 'Bergbau', col: '#e0782a', ang: -90, nodes: [['b_drill', 'Bohrtempo', 1, null, 'drill'], ['b_hop', 'Große Bunker', 2, 'b_drill', 'box'], ['b_arm', 'Greifarm-Tempo', 2, 'b_drill', 'arm'], ['b_grip', 'Greifer-Last', 3, 'b_arm', 'arm'], ['b_pick', 'Spitzhacke', 3, 'b_hop', 'pick']] },
+    { name: 'Bergbau', col: '#e0782a', ang: -90, nodes: [['b_drill', 'Abbau-Tempo', 1, null, 'drill'], ['b_hop', 'Große Bunker', 2, 'b_drill', 'box'], ['b_arm', 'Greifarm-Tempo', 2, 'b_drill', 'arm'], ['b_grip', 'Greifer-Last', 3, 'b_arm', 'arm'], ['b_pick', 'Spitzhacke', 3, 'b_hop', 'pick']] },
     { name: 'Verarbeitung', col: '#e53935', ang: -18, nodes: [['v_oven', 'Ofen-Tempo', 1, null, 'factory'], ['v_pal', 'Größere Paletten', 2, 'v_oven', 'box'], ['v_kw', 'Turbinen', 2, 'v_oven', 'plant'], ['v_coal', 'Sparkessel', 3, 'v_kw', 'plant']] },
     { name: 'Logistik', col: '#1e88e5', ang: 54, nodes: [['l_eb', 'Erzband', 1, null, 'belt'], ['l_bag', 'Rucksack', 2, 'l_eb', 'bag'], ['l_hb', 'Hauptband', 2, 'l_eb', 'belt'], ['l_lore', 'Lorenzug', 3, 'l_hb', 'train'], ['l_rp', 'Rohrpost-Druck', 3, 'l_hb', 'tube']] },
     { name: 'Wirtschaft', col: '#f9a825', ang: 126, nodes: [['w_price', 'Marktanalyse', 1, null, 'tag'], ['w_cost', 'Einkauf', 2, 'w_price', 'cash'], ['w_off', 'Nachtschicht-Plan', 2, 'w_price', 'moon'], ['w_gate', 'Tunnelbau', 3, 'w_cost', 'unlock'], ['w_akt', 'Börsenwissen', 4, 'w_gate', 'chart']] },
@@ -1244,7 +1248,7 @@
   const RN = {}; RB.forEach((br, bi) => br.nodes.forEach(([id, name, tier, par, icon]) => (RN[id] = { id, name, tier, par, icon, bi })));
   const RMAX = 3, RCOST = [0, 1.5e4, 5e5, 1.5e7, 5e8], RDUR = [0, 120, 360, 1200, 3600];
   const RDESC = {
-    b_drill: (r) => `Bohrtürme +${6 * r} % schneller`, b_hop: (r) => `Bunker fassen +${5 * r} Erz`, b_arm: (r) => `Greifarme +${6 * r} % schneller`, b_grip: (r) => `Greifarme tragen +${10 * r} % mehr`, b_pick: (r) => `Abbauen von Hand +${10 * r} % schneller`,
+    b_drill: (r) => `Abbau-Maschinen +${6 * r} % schneller`, b_hop: (r) => `Bunker fassen +${5 * r} Erz`, b_arm: (r) => `Greifarme +${6 * r} % schneller`, b_grip: (r) => `Greifarme tragen +${10 * r} % mehr`, b_pick: (r) => `Abbauen von Hand +${10 * r} % schneller`,
     v_oven: (r) => `Öfen +${6 * r} % schneller`, v_pal: (r) => `Paletten fassen +${50 * r} Waren`, v_kw: (r) => `Kraftwerk +${10 * r} % Leistung`, v_coal: (r) => `Kraftwerk braucht ${8 * r} % weniger Kohle`,
     l_eb: (r) => `Erzbänder +${10 * r} % schneller`, l_bag: (r) => `Rucksack +${4 * r} Teile`, l_hb: (r) => `Haupt- und Hochband +${6 * r} % schneller`, l_lore: (r) => `Lorenzug +${15 * r} % schneller`, l_rp: (r) => `Rohrpost +${25 * r} % schneller`,
     w_price: (r) => `Verkaufspreis +${5 * r} %`, w_cost: (r) => `Maschinen ${5 * r} % billiger`, w_off: (r) => `Offline-Einnahmen ${50 + 5 * r} % statt 50 %`, w_gate: (r) => `Tore und Aufzug ${8 * r} % billiger`, w_akt: (r) => `Jede Aktie +${10 + r} % statt +10 %`,
@@ -1388,7 +1392,7 @@
   let toastT = 0; function toast(t) { const el = $('toast'); el.textContent = t; el.style.opacity = 1; toastT = 3.4; }
   function tip(bit, t) { if (S.tips & (1 << bit)) return; S.tips |= 1 << bit; toast(t); toastT = 6; }
   function tipFor(kind) {
-    if (kind === 'drill') tip(0, 'Der Bohrturm füllt seinen Bunker. Hol das Erz dort ab – oder kauf ein Erzband und einen Greifarm.');
+    if (kind === 'drill') tip(0, 'Die Abbau-Maschine füllt ihren Bunker. Hol das Erz dort ab – oder kauf ein Erzband und einen Greifarm.');
     else if (kind === 'arm') tip(1, 'Der Greifarm hebt das Erz von den Bohrtürmen aufs Erzband. Es läuft von selbst in den Ofen.');
     else if (kind === 'oarm') tip(3, 'Der Ausgabe-Arm legt die fertigen Waren auf die Rutsche zur Lore.');
     else if (kind === 'kw') tip(5, 'Das Kraftwerk verbrennt Kohle aus dem Erzband (die Weiche füllt es zuerst). Ohne Kohle gibt es nur Notstrom.');
@@ -1849,7 +1853,7 @@
         if (e.fix > 0) { ctx.strokeStyle = '#9fe8a0'; ctx.lineWidth = 5; ctx.beginPath(); ctx.arc(sx, sy, 23, -Math.PI / 2, -Math.PI / 2 + e.fix * Math.PI * 2); ctx.stroke(); } } }
     for (let i = 1; i < NZ; i++) { const e = R[i].mach.sp; if (!e || LVL(i) !== P.lv || Math.abs(e.x - camT.x) > 26) continue; const s = S.z[i].sp, d = SPD[i]; const [sx, sy, ok] = toScreen(e.x, (e.m.info.h || 2.5) + 0.6, e.z); if (!ok || !s) continue;
       const bad = mineF(i) < 1; ctx.fillStyle = 'rgba(20,16,13,.8)'; ctx.fillRect(sx - 42, sy - 8, 84, 16); ctx.fillStyle = bad ? '#ff5252' : d.col; ctx.fillRect(sx - 40, sy - 6, 80 * (i === 3 ? (s.c ? s.fix || 0 : 1) : s.v), 12);
-      ctx.font = '700 12px Fredoka, sans-serif'; ctx.fillStyle = '#fff'; ctx.fillText(i === 3 && s.c ? 'Verstopft!' : i === 5 && s.hot ? 'Zu heiß!' : i === 4 && s.b > 0 ? 'Zündung ' + Math.ceil(s.b) : d.bar, sx, sy + 4);
+      ctx.font = '700 12px Fredoka, sans-serif'; ctx.fillStyle = '#fff'; ctx.fillText(i === 3 && s.c ? 'Zulauf zu!' : i === 5 && s.hot ? 'Zu heiß!' : i === 4 && s.b > 0 ? 'Zündung ' + Math.ceil(s.b) : d.bar, sx, sy + 4);
       if (bad && !(i === 4 && s.b > 0)) bubble(e.x, (e.m.info.h || 2.5) + 1.6, e.z, d.ic, '#c62828'); }
     if (CTR.built && P.lv === 0 && camT.x < 0 && !S.ctr.cur && S.ctr.offers.length) bubble(CT.off[0], 4.9, CT.off[1], 'clip', '#e0782a');
     { const e = EV.cur; if (e && !e.done && e.k !== 'gold' && e.lv === P.lv && Math.abs(e.x - camT.x) < 30) {
@@ -1874,7 +1878,7 @@
     const fl = new T3.Mesh(new T3.PlaneGeometry(160, 120), lam(0x3a3633)); fl.rotation.x = -Math.PI / 2; fl.receiveShadow = true; g.add(fl);
     const put2 = (m, x, z, ry = 0) => { m.g.position.set(x, 0, z); m.g.rotation.y = ry; g.add(m.g); m.st.work = true; list.push(m); return m; };
     const list = [];
-    for (let l = 1; l <= 5; l++) { put2(M.rock(0, ZN[0].oreC, ZN[0].spot), -20 + l * 5, -30); put2(M.drill(l), -20 + l * 5, -30); put2(M.hopper(), -20 + l * 5, -28.6); }
+    for (let zi = 0; zi < 8; zi++) for (let l = 1; l <= 5; l += 2) { put2(M.extract(zi, l, ZN[zi].oreC, ZN[zi].spot), -40 + zi * 8 + (l - 1) * 1.25 * 0, -30 - (l - 1) * 1.6); }
     for (let l = 1; l <= 5; l++) { const a = put2(M.arm(l, 'ore'), -20 + l * 5, -22); a.anim = true; put2(M.arm(l, 'out'), -20 + l * 5, -18).anim = true; }
     for (let zi = 0; zi < 8; zi++) for (const l of [1, 3, 5]) put2(M.oven(zi, l), -40 + zi * 5.5, -10 + (l - 1) * 3.5 * 1.4);
     for (let l = 1; l <= 5; l++) put2(M.kraftwerk(l), -20 + l * 6, 12);
