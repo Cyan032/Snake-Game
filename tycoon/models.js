@@ -1160,6 +1160,44 @@
       p.armR.rotation.x = w ? s * 0.6 : -2.7; p.armR.rotation.z = w ? 0 : 0.2 + Math.sin(t * 8) * 0.45; };
   });
 
+  // ---------- Lagerhalle mit Hochregalen (Front nach +z) und Gabelstapler ----------
+  // Regal-Plätze für Kisten: TM.LAGERSLOTS (lokal), 35 Stück
+  TM.LAGERSLOTS = []; for (const [z, lv] of [[-1.2, 3], [-0.42, 2]]) for (let l = 0; l < lv; l++) for (let k = 0; k < 7; k++) TM.LAGERSLOTS.push([-2.1 + k * 0.7, 0.2 + l * 0.83 + 0.18, z]);
+  MODELS.warehouse = (L) => make('lager' + L, (g, info) => {
+    const WALL = 0x6f7d86, RIB = 0x5d6a72, ac = ACC[L - 1];
+    box(g, 5.5, 0.12, 3.7, STEEL2, 0, 0.06, 0); warnBand(g, 5.5, 0.05, 0.02, 0, 0.1, 1.86);
+    box(g, 5.3, 2.9, 0.1, WALL, 0, 1.55, -1.75); for (let x = -2.5; x <= 2.5; x += 0.25) box(g, 0.06, 2.85, 0.12, RIB, x, 1.55, -1.72);
+    for (const sx of [-1, 1]) { box(g, 0.1, 2.9, 3.5, WALL, sx * 2.65, 1.55, 0); for (let z = -1.6; z <= 1.6; z += 0.25) box(g, 0.12, 2.85, 0.06, RIB, sx * 2.62, 1.55, z); box(g, 0.2, 3.1, 0.2, ac, sx * 2.65, 1.55, 1.75); }
+    box(g, 5.7, 0.12, 3.9, 0x4a555c, 0, 3.08, -0.05, 0.05); for (let x = -2.6; x <= 2.6; x += 0.35) box(g, 0.05, 0.06, 3.9, 0x3d474d, x, 3.15, -0.05, 0.05);
+    box(g, 5.5, 0.35, 0.15, ac, 0, 2.85, 1.78);
+    // Hochregale: Stützen orange, Träger blau
+    for (const [z, lv] of [[-1.2, 3], [-0.42, 2]]) { for (let k = 0; k <= 7; k++) for (const dz of [-0.25, 0.25]) box(g, 0.06, lv * 0.83 + 0.2, 0.06, 0xe0782a, -2.45 + k * 0.7, (lv * 0.83 + 0.2) / 2, z + dz);
+      for (let l = 0; l < lv; l++) for (const dz of [-0.25, 0.25]) box(g, 4.95, 0.07, 0.05, 0x2f6fb0, 0, 0.17 + l * 0.83, z + dz); }
+    // Schild „LAGER“
+    const L2 = labelTex(512, 128, (c, w, h) => { c.fillStyle = '#e8e2d0'; rrect(c, 6, 6, w - 12, h - 12, 18); c.fill(); c.lineWidth = 8; c.strokeStyle = '#2f6fb0'; c.stroke(); paintIcon(c, 'box', 80, h / 2, 76, '#2f6fb0', 2.6); c.fillStyle = '#2f6fb0'; c.font = '700 76px Fredoka, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('LAGER', w / 2 + 40, h / 2 + 4); });
+    box(g, 2.6, 0.7, 0.06, 0x2a3f52, 0, 3.55, 1.5, -0.3); add(g, PL(2.5, 0.62), new T3.MeshLambertMaterial({ map: L2.tex }), 0, 3.56, 1.537, -0.3); for (const x of [-1, 1]) box(g, 0.08, 0.5, 0.08, STEEL, x, 3.25, 1.45);
+    // Rolltor-Kasten, Ladestation mit Kabel, Lampen
+    box(g, 5.3, 0.35, 0.35, STEEL2, 0, 2.62, 1.6);
+    box(g, 0.5, 0.9, 0.3, 0x3d5a73, -2.25, 0.55, 1.2); add(g, PL(0.2, 0.12), glow(0x7cff7a, 0x1a3a1a, 'pulse'), -2.25, 0.75, 1.352);
+    const lamp = basic(0xfff2c8); for (const x of [-1.6, 0, 1.6]) add(g, PL(0.6, 0.12), lamp, x, 2.98, 0.2, Math.PI / 2);
+    if (L >= 3) { box(g, 5.6, 0.08, 1.2, 0x4a555c, 0, 2.7, 2.35, -0.15); for (const sx of [-1, 1]) box(g, 0.1, 2.6, 0.1, STEEL, sx * 2.7, 1.3, 2.9); }
+    if (L >= 4) beacon(g, 2.4, 3.2, 1.7);
+    if (L >= 5) { box(g, 5.52, 0.06, 0.16, GOLD, 0, 3.05, 1.8); for (const sx of [-1, 1]) box(g, 0.22, 0.06, 0.22, GOLD, sx * 2.65, 3.12, 1.75); }
+    info.r = 0; info.h = 3.9;
+  });
+  MODELS.forklift = () => make('forklift', (g, info) => {
+    const Y = 0xe0a020;
+    box(g, 0.86, 0.38, 1.15, Y, 0, 0.4, -0.12); box(g, 0.84, 0.5, 0.32, 0x2a3136, 0, 0.6, -0.62); box(g, 0.88, 0.06, 1.17, 0x1d1d1f, 0, 0.6, -0.12);
+    for (const [x, z, r] of [[-0.42, 0.3, 0.2], [0.42, 0.3, 0.2], [-0.4, -0.5, 0.16], [0.4, -0.5, 0.16]]) { cyl(g, r, r, 0.14, BLK, x, r, z, 12, 0, 0, Math.PI / 2); cyl(g, r * 0.5, r * 0.5, 0.15, 0x9aa3ab, x, r, z, 8, 0, 0, Math.PI / 2); }
+    box(g, 0.38, 0.12, 0.36, 0x2a3136, 0, 0.66, -0.15); box(g, 0.38, 0.4, 0.08, 0x2a3136, 0, 0.85, -0.33); cyl(g, 0.02, 0.02, 0.35, BLK, 0, 0.82, 0.12, 6, -0.5); add(g, TO(0.1, 0.02, 4, 12), BLK, 0, 0.98, 0.2, -1.0);
+    for (const [x, z] of [[-0.38, 0.2], [0.38, 0.2], [-0.38, -0.5], [0.38, -0.5]]) box(g, 0.05, 1.05, 0.05, 0x1d1d1f, x, 1.15, z);
+    box(g, 0.84, 0.05, 0.78, 0x1d1d1f, 0, 1.68, -0.15); for (let z = -0.45; z < 0.2; z += 0.13) box(g, 0.8, 0.04, 0.03, 0x3a3d42, 0, 1.7, z);
+    beacon(g, 0.3, 1.7, -0.45);
+    const mast = dyn(grp(g, 0, 0, 0.45), 'mast'); for (const x of [-0.28, 0.28]) box(mast, 0.07, 1.75, 0.08, 0x3a3d42, x, 0.9, 0); box(mast, 0.62, 0.06, 0.06, 0x3a3d42, 0, 1.75, 0);
+    const fork = dyn(grp(mast, 0, 0.12, 0.06), 'fork'); box(fork, 0.66, 0.32, 0.05, 0x2a3136, 0, 0.16, 0); for (const x of [-0.18, 0.18]) box(fork, 0.09, 0.04, 0.75, 0x7d878d, x, 0, 0.38);
+    info.r = 0;
+  });
+
   // Sicherung: Stufen-Modelle gibt es nur für Stufe 1–5
   { const LV5 = (L) => Math.max(1, Math.min(5, L | 0 || 1)), d = MODELS.drill, a = MODELS.arm, o = MODELS.oven, k = MODELS.kraftwerk, r = MODELS.robot, so = MODELS.sorter;
     MODELS.drill = (L) => d(LV5(L)); MODELS.arm = (L, kind) => a(LV5(L), kind); MODELS.oven = (zi, L) => o(zi, LV5(L)); MODELS.kraftwerk = (L) => k(LV5(L)); MODELS.robot = (L) => r(LV5(L)); MODELS.sorter = (L, e) => so(LV5(L), e); const ex = MODELS.extract; MODELS.extract = (zi, L, o, s2) => ex(zi, LV5(L), o, s2); }

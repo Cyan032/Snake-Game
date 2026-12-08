@@ -19,7 +19,7 @@
   const ZN = [
     { name: 'Kohle', ore: 'Kohle', prod: 'Briketts', mach: 'Ofen', val: 18, F: 1, oreC: 0x46464d, spot: 0x1c1c22, prodC: 0x3a3a40, floor: 0x5a534c, lore: 0x8a4b3a },
     { name: 'Eisen', ore: 'Eisenerz', prod: 'Eisenbarren', mach: 'Hochofen', val: 110, F: 12, oreC: 0x8a8580, spot: 0xa0522d, prodC: 0xb9c0c8, floor: 0x664f40, lore: 0x4a6a8a },
-    { name: 'Kupfer', ore: 'Kupfererz', prod: 'Kupferdraht', mach: 'Drahtzieherei', val: 700, F: 140, oreC: 0x7d7468, spot: 0x2fa58f, prodC: 0xd9813b, floor: 0x5f5140, lore: 0x8a6a3a },
+    { name: 'Kupfer', ore: 'Kupfererz', prod: 'Kupferdraht', mach: 'Drahtzieherei', val: 700, F: 140, oreC: 0x7d6a5c, spot: 0xc8692e, prodC: 0xd9813b, floor: 0x5f5140, lore: 0x8a6a3a },
     { name: 'Gold', ore: 'Golderz', prod: 'Goldbarren', mach: 'Schmelze', val: 4400, F: 1600, oreC: 0x8a7f6c, spot: 0xffc928, shine: 1, prodC: 0xffcf3a, prodGlow: 0x6b4a00, floor: 0x6f6040, lore: 0x6a4a8a },
     { name: 'Diamant', ore: 'Rohdiamant', prod: 'Diamanten', mach: 'Schleiferei', val: 28000, F: 18000, oreC: 0x6e7c88, spot: 0x9fe8ff, shine: 1, prodC: 0x7fe6ff, prodGlow: 0x1d5866, floor: 0x48545e, lore: 0x3a7a6a },
     { name: 'Silber', ore: 'Silbererz', prod: 'Silberbarren', mach: 'Silberhütte', val: 1.75e5, F: 2.2e5, oreC: 0x4d4a4a, spot: 0xdfe6ee, shine: 1, prodC: 0xd8dde3, prodGlow: 0x2a3036, floor: 0x3a3432, lore: 0x5a5a6a },
@@ -49,7 +49,7 @@
     s.push({ k: 'eb', kind: 'eb', name: 'Erzband', icon: 'belt', base: 120, max: 1, pad: [2.25, -1.0] });
     L.armX.forEach((x, k) => s.push({ k: 'a' + k, kind: 'arm', idx: k, name: 'Greifarm ' + (k + 1), icon: 'arm', base: 150 * Math.pow(1.6, k), max: 5, pad: [x, -1.0] }));
     s.push({ k: 'o1', kind: 'oven', idx: 0, name: ZN[i].mach, icon: 'factory', base: 150, max: 5, pad: [-5.6, -1.0] });
-    if (i === 0) s.push({ k: 'kw', kind: 'kw', name: 'Kraftwerk', icon: 'plant', base: 350, max: 5, pad: [-9.4, -1.0] }, { k: 'lab', kind: 'lab', name: 'Forschungslabor', icon: 'flask', base: LABBASE, max: 5, pad: L.labBuy }, { k: 'ctr', kind: 'ctr', name: 'Auftragsbüro', icon: 'truck', base: CTRBASE, max: 5, pad: L.ctrBuy });
+    if (i === 0) s.push({ k: 'kw', kind: 'kw', name: 'Kraftwerk', icon: 'plant', base: 350, max: 5, pad: [-9.4, -1.0] }, { k: 'lab', kind: 'lab', name: 'Forschungslabor', icon: 'flask', base: LABBASE, max: 5, pad: L.labBuy }, { k: 'ctr', kind: 'ctr', name: 'Auftragsbüro', icon: 'truck', base: CTRBASE, max: 5, pad: L.ctrBuy }, { k: 'lager', kind: 'lager', name: 'Lagerhalle', icon: 'box', base: 60000, max: 5, pad: [-15.2, 2.4] });
     else s.push({ k: 'o2', kind: 'oven', idx: 1, name: '2. ' + ZN[i].mach, icon: 'factory', base: 900, max: 5, pad: [-9.4, -1.0] });
     s.push({ k: 'oa', kind: 'oarm', name: 'Ausgabe-Arm', icon: 'arm', base: 300, max: 5, pad: [-9.2, 1.7] });
     s.push({ k: 'rp', kind: 'rp', name: 'Rohrpost', icon: 'tube', base: 400, max: 1, pad: [-6.2, 2.4] });
@@ -75,7 +75,7 @@
   // Forschungs-Werte, die mehrfach gebraucht werden
   const hopCap = () => HOPCAP + 5 * rs('b_hop'), palCap = () => 150 + 50 * rs('v_pal'), ebV = () => 1.6 * (1 + 0.1 * rs('l_eb'));
   const kwOut = (kl) => KWOUT[kl - 1] * (1 + 0.1 * rs('v_kw')), notP = () => NOT + 10 * rs('t_gen');
-  const powOf = (i, kind, l) => { const m = LVL(i) ? 3 : 1; switch (kind) { case 'drill': return [4, 6, 9, 13, 18][l - 1] * m; case 'arm': case 'oarm': return [2, 3, 4, 5, 6][l - 1] * m; case 'eb': return 2 * m; case 'rp': return 1; case 'robot': return 2 + l; case 'hb': return 5 + (i === 0 ? 10 + 5 * (l - 1) : 0); case 'lab': return 10 + 5 * (l - 1); case 'ctr': return 5 + 2 * (l - 1); default: return 0; } };
+  const powOf = (i, kind, l) => { const m = LVL(i) ? 3 : 1; switch (kind) { case 'drill': return [4, 6, 9, 13, 18][l - 1] * m; case 'arm': case 'oarm': return [2, 3, 4, 5, 6][l - 1] * m; case 'eb': return 2 * m; case 'rp': return 1; case 'robot': return 2 + l; case 'hb': return 5 + (i === 0 ? 10 + 5 * (l - 1) : 0); case 'lab': return 10 + 5 * (l - 1); case 'ctr': return 5 + 2 * (l - 1); case 'lager': return 4 + 2 * (l - 1); default: return 0; } };
   const UPS = [
     { k: 'cap', name: 'Rucksack', icon: 'bag', base: 80, g: 1.75, max: 25, d: (l) => `Trägt ${8 + 4 * l} → ${8 + 4 * (l + 1)} Teile` },
     { k: 'spd', name: 'Laufschuhe', icon: 'shoe', base: 100, g: 1.8, max: 20, d: (l) => `Tempo +${7 * l} % → +${7 * (l + 1)} %` },
@@ -89,7 +89,7 @@
   // ---------- Spielstand ----------
   const fresh = (keep) => ({
     v: 2, _t: Date.now(), money: 0, life: keep ? keep.life : 0, aktien: keep ? keep.aktien : 0, ipo: keep ? (keep.ipo || 0) + 1 : 0,
-    up: { off: keep ? keep.up.off || 0 : 0 }, tut: keep ? 9 : 0, tips: keep ? keep.tips || 0 : 0, pos: [L.spawn[0], L.spawn[1]], plv: 0, rate: 0, bag: {}, res: keep && keep.res ? keep.res : { r: {}, cur: null }, ctr: { offers: [], cur: null, done: 0, offT: 0, rt: {} },
+    up: { off: keep ? keep.up.off || 0 : 0 }, tut: keep ? 9 : 0, tips: keep ? keep.tips || 0 : 0, pos: [L.spawn[0], L.spawn[1]], plv: 0, rate: 0, bag: {}, res: keep && keep.res ? keep.res : { r: {}, cur: null }, ctr: { offers: [], cur: null, done: 0, offT: 0, rt: {} }, lager: [],
     z: ZN.map((zn, i) => ({ u: i === 0 ? 1 : 0, lv: { o1: 1 }, paid: {}, hop: [0, 0, 0, 0, 0, 0], inA: 0, inP: 0, outA: 0, outP: 0, dk: {}, dkA: 0, cash: 0, bunk: 0 })),
   });
   let S = fresh();
@@ -239,6 +239,7 @@
     if (key === 'hb') { buildHB(i); return null; }
     if (key === 'lab') { const [x, z] = W(0, ...L.lab); const e = mEntry(0, 'lab', 'lab', x, z, 0, place(M.lab(l), x, z, P0)); buildLabPad(); return e; }
     if (key === 'ctr') { buildCtr(); return null; }
+    if (key === 'lager') { buildLager(l); return null; }
     return null;
   }
   // Kohle-Weiche: Rohr vom Erzband-Ende über den Ofen in den Kraftwerks-Bunker
@@ -331,12 +332,12 @@
     for (const k of SEQ) { const sl = slot(i, k); if (!sl || lvOf(i, k) > 0) continue; if (!slotReady(i, sl)) continue; if (shown < 2) { out.push(sl); shown++; } }
     const g = slot(i, 'gate'); if (g && !lvOf(i, 'gate') && (g.kind === 'gate' || lvOf(4, 'gate') === 0)) out.push(g);
     // Forschungslabor in der Bahnhofshalle: Bau-Feld sobald der Bahnhof steht, Stufen-Feld wenn man in der Halle ist
-    if (i === 0 && BAHN.built) for (const k of ['lab', 'ctr']) { const sl = slot(0, k), l = lvOf(0, k); if (!l || (S.tut >= 6 && P.lv === 0 && P.x < -12.5 && l < sl.max)) out.push(sl); }
+    if (i === 0 && BAHN.built) for (const k of ['lab', 'ctr', 'lager']) { const sl = slot(0, k), l = lvOf(0, k); if (!l || (S.tut >= 6 && P.lv === 0 && P.x < -12.5 && l < sl.max)) out.push(sl); }
     if (S.tut >= 6 && zoneOfP() === i) for (const sl of SLOTS[i]) { const l = lvOf(i, sl.k); if (l > 0 && l < sl.max) { const [x, z] = W(i, ...sl.pad); if (Math.hypot(x - P.x, z - P.z) < 8.5 || R[i].pads[sl.k]) out.push(sl); } }
     return out;
   }
   function slotReady(i, sl) {
-    if (sl.kind === 'lab' || sl.kind === 'ctr') return BAHN.built;
+    if (sl.kind === 'lab' || sl.kind === 'ctr' || sl.kind === 'lager') return BAHN.built;
     if (sl.kind === 'hb') { if (i === 0) return true; if (i === 5) return lvOf(4, 'hb') > 0 && lvOf(4, 'gate') > 0; return lvOf(i - 1, 'hb') > 0; }
     return true;
   }
@@ -425,6 +426,7 @@
     if (lv === 0) {
       if (BAHN.built) for (const o of HALLOBS) if (Math.abs(o[0] - x) < 12) out.push(o);
       if (CTR.built) ctrObs(out, x);
+      if (LG2.m && Math.abs(x - LG2.x) < 14) out.push([LG2.x - 1.5, LG2.z, 1.75], [LG2.x + 1.5, LG2.z, 1.75]);
       if (lvOf(0, 'lab')) { const [lx, lz] = W(0, ...L.lab); for (const dx of [-1.6, 1.4]) if (Math.abs(lx + dx - x) < 12) out.push([lx + dx, lz, 2.0]); }
       if (HOCH.built) { for (const cx of HCOLS) if (Math.abs(cx - x) < 10) out.push([cx, HZ, 0.4]); if (Math.abs(HTX - x) < 10) out.push([HTX, HZ, 1.05]); if (Math.abs(SHX - x) < 10) out.push([SHX, HZ, 0.8]); }
     }
@@ -1120,6 +1122,66 @@
     for (let j = 0; j < Math.min(42, tr.ld.length); j++) { const r = j % 21, x = tr.x - 4.15 + Math.floor(r / 3) * 0.6; if (x < CT.tx + 0.25) continue; drawCrate({ p: tr.ld[j] }, x, 1.3 + Math.floor(j / 21) * 0.37, CT.lane + ((r % 3) - 1) * 0.68, 0.75); }
   }
 
+  // ---------- Lagerhalle mit Gabelstaplern (Bahnhofshalle, Ebene 1) ----------
+  // Stapler holen Kisten von Rampen, an denen sich Kisten stauen, und bringen sie ins Lager; volle Paletten fahren sie auf die Rampe.
+  // Das Lager liefert seine Kisten nach und nach an den Zug (Verkauf wie am Kran).
+  const LG2 = { x: -18.5, z: -2.3, m: null, fl: [], sellT: 0 }, LANE = 0.5, HLANE = 2.2, DOOR = [-18.5, -0.1];
+  const lagerCap = () => 24 + 12 * lvOf(0, 'lager');
+  function buildLager(l) {
+    if (LG2.m) LG2.m.g.parent.remove(LG2.m.g);
+    LG2.m = M.warehouse(l); LG2.m.g.position.set(LG2.x, 0, LG2.z); LG[0].add(LG2.m.g);
+    while (LG2.fl.length < l) { const k = LG2.fl.length, m = M.forklift(), f = { m, x: -20.6 + k * 0.85, z: -0.2, ang: Math.PI, path: [], job: null, load: null, ph: 'idle', t: 0, fork: 0, k }; f.home = [f.x, f.z]; m.g.position.set(f.x, 0, f.z); LG[0].add(m.g); LG2.fl.push(f); }
+  }
+  // Wegpunkte auf Ebene 1: über den Gang (z 0,5) durch die Minen, an der Hallen-Grenze auf z 2,2
+  function route(a, b) {
+    const hall = (x) => x < -12.6, lz = (x) => (hall(x) ? HLANE : LANE), pts = [[a[0], lz(a[0])]];
+    if (hall(a[0]) !== hall(b[0])) pts.push(...(hall(a[0]) ? [[-14.4, HLANE], [-11.6, HLANE], [-11.6, LANE]] : [[-11.6, LANE], [-11.6, HLANE], [-14.4, HLANE]]));
+    pts.push([b[0], lz(b[0])], b); return pts;
+  }
+  const palSpot = (i) => W(i, L.pal[0], L.pal[1] + 1.45), dockSpot = (i) => W(i, L.dock[0] + 1.45, L.dock[1]);
+  function stepLager(dt) {
+    const l = lvOf(0, 'lager'); if (!l || !LG2.m) return;
+    LG2.sellT += dt; if (S.lager.length && LG2.sellT > 1.5 / (1 + 0.25 * (l - 1))) { LG2.sellT = 0; sellCrate(S.lager.shift(), 'crane'); }
+    const sp = (3.5 + 0.4 * l) * dt, cap = l >= 3 ? 2 : 1, busy = (k, i) => LG2.fl.some((f) => f.job && f.job.k === k && f.job.i === i);
+    let incoming = 0; for (const f of LG2.fl) if (f.job && f.job.k === 'dock') incoming += cap;
+    for (const f of LG2.fl) {
+      if (f.ph === 'idle') {
+        f.t -= dt; if (f.t > 0) continue; f.t = 0.5; let best = null, bd = 1e9;
+        for (let i = 0; i < 5; i++) { const r = R[i], zs = S.z[i]; if (!zs.u || !r.built) continue;
+          const cand = []; if (hbActive(i) && r.dq.length >= 3 && !busy('dock', i) && S.lager.length + incoming + cap <= lagerCap()) cand.push(['dock', dockSpot(i)]);
+          if (zs.outA + zs.outP >= palCap() * 0.6 && !busy('pal', i)) cand.push(['pal', palSpot(i)]);
+          for (const [k, at] of cand) { const d = Math.abs(at[0] - f.x); if (d < bd) { bd = d; best = { k, i, at }; } } }
+        if (best) { f.job = best; f.path = route([f.x, f.z], best.at); f.ph = 'go'; if (best.k === 'dock') incoming += cap; }
+        else if (Math.hypot(f.x - f.home[0], f.z - f.home[1]) > 0.1) { f.path = route([f.x, f.z], f.home); f.ph = 'home'; }
+        continue;
+      }
+      if (f.ph === 'go' || f.ph === 'home' || f.ph === 'back' || f.ph === 'deliver') {
+        const tg = f.path[0]; if (!tg) { f.ph = f.ph === 'go' ? 'load' : f.ph === 'home' ? 'idle' : 'unload'; f.t = 0; continue; }
+        const dx = tg[0] - f.x, dz = tg[1] - f.z, d = Math.hypot(dx, dz);
+        if (d <= sp) { f.x = tg[0]; f.z = tg[1]; f.path.shift(); } else { f.x += (dx / d) * sp; f.z += (dz / d) * sp; f.ang = Math.atan2(dx, dz); }
+        continue;
+      }
+      f.t += dt;
+      if (f.ph === 'load' && f.t > 1.1) { const j = f.job, r = R[j.i], zs = S.z[j.i];
+        if (j.k === 'dock') { const cr = []; while (cr.length < cap && r.dq.length) cr.push(r.dq.shift()); f.load = cr.length ? { cr } : null; if (f.load) { f.path = route([f.x, f.z], DOOR); f.ph = 'deliver'; } }
+        else { const n = Math.min(30 * cap, zs.outA + zs.outP), na = Math.min(n, zs.outA); zs.outA -= na; zs.outP -= n - na; f.load = n > 0 ? { p: 'p' + j.i, n, a: na } : null; if (f.load) { f.path = route([f.x, f.z], dockSpot(j.i)); f.ph = 'back'; } }
+        if (f.load) sfxAt('thunk', f.x, f.z, 0.5); else { f.job = null; f.ph = 'idle'; } }
+      else if (f.ph === 'unload' && f.t > 1.1) { const ld = f.load, j = f.job;
+        if (ld && ld.cr) S.lager.push(...ld.cr); else if (ld) { const zs = S.z[j.i]; zs.dk[ld.p] = (zs.dk[ld.p] || 0) + ld.n; zs.dkA += ld.a; }
+        f.load = null; f.job = null; f.ph = 'idle'; f.t = 0; sfxAt('thunk', f.x, f.z, 0.5); }
+    }
+  }
+  function renderLager(dt, now) {
+    if (!LG2.m || P.lv !== 0) return;
+    if (Math.abs(LG2.x - camT.x) < 30) { const n = Math.min(S.lager.length, TM.LAGERSLOTS.length); for (let k = 0; k < n; k++) { const q = TM.LAGERSLOTS[k]; drawCrate(S.lager[k], LG2.x + q[0], q[1], LG2.z + q[2], 0.72); } }
+    for (const f of LG2.fl) { const m = f.m, mv = f.ph === 'go' || f.ph === 'home' || f.ph === 'back' || f.ph === 'deliver'; m.g.position.set(f.x, 0, f.z); m.g.rotation.y += ((((f.ang - m.g.rotation.y + Math.PI * 3) % (Math.PI * 2)) - Math.PI) * Math.min(1, dt * 8));
+      const lift = f.ph === 'load' || f.ph === 'unload' ? Math.sin(Math.min(1, f.t / 1.1) * Math.PI) * 0.6 : f.load ? 0.25 : 0; f.fork += (lift - f.fork) * Math.min(1, dt * 6); m.p.fork.position.y = 0.12 + f.fork;
+      m.st.work = mv; if (Math.abs(f.x - camT.x) > 34) continue; TM.animate(m, dt, now);
+      const a = m.g.rotation.y, fx = f.x + Math.sin(a) * 0.85, fz = f.z + Math.cos(a) * 0.85, fy = 0.12 + f.fork + 0.06;
+      if (f.load && f.load.cr) f.load.cr.forEach((c, k) => drawCrate(c, fx, fy + 0.2 + k * 0.38, fz, 0.78, a));
+      else if (f.load) for (let q = 0; q < Math.min(9, Math.ceil(f.load.n / 4)); q++) items.add(f.load.p, fx + ((q % 3) - 1) * 0.2, fy + 0.08 + Math.floor(q / 3) * 0.14, fz + (((q / 3) | 0) % 2 ? 0.12 : -0.12), a); }
+  }
+
   // ---------- Zufällige Ereignisse: Einsturz am Band, Grubengas, Investor-Besuch, Goldrausch ----------
   // Etwa alle 5–8 Spielminuten (nur im Spiel, nicht offline, nie zwei gleichzeitig); die starken (Investor, Goldrausch) kommen seltener.
   const EVW = [['cave', 35], ['gas', 35], ['inv', 18], ['gold', 12]], EVDUR = { cave: 180, gas: 150, inv: 60, gold: 45 };
@@ -1381,6 +1443,7 @@
     else if (kind === 'kw') tip(5, 'Das Kraftwerk verbrennt Kohle aus dem Erzband (die Weiche füllt es zuerst). Ohne Kohle gibt es nur Notstrom.');
     else if (kind === 'lab') tip(9, 'Das Forschungslabor steht. Stell dich auf das Feld davor, um zu forschen – die Boni bleiben auch nach dem Börsengang.');
     else if (kind === 'robot') tip(6, 'Der Wartungs-Roboter fährt selbst zu Störungen in dieser Mine und repariert sie.');
+    else if (kind === 'lager') tip(21, 'Die Lagerhalle steht! Gabelstapler holen Kisten von verstopften Rampen und volle Paletten ab – das Lager liefert sie an den Zug. Jede Stufe bringt einen Stapler mehr.');
     else if (kind === 'ctr') tip(10, 'Das Auftragsbüro steht. Stell dich auf das Feld davor und nimm einen Auftrag an – die Sortier-Klappe am Hauptband legt passende Kisten auf die Ablage am Bahnsteig.');
   }
   const TUT = ['Lauf zu den Kohle-Felsen – stell dich daneben zum Abbauen', 'Bring die Kohle zum Trichter vor dem Ofen', 'Hol die fertigen Briketts von der Palette ab', 'Bring sie zur Verladerampe an der Lore', 'Die Lore bringt das Geld zum Kassentisch – hol es dort ab', 'Kauf deinen ersten Bohrturm auf dem Feld vor dem Felsen'];
@@ -1505,7 +1568,7 @@
       let mach = 0; for (const z of S.z) for (const k in z.lv) if (z.lv[k] > 0) mach++;
       body.innerHTML = `<table class="st"><tr><td>Geld</td><td>${fmt(S.money)}</td></tr><tr><td>Verdient insgesamt</td><td>${fmt(S.life)}</td></tr><tr><td>Minen offen</td><td>${zones} / ${NZ}</td></tr><tr><td>Maschinen</td><td>${mach}</td></tr>
         <tr><td>Automatische Einnahmen</td><td>${fmt(rm)} / min</td></tr><tr><td>Offline-Einnahmen</td><td>bis ${OFFH[U('off')]} h (50 %)</td></tr><tr><td>Aktien</td><td>${S.aktien} (+${S.aktien * 10} %)</td></tr><tr><td>Börsengänge</td><td>${S.ipo || 0}</td></tr>
-        <tr><td>Forschung</td><td>${rDone()} / ${Object.keys(RN).length * RMAX} Stufen</td></tr>${CTR.built ? `<tr><td>Aufträge erledigt</td><td>${S.ctr.done | 0}</td></tr>` : ''}<tr><td>Verkaufspreis</td><td>×${priceM().toFixed(2).replace('.', ',')}</td></tr>${lvOf(0, 'hb') ? `<tr><td>Hauptband Stufe ${hbLv()}</td><td>×${String(HBMUL[hbLv() - 1]).replace('.', ',')} Tempo · +${Math.round((hbBonus() - 1) * 100)} %</td></tr>` : ''}</table>
+        <tr><td>Forschung</td><td>${rDone()} / ${Object.keys(RN).length * RMAX} Stufen</td></tr>${CTR.built ? `<tr><td>Aufträge erledigt</td><td>${S.ctr.done | 0}</td></tr>` : ''}${lvOf(0, 'lager') ? `<tr><td>Lager (${LG2.fl.length} Stapler)</td><td>${S.lager.length} / ${lagerCap()} Kisten</td></tr>` : ''}<tr><td>Verkaufspreis</td><td>×${priceM().toFixed(2).replace('.', ',')}</td></tr>${lvOf(0, 'hb') ? `<tr><td>Hauptband Stufe ${hbLv()}</td><td>×${String(HBMUL[hbLv() - 1]).replace('.', ',')} Tempo · +${Math.round((hbBonus() - 1) * 100)} %</td></tr>` : ''}</table>
         <p class="note">Automatische Einnahmen entstehen, wenn Bohrtürme, Greifarme und Öfen zusammen eine ganze Kette ohne dich schaffen. Nur die zählen für die Offline-Einnahmen.</p>`;
     } else if (tab === 'opt') {
       const bt = (id, t, on) => `<button class="buy" id="${id}" type="button" style="flex:1;${on ? 'background:var(--blue)' : 'background:#c9cfc0'}">${t}</button>`;
@@ -1535,7 +1598,7 @@
       ${btn('dvGates', 'Alle Minen + Aufzug freischalten')}${btn('dvAll', 'Alles kaufen (Stufe 1)')}${btn('dvMax', 'Alle Maschinen Stufe 5')}
       ${row(sm('dvPow', 'Strom unendlich: ' + (devPow ? 'an' : 'aus'), devPow) + sm('dvBrk', 'Panne auslösen') + sm('dvFix', 'Alles reparieren'))}
       ${row(sm('dvRes', 'Forschung fertig') + sm('dvResAll', 'Alles erforscht'))}
-      ${row(sm('dvCtr', 'Auftrag sofort') + sm('dvCtrFull', 'LKW sofort voll'))}
+      ${row(sm('dvCtr', 'Auftrag sofort') + sm('dvCtrFull', 'LKW sofort voll') + sm('dvLager', 'Lager füllen'))}
       ${row(sm('dvEvC', 'Einsturz') + sm('dvEvG', 'Grubengas') + sm('dvEvI', 'Investor') + sm('dvEvR', 'Goldrausch') + sm('dvEvX', 'Ereignis aus'))}
       ${row(sm('dvUpMax', 'Büro max') + sm('dvAkt', '+5 Aktien') + sm('dvIpo', 'Börsengang') + sm('dvOff', 'Offline-Fenster'))}
       ${btn('dvReset', 'Test-Spielstand zurücksetzen')}`;
@@ -1558,6 +1621,7 @@
       Object.assign(CTR.tr, { st: 'park', x: CT.park, door: 1, ld: S.ctr.cur.ld }); });
     const evF = (k) => { evDrop(); EV.gap = 0; if (!evStart(k)) toast('Geht gerade nicht (dafür fehlt noch etwas).'); closePanel(); };
     on('dvEvC', () => evF('cave')); on('dvEvG', () => evF('gas')); on('dvEvI', () => evF('inv')); on('dvEvR', () => evF('gold')); on('dvEvX', () => evDrop());
+    on('dvLager', () => { if (!lvOf(0, 'lager')) return toast('Erst die Lagerhalle bauen.'); while (S.lager.length < lagerCap()) S.lager.push({ p: 0, n: 40, a: 40 }); });
     on('dvCtrFull', () => { const cur = S.ctr.cur; if (!cur) return; for (const it of cur.items) { while (cur.ld.length < 40 && it.got < it.need) { it.got += Math.max(1, Math.ceil(it.need / 4)); cur.ld.push(it.p); } it.got = it.need; } ctrFinish(); });
     on('dvUpMax', () => { for (const u of UPS) S.up[u.k] = u.max; });
     on('dvAkt', () => (S.aktien += 5));
@@ -1565,7 +1629,7 @@
     on('dvOff', () => { closePanel(); const r = S.rate; S.rate = Math.max(S.rate, 20); offline(Date.now() - 3 * 3600e3, true); S.rate = r; });
     on('dvReset', () => { if (!confirm('Test-Spielstand löschen?')) return; reloading = true; try { localStorage.removeItem(KEY.dev); } catch (e) {} location.reload(); });
   }
-  function doIpo() { const keep = { life: S.life, aktien: Math.max(S.aktien, aktTotal()), up: S.up, ipo: S.ipo, tips: S.tips, res: S.res }; xp(60); S = fresh(keep); P.lv = 0; P.x = L.spawn[0]; P.z = L.spawn[1]; for (const r of R) { r.belt = []; r.rut = []; r.lore.load = {}; r.lore.cr = []; r.dq = []; for (const k in r.mach) if (r.mach[k].a) r.mach[k].a.n = 0; } CR[0] = []; CR[1] = []; CR[2] = []; LIFT.q = []; LIFT.up = []; FLYC.length = 0; MAIL.length = 0; CTR.rack[0] = []; CTR.rack[1] = []; CTR.carry.length = 0; CTR.slide.length = 0; for (const k in PAYP) PAYP[k].acc = 0; saveLocal(); saveCloud(); reloading = true; location.reload(); }
+  function doIpo() { const keep = { life: S.life, aktien: Math.max(S.aktien, aktTotal()), up: S.up, ipo: S.ipo, tips: S.tips, res: S.res }; xp(60); S = fresh(keep); P.lv = 0; P.x = L.spawn[0]; P.z = L.spawn[1]; for (const r of R) { r.belt = []; r.rut = []; r.lore.load = {}; r.lore.cr = []; r.dq = []; for (const k in r.mach) if (r.mach[k].a) r.mach[k].a.n = 0; } CR[0] = []; CR[1] = []; CR[2] = []; LIFT.q = []; LIFT.up = []; FLYC.length = 0; MAIL.length = 0; CTR.rack[0] = []; CTR.rack[1] = []; CTR.carry.length = 0; CTR.slide.length = 0; for (const f of LG2.fl) f.load = null; for (const k in PAYP) PAYP[k].acc = 0; saveLocal(); saveCloud(); reloading = true; location.reload(); }
 
   // ---------- Speichern ----------
   function snapshot() {
@@ -1584,6 +1648,7 @@
     for (const m of MAIL) o.money += m.v;
     o.money += PAYP.crane.acc + PAYP.shaft.acc;
     for (const c of [...CTR.rack[0], ...CTR.rack[1], ...CTR.carry, ...CTR.slide.map((q) => q.c)]) o.money += crateVal(c);
+    for (const f of LG2.fl) if (f.load) { if (f.load.cr) for (const c of f.load.cr) o.money += crateVal(c); else { const z = o.z[+f.load.p.slice(1)]; z.dk[f.load.p] = (z.dk[f.load.p] || 0) + f.load.n; z.dkA += f.load.a; } }
     return o;
   }
   let reloading = false, pendingToast = null;
@@ -1610,6 +1675,7 @@
     { let back = 0; base.z.forEach((z, i) => { const l = z.lv.sp | 0; for (let n = 1; n <= l; n++) back += 700 * ZN[i].F * Math.pow(3, n - 1); back += z.paid.sp || 0; delete z.lv.sp; delete z.paid.sp; delete z.sp; });
       if (back > 0) { base.money += back; pendingToast = 'Die Sondergebäude wurden entfernt – ' + fmt(back) + ' zurückerstattet.'; } }
     if (!(base.z[0].lv.ctr > 0)) base.ctr.cur = null;
+    base.lager = (Array.isArray(sv.lager) ? sv.lager : []).filter((c) => c && Number.isInteger(c.p) && c.p >= 0 && c.p < NZ && c.n > 0).slice(0, 90).map((c) => ({ p: c.p, n: +c.n, a: Math.max(0, Math.min(+c.n, +c.a || 0)) }));
     return base;
   }
   function offline(prevT, force) {
@@ -1682,6 +1748,7 @@
       stepTrains(dt, f);
       stepMail(dt);
       stepCtr(dt);
+      stepLager(dt);
       stepEvents(dt);
       simT += dt;
     }
@@ -1773,6 +1840,7 @@
     if (LIFT.built) { const m = P.lv ? LIFT.m1 : LIFT.m0, rd = LIFT.ride; const cy = rd ? (P.lv === rd.to ? Math.max(0, 1 - rd.t) * 0 : 0) : 0; m.p.cage.position.y = 0.2 + cy; m.st.work = !!rd || LIFT.q.length > 0; for (const w of m.p.all.wheel || []) w.rotation.x += (m.st.work ? 3 : 0) * dt; m.p.clift.position.y = 0.2 + (P.lv === 1 && LIFT.q.length ? Math.abs(Math.sin(simT * 1.2)) * 2.6 : 0); TM.animate(m, dt, now);
       if (LIFT.q.length && P.lv === 1) items.add('crate', 110.95, 0.6 + m.p.clift.position.y, 74.9, 0, 0.75); }
     renderCtr(dt, now);
+    renderLager(dt, now);
     { const e = EV.cur; if (e && e.m && e.lv === P.lv) { const m = e.m; if (e.k === 'gas') m.st.work = e.done || e.fix > 0; else if (e.k === 'inv') { m.st.work = e.done; if (!e.done) m.g.rotation.y += ((((Math.atan2(P.x - e.x, P.z - e.z) - m.g.rotation.y + Math.PI * 3) % (Math.PI * 2)) - Math.PI) * Math.min(1, dt * 5)); } TM.animate(m, dt, now); } }
     // Geldpakete im Rohrpost-Netz
     for (const m of MAIL) { const pa = pathOf(m.key); for (let b = 0; b < m.n; b++) { const d = m.d - b * 0.42; if (d < 0 || d >= pa.len) continue; const q = pathPos(pa, d); if (q && q.lv === P.lv && Math.abs(q.x - camT.x) < 36) items.add('cash', q.x, q.y, q.z, q.ry, 0.55); } }
@@ -1885,6 +1953,6 @@
   applyQ(true);
   if (GALLERY) { gallery(); return; }
   initWorld();
-  if (DBG) window.__t = { get S() { return S; }, P, R, CR, BAHN, LIFT, PW, TRAIN, HOCH, FLYC, RESV, MAIL, NET, KASSE, PAYP, pathOf, rs, RN, openResearch, rStart, CTR, CT, ctrAccept, ctrCancel, genOffer, needOf, openContract, stepCtr, flapTake, EV, evStart, evEnd, evDrop, stepEvents, priceM, dbg: { slotCost, slotReady, SLOTS, SEQ, CX, CZ, LVL, L, UPS, upCost, GATE, ZN, priceM, spd, cap, U, maxed }, hbSpeed, maxed, get TS() { return TS; }, set TS(v) { TS = v; }, beltOff: TM.beltOffset, saveLocal, saveCloud, give: (n) => { S.money += n; }, set tut(v) { S.tut = v; }, buy: (i, k) => buy(i, slot(i, k)), slot, ipo: doIpo, aktTotal, setLevel, breakDown, camT, lvOf, renderer, scene, get Q() { return Q; }, get simT() { return simT; } };
+  if (DBG) window.__t = { get S() { return S; }, P, R, CR, BAHN, LIFT, PW, TRAIN, HOCH, FLYC, RESV, MAIL, NET, KASSE, PAYP, pathOf, rs, RN, openResearch, rStart, CTR, CT, ctrAccept, ctrCancel, genOffer, needOf, openContract, stepCtr, flapTake, EV, evStart, evEnd, evDrop, stepEvents, priceM, LG2, dbg: { slotCost, slotReady, SLOTS, SEQ, CX, CZ, LVL, L, UPS, upCost, GATE, ZN, priceM, spd, cap, U, maxed }, hbSpeed, maxed, get TS() { return TS; }, set TS(v) { TS = v; }, beltOff: TM.beltOffset, saveLocal, saveCloud, give: (n) => { S.money += n; }, set tut(v) { S.tut = v; }, buy: (i, k) => buy(i, slot(i, k)), slot, ipo: doIpo, aktTotal, setLevel, breakDown, camT, lvOf, renderer, scene, get Q() { return Q; }, get simT() { return simT; } };
   requestAnimationFrame(frame);
 })();
