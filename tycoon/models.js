@@ -320,7 +320,8 @@
       box(boom, 0.16, 0.16, 1.05, COL, 0, 0, -0.5); const stick = dyn(grp(boom, 0, 0, -1.0), 'stick'); stick.rotation.x = 1.25;
       box(stick, 0.12, 0.12, 0.75, COL, 0, 0, -0.35); const bk = dyn(grp(stick, 0, 0, -0.72), 'bucket');
       box(bk, 0.42, 0.28, 0.08, STEEL, 0, -0.1, 0); box(bk, 0.42, 0.06, 0.3, STEEL, 0, -0.24, 0.12); for (let k = -1; k <= 1; k++) box(bk, 0.05, 0.08, 0.1, 0x9aa3ab, k * 0.15, -0.28, 0.3);
-      rod(boom, [0, 0.12, -0.05], [0, 0.12, -0.7], 0.035, 0x9aa3ab);
+      rod(boom, [0, 0.12, -0.05], [0, 0.12, -0.7], 0.035, 0x9aa3ab); for (const sx of [-0.1, 0.1]) { strut(cab, [sx - 0.18, 0.15, -0.2], [sx - 0.18, 0.55, -0.75], 0.07, BLK); rod(cab, [sx - 0.18, 0.55, -0.75], [sx - 0.18, 0.75, -1.05], 0.025, 0xd0d4d8); }
+      rod(stick, [0, 0.1, 0.1], [0, 0.1, -0.55], 0.03, 0xd0d4d8); const ld = dyn(grp(bk, 0, -0.14, 0.12), 'load'); heap(ld, oreC, spot, 0, 0, 3, 0.1, 5);
       if (L >= 2) for (const sx of [-0.4, 0.4]) add(cab, B(0.1, 0.08, 0.05), glow(0xfff2c0, 0x3a3020, 'work'), sx, 0.45, -0.36);
       if (L >= 3) box(cab, 1.06, 0.1, 0.96, acc, 0, 0.52, 0.1);
       if (L >= 4) { for (const [x, z] of [[-0.01, -0.3], [0.49, -0.3], [-0.01, 0.2], [0.49, 0.2]]) box(cab, 0.04, 0.6, 0.04, YEL, x, 0.78, z); box(cab, 0.54, 0.04, 0.54, YEL, 0.24, 1.09, -0.05); }
@@ -329,7 +330,7 @@
       info.anim = (p, st, dt, t) => { const on = st.work && !st.broken; p.ph = (p.ph || 0) + (on ? dt * 0.55 * (0.6 + 0.4 * st.speed) : 0); const ph = p.ph % 1;
         const sw = ph < 0.4 ? 0 : ph < 0.5 ? (ph - 0.4) / 0.1 : ph < 0.85 ? 1 : 1 - (ph - 0.85) / 0.15, ss = sw * sw * (3 - 2 * sw);
         p.cab.rotation.y = ss * Math.PI; p.boom.rotation.x = -0.55 + (ph < 0.4 ? Math.sin(ph / 0.4 * Math.PI) * 0.35 : -0.1 * ss);
-        p.bucket.rotation.x = ph > 0.55 && ph < 0.8 ? -1.2 : ph < 0.4 ? Math.sin(ph * 30) * 0.15 : 0; };
+        p.bucket.rotation.x = ph > 0.55 && ph < 0.8 ? -1.2 : ph < 0.4 ? Math.sin(ph * 30) * 0.15 : 0; p.load.visible = ph > 0.3 && ph < 0.62; };
     } else if (zi === 2) { // Laugungsbecken: Sprinkler beregnet die Erzhalde, die Lösung läuft ins Sammelbecken
       const hp = cyl(g, 0.15, 0.95, 0.75, oreC, -0.2, 0.37, -0.3, 6); hp.scale.z = 0.75; heap(g, oreC, spot, -0.2, -0.3, 5, 0.6, 21);
       box(g, 2.0, 0.1, 1.7, 0x2a3a36, 0, 0.05, 0); // Folie
@@ -358,7 +359,7 @@
       if (L >= 3) { const sh = dyn(grp(g, 0, 1.55, -0.85), 'shake'); for (let x = -0.25; x < 0.3; x += 0.1) box(sh, 0.03, 0.03, 0.42, STEEL2, x, 0, 0); box(g, 0.2, 0.3, 0.2, 0x3d5a73, 0.5, 1.35, -0.85); }
       if (L >= 4) { box(g, 0.6, 0.4, 0.45, 0x5d6168, 0.62, 0.25, 0.8); add(g, PL(0.5, 0.36), lam(0x6ec6ff, { transparent: true, opacity: 0.6 }), 0.62, 0.46, 0.8, -Math.PI / 2); }
       if (L >= 5) for (const sx of [-1, 1]) box(tr, 0.06, 0.04, 1.92, GOLD, sx * 0.31, 0.21, 0);
-      info.h = 1.8; em.steam = [[0, 0.6, 0.9]];
+      heap(g, 0x8a7f6c, spot, 0, 0.95, 3, 0.15, 33, true); info.h = 1.8; em.steam = [[0, 0.6, 0.9]];
       info.anim = (p, st, dt, t) => { const on = st.work && !st.broken; p.water.visible = on; if (p.wheel) p.wheel.rotation.x += dt * (on ? 2 : 0); if (p.shake) p.shake.position.x = on ? Math.sin(t * 34) * 0.03 : 0; };
     } else if (zi === 4) { // Steinbrecher: Kimberlit-Brocken, Brechbacken, zwei Schwungräder, Förderband zum Bunker
       heap(g, oreC, spot, 0, -0.85, 8, 0.8, 41, true);
@@ -368,13 +369,13 @@
       const jaw = dyn(grp(g, 0, 0.75, 0.1), 'jaw'); box(jaw, 0.7, 0.6, 0.1, 0x7d878d, 0, 0, 0); for (let y = -0.2; y < 0.25; y += 0.1) box(jaw, 0.72, 0.03, 0.04, 0x5d6168, 0, y, -0.06);
       for (const sx of [-1, 1]) { const fw = dyn(grp(g, sx * 0.58, 0.72, 0.05), 'fly'); cyl(fw, 0.42, 0.42, 0.1, 0x3a3d42, 0, 0, 0, 16, 0, 0, Math.PI / 2); box(fw, 0.12, 0.8, 0.1, acc, 0, 0, 0); cyl(fw, 0.08, 0.08, 0.14, BRASS, 0, 0, 0, 8, 0, 0, Math.PI / 2); }
       const bt = grp(g, 0, 0.42, 0.78); bt.rotation.x = 0.15; box(bt, 0.45, 0.05, 0.8, BLK, 0, 0, 0); for (const sx of [-1, 1]) box(bt, 0.04, 0.1, 0.8, STEEL2, sx * 0.24, 0.03, 0);
-      box(g, 0.4, 0.35, 0.4, 0x3d5a73, -0.62, 0.35, 0.5);
+      box(g, 0.4, 0.35, 0.4, 0x3d5a73, -0.62, 0.35, 0.5); strut(g, [-0.62, 0.45, 0.45], [-0.6, 0.72, 0.05], 0.05, BLK); const ch2 = dyn(grp(bt, 0, 0.08, 0), 'chunks'); heap(ch2, oreC, spot, 0, 0, 3, 0.25, 43, true);
       if (L >= 2) add(g, PL(0.18, 0.08), glow(0x7cff7a, 0x1a3a1a, 'work'), -0.62, 0.4, 0.705);
       if (L >= 3) { for (const sx of [-1, 1]) box(g, 0.08, 1.3, 0.08, YEL, sx * 0.75, 0.75, -0.5); box(g, 1.58, 0.08, 0.08, YEL, 0, 1.4, -0.5); }
       if (L >= 4) beacon(g, 0.7, 1.44, -0.5);
       if (L >= 5) box(g, 0.98, 0.05, 0.84, GOLD, 0, 0.2, 0);
       info.h = 1.6; em.dust = [[0, 0.9, 0.2], [0, 0.5, 0.9]];
-      info.anim = (p, st, dt, t) => { const on = st.work && !st.broken; for (const f of p.all.fly || []) f.rotation.x += dt * (on ? 8 : 0); p.jaw.position.z = 0.1 + (on ? Math.sin(t * 16) * 0.05 : 0); };
+      info.anim = (p, st, dt, t) => { const on = st.work && !st.broken; for (const f of p.all.fly || []) f.rotation.x += dt * (on ? 8 : 0); p.jaw.position.z = 0.1 + (on ? Math.sin(t * 16) * 0.05 : 0); p.chunks.position.z = on ? 0.3 - ((t * 0.5) % 0.6) : 0; p.chunks.visible = on; };
     } else if (zi === 5) { // Förderschacht: Schachtloch mit Holzkranz, Fördergerüst mit Seilscheibe, Kübel fährt auf und ab
       add(g, geo('cirSh', () => new T3.CircleGeometry(0.55, 16)), basic(0x050505), 0, 0.03, -0.25, -Math.PI / 2);
       for (const [x, z, w, d] of [[0, -0.88, 1.5, 0.2], [0, 0.38, 1.5, 0.2], [-0.68, -0.25, 0.2, 1.1], [0.68, -0.25, 0.2, 1.1]]) box(g, w, 0.16, d, WOOD2, x, 0.08, z);
@@ -391,7 +392,7 @@
       if (L >= 5) { add(sh, TO(0.3, 0.02, 4, 18), GOLD, 0, 0, 0, 0, Math.PI / 2, 0); }
       info.h = H + 0.5; em.dust = [[0, 0.2, -0.25]];
       info.anim = (p, st, dt, t) => { const on = st.work && !st.broken; p.ph = (p.ph || 0) + (on ? dt * 0.4 * (0.6 + 0.4 * st.speed) : 0); const y = 0.2 + Math.abs(Math.sin(p.ph * Math.PI)) * (H - 0.9);
-        p.bucket.position.y = y; p.rope.position.y = (H + y + 0.2) / 2; p.rope.scale.y = Math.max(0.05, H - y - 0.2); p.sheave.rotation.x += on ? dt * 3 : 0; p.drum.rotation.x += on ? dt * 3 : 0; };
+        p.bucket.position.y = y; p.bucket.rotation.x = y > H - 1.1 ? (y - (H - 1.1)) * 1.4 : 0; p.rope.position.y = (H + y + 0.2) / 2; p.rope.scale.y = Math.max(0.05, H - y - 0.2); p.sheave.rotation.x += on ? dt * 3 : 0; p.drum.rotation.x += on ? dt * 3 : 0; };
     } else if (zi === 6) { // Schrämfräse: Raupe mit Ausleger, rotierende Schneidwalze im Flöz, Ladeband nach vorn
       for (let k = 0; k < 4; k++) box(g, 2.0 - k * 0.15, 0.22, 0.5, k % 2 ? 0x3a3432 : oreC, 0, 0.11 + k * 0.22, -0.85);
       heap(g, oreC, spot, 0, -0.55, 4, 0.7, 61, true);
@@ -418,7 +419,7 @@
       if (L >= 4) beacon(g, 0.75, 0.52, 0.5);
       if (L >= 5) add(hd, TO(0.2, 0.025, 4, 14), GOLD, 0, 0, 0.05, Math.PI / 2);
       info.h = 1.7; em.spark = [[0, 0.5, -0.75]];
-      info.anim = (p, st, dt, t) => { const on = st.work && !st.broken; p.beam.visible = on; p.head.rotation.y = Math.sin(t * 0.9) * 0.35; };
+      info.anim = (p, st, dt, t) => { const on = st.work && !st.broken; p.beam.visible = on; p.beam.scale.x = p.beam.scale.z = 1 + Math.sin(t * 25) * 0.35; p.head.rotation.y = Math.sin(t * 0.9) * 0.35; };
     }
     alarmLamp(g, -0.9, 0.12, 0.85);
   }));
@@ -967,7 +968,13 @@
     box(body, 0.06, 0.06, 0.02, BLK, -0.08, 1.13, 0.205); box(body, 0.06, 0.06, 0.02, BLK, 0.08, 1.13, 0.205);
     // Tragegestell
     const fr = grp(body, 0, 0.75, -0.2); for (const sx of [-1, 1]) box(fr, 0.04, 0.7, 0.04, WOOD2, sx * 0.18, 0.05, -0.05); box(fr, 0.42, 0.04, 0.3, WOOD2, 0, -0.28, -0.15); box(fr, 0.4, 0.04, 0.04, WOOD2, 0, 0.35, -0.05);
-    const tool = dyn(grp(aR, 0, -0.38, 0.05), 'tool'); box(tool, 0.05, 0.05, 0.64, 0x8d6e4b, 0, 0, 0.22); const hd = box(tool, 0.54, 0.07, 0.08, 0x9aa3ab, 0, 0, 0.52); hd.rotation.z = 0;
+    const tool = dyn(grp(aR, 0, -0.38, 0.05), 'tool'); box(tool, 0.05, 0.05, 0.64, 0x8d6e4b, 0, 0, 0.22);
+    { const t = dyn(grp(tool), 'tPick'); box(t, 0.54, 0.07, 0.08, 0x9aa3ab, 0, 0, 0.52); }
+    { const t = dyn(grp(tool), 'tShovel'); box(t, 0.3, 0.03, 0.34, 0x7d878d, 0, 0, 0.66); box(t, 0.3, 0.08, 0.03, 0x7d878d, 0, 0.04, 0.82); }
+    { const t = dyn(grp(tool), 'tPan'); cyl(t, 0.26, 0.18, 0.07, 0x5d6168, 0, 0, 0.62, 14); cyl(t, 0.12, 0.12, 0.072, 0xffcf3a, 0, 0.005, 0.62, 10); }
+    { const t = dyn(grp(tool), 'tHammer'); box(t, 0.3, 0.16, 0.16, 0x4a4e53, 0, 0, 0.55); }
+    { const t = dyn(grp(tool), 'tJack'); cyl(t, 0.09, 0.09, 0.3, 0x3d5a73, 0, 0, 0.45, 10, Math.PI / 2); cyl(t, 0.025, 0.0, 0.22, 0xd0d4d8, 0, 0, 0.68, 6, Math.PI / 2); box(t, 0.3, 0.04, 0.04, BLK, 0, 0, 0.32); }
+    { const t = dyn(grp(tool), 'tChisel'); cyl(t, 0.04, 0.0, 0.25, 0xd0d4d8, 0, 0, 0.6, 6, Math.PI / 2); add(t, S(0.06, 8, 6), glow(0xff5ad8, 0x4a1040, 'pulse'), 0, 0, 0.45); }
     info.r = 0.35; info.shadow = true;
   });
   TM.animMiner = (m, walk, work, dt, carry) => {

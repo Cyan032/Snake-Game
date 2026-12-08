@@ -476,7 +476,7 @@
     const lp = (a, b, h = 1.05) => Math.abs(P.x - cx - a) < h && Math.abs(P.z - cz - b) < h;
     // Abbauen an freien Felsen
     if (!full) { let best = null, bd = 1.55; for (const rk of r.rocks) if (!rk.drill && rk.hp > 0) { const d = Math.hypot(rk.x - P.x, rk.z - P.z); if (d < bd) { bd = d; best = rk; } }
-      if (best) { P.work = true; if (!P.walk) P.ang = Math.atan2(best.x - P.x, best.z - P.z); P.mineT += dt; if (P.mineT >= mineT()) { P.mineT = 0; best.hp--; best.hit = 0.15; S.bag['o' + i] = (S.bag['o' + i] || 0) + 1; sfx('pick'); dust(best.x, 0.6, best.z, 3, ZN[i].oreC); if (S.tut === 0) S.tut = 1; } }
+      if (best) { P.work = true; if (!P.walk) P.ang = Math.atan2(best.x - P.x, best.z - P.z); P.mineT += dt; if (P.mineT >= mineT()) { P.mineT = 0; best.hp--; best.hit = 0.15; S.bag['o' + i] = (S.bag['o' + i] || 0) + (i === 1 && n + 1 < cap() ? 2 : 1); if (i === 3 && Math.random() < 0.08) { const v = ZN[3].val * 5 * priceM(); earn(v, best.x, best.z); sold(v, false); addFloat('Nugget!', best.x, 2.2, best.z, '#ffd54f'); } sfx('pick'); dust(best.x, 0.6, best.z, 3, ZN[i].oreC); if (S.tut === 0) S.tut = 1; } }
       else P.mineT = 0; }
     P.xferT += dt;
     if (P.xferT >= 0.05) {
@@ -594,6 +594,24 @@
   }
   function breakDown(e) { e.broken = true; e.fix = 0; e.work = false; if (e.m) e.m.st.broken = true; sfxAt('alarm', e.x, e.z, 1.4); tip(4, 'Störung! Lauf zur blinkenden Maschine und bleib kurz daneben stehen, um sie zu reparieren – oder kauf einen Wartungs-Roboter.'); }
   function repaired(e) { e.broken = false; e.fix = 0; if (e.m) e.m.st.broken = false; sfxAt('clank', e.x, e.z); addFloat('Repariert', e.x, 2.4, e.z, '#9fe8a0'); }
+  // Abbau-Art je Mine: Bagger und Förderschacht liefern in Ladungen, Laugung läuft langsam an, Waschrinnen brauchen das Wasserrad,
+  // Steinbrecher finden manchmal Edelsteine, Fräsen verschleißen (Walze wechseln = Reparatur), Laser überhitzen und kühlen kurz ab
+  const EXB = [1, 4, 1, 1, 1, 6, 1, 1];
+  function exF(i, e, dt) {
+    e.run = (e.run || 0) + dt;
+    switch (i) {
+      case 2: return 0.55 + 0.6 * Math.min(1, e.run / 20);
+      case 3: return lvOf(3, 'sp') ? 1.1 : 0.85;
+      case 6: e.wear = (e.wear || 0) + dt / 240; if (e.wear >= 1) { e.wear = 0; breakDown(e); tip(20, 'Die Schneidwalze ist stumpf – stell dich an die Fräse und wechsle sie, oder lass den Wartungs-Roboter ran.'); } return 1.15 - 0.4 * e.wear;
+      case 7: e.heat = (e.heat || 0) + dt / 25; if (e.heat >= 1) { e.heat = 0; e.cool = 6 / (1 + 0.3 * lvOf(7, 'sp')); } return 1.22;
+      default: return 1;
+    }
+  }
+  function exOut(i, e, n) {
+    if (P.lv !== LVL(i) || Math.abs(e.x - P.x) > 24) return;
+    if (n > 1) { sfxAt('thunk', e.x, e.z, 0.7); dust(e.x, 0.9, e.z + 1.3, 3, ZN[i].oreC); }
+    if (i === 4 && Math.random() < 0.015) { const v = ZN[4].val * 15 * priceM(); S.z[4].cash += v; sold(v, false); addFloat('Edelstein! +' + fmt(v), e.x, 2.4, e.z, '#9fe8ff'); spark(e.x, 1.2, e.z, 10, 0x9fe8ff); sfxAt('coin', e.x, e.z, 2); }
+  }
   function stepZone(i, dt, f) {
     const r = R[i], zs = S.z[i]; if (!r.built) return;
     stepSpecial(i, dt); const gf = gasF(i) * mineF(i); f *= gf;
@@ -601,7 +619,7 @@
     for (const rk of r.rocks) { if (!rk.drill && rk.hp <= 0) { rk.t += dt; if (rk.t > 7) { rk.hp = rk.max; rk.t = 0; } } const s = rk.drill ? 0.85 : rk.hp <= 0 ? 0.32 : 0.55 + 0.45 * (rk.hp / rk.max); rk.m.g.scale.setScalar(s * (1 + (rk.hit > 0 ? 0.12 : 0))); rk.m.g.visible = !(rk.drill && i > 0); rk.hit = Math.max(0, rk.hit - dt); }
     // Bohrtürme
     for (let k = 0; k < 6; k++) { const e = r.mach['d' + k]; if (!e) continue; const l = lvOf(i, e.key);
-      const hc = hopCap(); e.work = !e.broken && zs.hop[k] < hc && f > 0.02; if (e.work) { e.acc = (e.acc || 0) + DRILL[l - 1] * (1 + 0.06 * rs('b_drill')) * f * dt; while (e.acc >= 1 && zs.hop[k] < hc) { e.acc -= 1; zs.hop[k]++; } } maybeBreak(e, dt); }
+      const hc = hopCap(), B = EXB[i]; e.work = !e.broken && zs.hop[k] < hc && f > 0.02 && !(e.cool > 0); if (e.cool > 0) e.cool -= dt * f; if (e.work) { e.acc = (e.acc || 0) + DRILL[l - 1] * (1 + 0.06 * rs('b_drill')) * f * exF(i, e, dt) * dt; while (e.acc >= B && zs.hop[k] + B <= hc) { e.acc -= B; zs.hop[k] += B; exOut(i, e, B); } } else e.run = 0; maybeBreak(e, dt); }
     // Greifarme
     for (let k = 0; k < 3; k++) { const e = r.mach['a' + k]; if (e) { stepArm(e, dt, f); maybeBreak(e, dt); } }
     // Erzband → Ofen (in der Kohle-Mine mit Weiche zum Kraftwerk)
@@ -1429,8 +1447,8 @@
   }
   function noiseBuf(sec) { const len = Math.ceil(AC.sampleRate * sec), b = AC.createBuffer(1, len, AC.sampleRate), d = b.getChannelData(0); for (let k = 0; k < len; k++) d[k] = Math.random() * 2 - 1; return b; }
   function makeLoops() {
-    const mk = (type, f, q, base) => { const src = AC.createBufferSource(); src.buffer = noiseBuf(2); src.loop = true; const fl = AC.createBiquadFilter(); fl.type = type; fl.frequency.value = f; fl.Q.value = q; const g = AC.createGain(); g.gain.value = 0; src.connect(fl).connect(g).connect(sfxBus); src.start(); return { g, base }; };
-    loops = { drill: mk('bandpass', 1100, 1.5, 0.16), rumble: mk('lowpass', 140, 0.7, 0.5), hum: (() => { const o = AC.createOscillator(); o.type = 'sawtooth'; o.frequency.value = 52; const fl = AC.createBiquadFilter(); fl.type = 'lowpass'; fl.frequency.value = 180; const g = AC.createGain(); g.gain.value = 0; o.connect(fl).connect(g).connect(sfxBus); o.start(); return { g, base: 0.05 }; })() };
+    const mk = (type, f, q, base, keepF) => { const src = AC.createBufferSource(); src.buffer = noiseBuf(2); src.loop = true; const fl = AC.createBiquadFilter(); fl.type = type; fl.frequency.value = f; fl.Q.value = q; const g = AC.createGain(); g.gain.value = 0; src.connect(fl).connect(g).connect(sfxBus); src.start(); return { g, base, fl }; };
+    loops = { drill: mk('bandpass', 1100, 1.5, 0.16, true), rumble: mk('lowpass', 140, 0.7, 0.5), hum: (() => { const o = AC.createOscillator(); o.type = 'sawtooth'; o.frequency.value = 52; const fl = AC.createBiquadFilter(); fl.type = 'lowpass'; fl.frequency.value = 180; const g = AC.createGain(); g.gain.value = 0; o.connect(fl).connect(g).connect(sfxBus); o.start(); return { g, base: 0.05 }; })() };
   }
   function tone(f, d, type = 'sine', v = 0.2, t0 = 0, dest, f2) {
     if (!AC || !snd) return; const t = AC.currentTime + t0, o = AC.createOscillator(), g = AC.createGain();
@@ -1473,6 +1491,7 @@
       for (const k in r.mach) { const e = r.mach[k]; if (!e.work || e.broken) continue; const d = Math.hypot(e.x - P.x, e.z - P.z), a = Math.max(0, 1 - d / 16); if (e.kind === 'drill') dr += a * a; else if (e.kind === 'kw' || e.kind === 'oven') rum += a * a * (e.kind === 'kw' ? 1 : 0.4); }
       if (lvOf(i, 'eb') || lvOf(i, 'hb')) hum += Math.max(0, 1 - Math.abs(r.cx - P.x) / 20) * 0.6; }
     const t = AC.currentTime;
+    { const zi = Math.max(0, zoneOfP()); loops.drill.fl.frequency.setTargetAtTime([1100, 260, 2600, 1900, 180, 520, 1500, 3200][zi], t, 0.3); }
     loops.drill.g.gain.setTargetAtTime(Math.min(1, dr) * loops.drill.base * (0.8 + Math.random() * 0.4), t, 0.08);
     loops.rumble.g.gain.setTargetAtTime(Math.min(1, rum) * loops.rumble.base, t, 0.2);
     loops.hum.g.gain.setTargetAtTime(Math.min(1, hum) * loops.hum.base, t, 0.2);
@@ -1734,6 +1753,7 @@
     // Spieler
     P.m.g.position.set(P.x, 0, P.z); P.m.g.rotation.y += (((P.ang - P.m.g.rotation.y + Math.PI * 3) % (Math.PI * 2)) - Math.PI) * Math.min(1, dt * 14);
     { const i = zoneOfP(); if (i === 2 && lvOf(2, 'sp') && S.z[2].sp && S.z[2].sp.v < 0.4) P.wet = 1; else P.wet = 0; }
+    { const tz = Math.max(0, zoneOfP()), tk = ['tPick', 'tShovel', 'tPick', 'tPan', 'tHammer', 'tPick', 'tJack', 'tChisel'][tz]; for (const n of ['tPick', 'tShovel', 'tPan', 'tHammer', 'tJack', 'tChisel']) if (P.m.p[n]) P.m.p[n].visible = n === tk; }
     TM.animMiner(P.m, P.walk, P.work, dt, bagCount() > 0 || CTR.carry.length > 0); TM.animate(P.m, dt, now);
     { let h = 0; const a = P.m.g.rotation.y, bx = P.x - Math.sin(a) * 0.45, bz = P.z - Math.cos(a) * 0.45, sway = P.walk ? Math.sin(P.m.ph || 0) * 0.02 : 0;
       for (const c of CTR.carry) { drawCrate(c, bx + sway * h * 4, 0.62 + h + 0.17, bz, 0.7, a); h += 0.35; }
@@ -1809,7 +1829,7 @@
     camT.lerp(v3.set(P.x, 0, P.z), Math.min(1, dt * 6));
     const za = zoom * (vw < vh ? 1.45 : 1); camera.position.set(camT.x, 15.5 * za, camT.z + 11.5 * za); camera.lookAt(camT.x, 0, camT.z - 0.5);
     headLamp.position.set(P.x, 3.2, P.z + 0.6);
-    { const cand = []; for (let i = 0; i < NZ; i++) if (LVL(i) === P.lv) cand.push(i); cand.sort((a, b) => Math.abs(CX(a) - camT.x) - Math.abs(CX(b) - camT.x)); zoneLamps.forEach((l, k) => { const i = cand[k]; if (i == null) { l.intensity = 0; return; } l.position.set(CX(i) + 1, 5, CZ(i) - 2.5); l.intensity = S.z[i].u ? 1 : 0.12; }); }
+    { const cand = []; for (let i = 0; i < NZ; i++) if (LVL(i) === P.lv) cand.push(i); cand.sort((a, b) => Math.abs(CX(a) - camT.x) - Math.abs(CX(b) - camT.x)); zoneLamps.forEach((l, k) => { const i = cand[k]; if (i == null) { l.intensity = 0; return; } l.position.set(CX(i) + 1, 5, CZ(i) - 2.5); l.intensity = S.z[i].u ? 1 : 0.12; l.color.setHex([0xffd29a, 0xffc08a, 0xb8ffd8, 0xffdc70, 0xb0e4ff, 0xe8eeff, 0xf4f6ff, 0xff7a5a][i]); }); }
     sun.position.set(camT.x + 9, 22, camT.z + 7); sun.target.position.set(camT.x, 0, camT.z);
     renderer.render(scene, camera);
     drawOverlay(dt);
