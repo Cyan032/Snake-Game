@@ -37,6 +37,15 @@
     oarm: [-9.9, -4.2], rutX: -11.2, rutZ0: -3.5, rutZ1: 3.7, dock: [-11.0, 4.7], kasse: [-6.2, 4.8], tube: [-7.75, 4.8],
     hbZ: 8.0, loreZ: 9.7, station: [2.2, 6.0], gate: [11.4, 1.8], buero: [9.4, 5.6], bueroPad: [4.7, 5.9], gen: [11.6, 3.4], spawn: [2, 1.5], lab: [-27.5, -1.3], labPad: [-27.5, 2.15], labBuy: [-23.2, 2.4], ctrBuy: [-33.4, -4.7],
   };
+  // Besonderheit je Mine: eigenes Gebäude mit Anzeige; gut gepflegt ×1,25, vernachlässigt langsamer (Kohle hat das Kraftwerk)
+  const SPD = [null,
+    { n: 'Koks-Silo', ic: 'factory', bar: 'Koks', col: '#9e9e9e', t: 'Der Hochofen braucht Koks. Wirf Kohle oder Briketts aus dem Rucksack ins Silo – leer läuft die Mine langsamer.' },
+    { n: 'Wasserpumpe', ic: 'tube', bar: 'Wasser', col: '#4fc3f7', t: 'In der Kupfer-Mine steigt Grundwasser. Die Pumpe hält es unten – stell dich ans Rad und pump mit, wenn es zu hoch steht.' },
+    { n: 'Waschrinne', ic: 'box', bar: 'Rinne', col: '#ffd54f', t: 'Die Waschrinne wäscht das Golderz. Wenn sie verstopft, stell dich daneben und rüttle sie frei.' },
+    { n: 'Sprengmeister', ic: 'rubble', bar: 'Sprengung', col: '#ff7043', t: 'Diamanten sitzen im harten Fels. Stell dich an den Zündkasten und spreng – das gibt Erz und macht die Bohrer schneller.' },
+    { n: 'Kühlturm', ic: 'fan', bar: 'Kühlung', col: '#80deea', t: 'Die Lava heizt die Maschinen auf. Der Kühlturm kühlt – wird es zu heiß, schalten sie ab. Am Ventil kannst du nachkühlen.' },
+    { n: 'Akku-Bank', ic: 'bolt', bar: 'Akku', col: '#ffee58', t: 'Die Elektrolyse zieht alle 40 s eine Stromspitze. Volle Akkus fangen sie ab – an der Kurbel kannst du nachladen.' },
+    { n: 'Kühlkammer', ic: 'flask', bar: 'Stabilität', col: '#f48fb1', t: 'Magmakristalle zerfallen schnell. Die Kühlkammer hält sie stabil – stell dich davor, um nachzukühlen.' }];
   const LABBASE = 20000; // Forschungslabor (Kohle-Mine, steht in der Bahnhofshalle)
   const CTRBASE = 40000; // Auftragsbüro mit Sortier-Klappen (Kohle-Mine, steht in der Bahnhofshalle)
   // Kauf-Felder: ein Feld pro Maschine (erst bauen, dann Stufe 2–5)
@@ -48,6 +57,7 @@
     s.push({ k: 'o1', kind: 'oven', idx: 0, name: ZN[i].mach, icon: 'factory', base: 150, max: 5, pad: [-5.6, -1.0] });
     if (i === 0) s.push({ k: 'kw', kind: 'kw', name: 'Kraftwerk', icon: 'plant', base: 350, max: 5, pad: [-9.4, -1.0] }, { k: 'lab', kind: 'lab', name: 'Forschungslabor', icon: 'flask', base: LABBASE, max: 5, pad: L.labBuy }, { k: 'ctr', kind: 'ctr', name: 'Auftragsbüro', icon: 'truck', base: CTRBASE, max: 5, pad: L.ctrBuy });
     else s.push({ k: 'o2', kind: 'oven', idx: 1, name: '2. ' + ZN[i].mach, icon: 'factory', base: 900, max: 5, pad: [-9.4, -1.0] });
+    if (i > 0) s.push({ k: 'sp', kind: 'sp', name: SPD[i].n, icon: SPD[i].ic, base: 700, max: 5, pad: [7.4, 2.6] });
     s.push({ k: 'oa', kind: 'oarm', name: 'Ausgabe-Arm', icon: 'arm', base: 300, max: 5, pad: [-9.2, 1.7] });
     s.push({ k: 'rp', kind: 'rp', name: 'Rohrpost', icon: 'tube', base: 400, max: 1, pad: [-6.2, 2.4] });
     s.push({ k: 'rb', kind: 'robot', name: 'Wartungs-Roboter', icon: 'robot', base: 800, max: 5, pad: [2.2, 3.6] });
@@ -58,7 +68,7 @@
   }
   const SLOTS = ZN.map((z, i) => slotsOf(i));
   const slot = (i, k) => SLOTS[i].find((s) => s.k === k);
-  const SEQ = ['d0', 'eb', 'a0', 'oa', 'kw', 'rp', 'd1', 'rb', 'd2', 'a1', 'o2', 'd3', 'hb', 'd4', 'a2', 'd5'];
+  const SEQ = ['d0', 'eb', 'a0', 'oa', 'kw', 'rp', 'd1', 'rb', 'd2', 'sp', 'a1', 'o2', 'd3', 'hb', 'd4', 'a2', 'd5'];
   const slotCost = (i, sl, nx) => (sl.kind === 'gate' || sl.kind === 'lift' ? Math.round(GATE[i] * (1 - 0.08 * rs('w_gate'))) : Math.round(sl.base * ZN[i].F * Math.pow(sl.g || 3, nx - 1) * (1 - 0.05 * rs('w_cost'))));
   // schon voll ausgebaut (bzw. Tor/Aufzug schon gekauft)?
   const maxed = (i, sl) => (sl.kind === 'gate' || sl.kind === 'lift' ? (S.z[i].lv.gate | 0) > 0 : (S.z[i].lv[sl.k] | 0) >= sl.max);
@@ -236,6 +246,9 @@
     if (key === 'hb') { buildHB(i); return null; }
     if (key === 'lab') { const [x, z] = W(0, ...L.lab); const e = mEntry(0, 'lab', 'lab', x, z, 0, place(M.lab(l), x, z, P0)); buildLabPad(); return e; }
     if (key === 'ctr') { buildCtr(); return null; }
+    if (key === 'sp') { const [x, z] = W(i, 7.4, 5.0); const e = mEntry(i, 'sp', 'sp', x, z, 1.15, place(M.special(i, l), x, z, P0));
+      if (i === 2 && !r.water) { r.water = new T3.Mesh(new T3.PlaneGeometry(ZW - 0.4, 19), new T3.MeshLambertMaterial({ color: 0x3a8ab8, transparent: true, opacity: 0.45, depthWrite: false })); r.water.rotation.x = -Math.PI / 2; r.water.position.set(r.cx, 0.02, r.cz - 0.9); P0.add(r.water); }
+      if (!zs.sp) zs.sp = { v: 1, t: 0 }; return e; }
     return null;
   }
   // Kohle-Weiche: Rohr vom Erzband-Ende über den Ofen in den Kraftwerks-Bunker
@@ -442,7 +455,7 @@
     }
     const ml = Math.hypot(mx, mz); P.walk = ml > 0.05;
     if (P.walk) {
-      if (ml > 1) { mx /= ml; mz /= ml; } const s = spd() * dt; let nx = P.x + mx * s, nz = P.z + mz * s; P.ang = Math.atan2(mx, mz);
+      if (ml > 1) { mx /= ml; mz /= ml; } const s = spd() * dt * (P.wet ? 0.75 : 1); let nx = P.x + mx * s, nz = P.z + mz * s; P.ang = Math.atan2(mx, mz);
       const z0 = LZ[P.lv], bs = borders(P.lv);
       const [xmin, xmax] = xBounds(P.lv);
       nx = Math.max(xmin, Math.min(xmax, nx)); nz = Math.max(z0 - 10.2, Math.min(z0 + 7.2, nz));
@@ -579,7 +592,7 @@
   function repaired(e) { e.broken = false; e.fix = 0; if (e.m) e.m.st.broken = false; sfxAt('clank', e.x, e.z); addFloat('Repariert', e.x, 2.4, e.z, '#9fe8a0'); }
   function stepZone(i, dt, f) {
     const r = R[i], zs = S.z[i]; if (!r.built) return;
-    const gf = gasF(i); f *= gf;
+    stepSpecial(i, dt); const gf = gasF(i) * mineF(i); f *= gf;
     // Felsen wachsen nach (nur ohne Bohrturm)
     for (const rk of r.rocks) { if (!rk.drill && rk.hp <= 0) { rk.t += dt; if (rk.t > 7) { rk.hp = rk.max; rk.t = 0; } } const s = rk.drill ? 0.85 : rk.hp <= 0 ? 0.32 : 0.55 + 0.45 * (rk.hp / rk.max); rk.m.g.scale.setScalar(s * (1 + (rk.hit > 0 ? 0.12 : 0))); rk.hit = Math.max(0, rk.hit - dt); }
     // Bohrtürme
@@ -1098,6 +1111,28 @@
     for (let j = 0; j < Math.min(42, tr.ld.length); j++) { const r = j % 21, x = tr.x - 4.15 + Math.floor(r / 3) * 0.6; if (x < CT.tx + 0.25) continue; drawCrate({ p: tr.ld[j] }, x, 1.3 + Math.floor(j / 21) * 0.37, CT.lane + ((r % 3) - 1) * 0.68, 0.75); }
   }
 
+  // ---------- Besonderheit je Mine ----------
+  function stepSpecial(i, dt) {
+    const l = lvOf(i, 'sp'), e = R[i].mach.sp; if (!l || !e) return; const z = S.z[i], s = z.sp || (z.sp = { v: 1, t: 0 });
+    const near = P.lv === LVL(i) && Math.hypot(P.x - e.x, P.z - (e.z + 1.4)) < 1.5, ov = R[i].mach.o1 && R[i].mach.o1.work; e.work = false; s.near = near;
+    if (i === 1) { if (ov) s.v -= dt / 240; s.v += 0.0022 * l * dt; if (near && s.v < 0.98) { s.t += dt; if (s.t > 0.1) { s.t = 0; for (const k of ['o0', 'p0']) if (S.bag[k] > 0) { S.bag[k]--; s.v += 0.04; sfx('drop'); e.work = true; break; } } } }
+    else if (i === 2) { s.v -= dt / 150; s.v += 0.0025 * l * dt; if (near) { s.v += 0.08 * dt; e.work = true; } if (R[i].water) R[i].water.position.y = 0.02 + (1 - Math.max(0, s.v)) * 0.45; }
+    else if (i === 3) { e.work = !s.c && ov; if (s.c) { if (near) { s.fix = (s.fix || 0) + dt / 2; P.work = true; e.work = true; } if (s.fix >= 1 || (l >= 3 && (s.t += dt) > 60 / l)) { s.c = 0; s.fix = 0; s.t = 0; sfx('clank'); } } else if (ov && (s.t += dt) > 70 * (1 + 0.4 * (l - 1))) { s.c = 1; s.t = 0; s.fix = 0; } s.v = s.c ? 0 : 1; }
+    else if (i === 4) { s.v -= dt / (240 * (1 + 0.3 * (l - 1)));
+      if (s.b > 0) { s.b -= dt; e.m.st.fire = 1; if (s.b <= 0) { s.v = 1; e.m.st.fire = 0; for (let k = 0; k < 6; k++) z.hop[k] = Math.min(hopCap(), z.hop[k] + 4 + l); for (const rk of R[i].rocks) dust(rk.x, 1, rk.z, 6, ZN[i].oreC); fxBurst(e.x, e.z - 9); sfxAt('crash', e.x, e.z - 6, 3); addFloat('Rumms!', e.x, 3, e.z - 4, '#ff8a50'); } }
+      else if (near && s.v < 0.75) { s.b = 3; sfx('alarm'); } }
+    else if (i === 5) { if (ov) s.v -= dt / 100; s.v += 0.003 * l * dt; if (near) { s.v += 0.12 * dt; e.work = true; } if (s.v <= 0) s.hot = 1; if (s.hot && s.v > 0.5) s.hot = 0; }
+    else if (i === 6) { s.t += dt; s.spike = s.t % 40 < 8; if (s.spike) s.v -= dt * 0.05; else s.v += 0.002 * l * dt; if (near) { s.v += 0.06 * dt; e.work = true; } }
+    else if (i === 7) { s.v -= dt / 90; s.v += 0.003 * l * dt; if (near) { s.v += 0.2 * dt; e.work = true; } }
+    s.v = Math.max(0, Math.min(1, s.v));
+  }
+  function mineF(i) {
+    if (!i || !lvOf(i, 'sp')) return 1; const s = S.z[i].sp; if (!s) return 1;
+    switch (i) { case 1: return s.v > 0.02 ? 1.25 : 0.6; case 2: return 1.25 - 0.75 * Math.max(0, (0.6 - s.v) / 0.6); case 3: return s.c ? 0.5 : 1.25; case 4: return 0.7 + 0.55 * s.v;
+      case 5: return s.hot ? 0.4 : 1.25; case 6: return s.spike && s.v <= 0.02 ? 0.4 : 1.25; default: return 0.7 + 0.55 * s.v; }
+  }
+  const spBad = (i) => lvOf(i, 'sp') && S.z[i].sp && mineF(i) < 1;
+
   // ---------- Zufällige Ereignisse: Einsturz am Band, Grubengas, Investor-Besuch, Goldrausch ----------
   // Etwa alle 5–8 Spielminuten (nur im Spiel, nicht offline, nie zwei gleichzeitig); die starken (Investor, Goldrausch) kommen seltener.
   const EVW = [['cave', 35], ['gas', 35], ['inv', 18], ['gold', 12]], EVDUR = { cave: 180, gas: 150, inv: 60, gold: 45 };
@@ -1129,7 +1164,7 @@
       toast('Einsturz! Geröll blockiert das ' + (hb ? 'Hauptband' : 'Erzband') + ' der ' + ZN[i].name + '-Mine.');
     } else if (k === 'gas') {
       const ms = evMines((i) => Object.keys(R[i].mach).length >= 3); if (!ms.length) return false;
-      const i = pickW(ms, sameLv), [x, z] = W(i, 6.5, 1.4);
+      const i = pickW(ms, sameLv), [x, z] = W(i, 3.8, 0.6);
       e = { k, i, x, z, lv: LVL(i), fix: 0 }; e.m = M.vent(); e.m.g.position.set(x, 0, z); LG[e.lv].add(e.m.g);
       toast('Grubengas in der ' + ZN[i].name + '-Mine! Die Maschinen laufen nur noch langsam – stell dich auf den Lüfter-Schacht.'); sfx('gas');
     } else if (k === 'inv') {
@@ -1359,6 +1394,7 @@
     else if (kind === 'kw') tip(5, 'Das Kraftwerk verbrennt Kohle aus dem Erzband (die Weiche füllt es zuerst). Ohne Kohle gibt es nur Notstrom.');
     else if (kind === 'lab') tip(9, 'Das Forschungslabor steht. Stell dich auf das Feld davor, um zu forschen – die Boni bleiben auch nach dem Börsengang.');
     else if (kind === 'robot') tip(6, 'Der Wartungs-Roboter fährt selbst zu Störungen in dieser Mine und repariert sie.');
+    else if (kind === 'sp') { const i = zoneOfP(); if (i > 0) tip(12 + i, SPD[i].t); }
     else if (kind === 'ctr') tip(10, 'Das Auftragsbüro steht. Stell dich auf das Feld davor und nimm einen Auftrag an – die Sortier-Klappe am Hauptband legt passende Kisten auf die Ablage am Bahnsteig.');
   }
   const TUT = ['Lauf zu den Kohle-Felsen – stell dich daneben zum Abbauen', 'Bring die Kohle zum Trichter vor dem Ofen', 'Hol die fertigen Briketts von der Palette ab', 'Bring sie zur Verladerampe an der Lore', 'Die Lore bringt das Geld zum Kassentisch – hol es dort ab', 'Kauf deinen ersten Bohrturm auf dem Feld vor dem Felsen'];
@@ -1368,6 +1404,7 @@
     let best = null, bd = 1e9;
     for (let i = 0; i < NZ; i++) { const r = R[i]; if (r.lv !== P.lv || !r.built) continue; for (const k in r.mach) { const e = r.mach[k]; if (e.broken && !(r.robot && r.robot.tgt === e)) { const d = Math.hypot(e.x - P.x, e.z - P.z); if (d < bd) { bd = d; best = [e.x, e.z]; } } } }
     if (best) return bd > 3 ? best : null;
+    { const i = zoneOfP(); if (i > 0 && spBad(i)) { const e = R[i].mach.sp, t = [e.x, e.z + 1.4]; return Math.hypot(t[0] - P.x, t[1] - P.z) > 1.4 ? t : null; } }
     { const et = evTarget(); if (et) return Math.hypot(et[0] - P.x, et[1] - P.z) > 2.2 ? et : null; }
     // Auftrag: Kisten von der Ablage holen bzw. zum LKW bringen
     if (S.ctr.cur && CTR.built && P.lv === 0 && (P.x < -12.5 || CTR.carry.length)) {
@@ -1692,6 +1729,7 @@
     for (const gm of [bahnGate, liftGate]) if (gm && gm.open) { gm.a = Math.min(1, (gm.a || 0) + dt * 1.2); gm.g.position.y = -gm.a * 2.4; gm.g.visible = gm.a < 1; }
     // Spieler
     P.m.g.position.set(P.x, 0, P.z); P.m.g.rotation.y += (((P.ang - P.m.g.rotation.y + Math.PI * 3) % (Math.PI * 2)) - Math.PI) * Math.min(1, dt * 14);
+    { const i = zoneOfP(); if (i === 2 && lvOf(2, 'sp') && S.z[2].sp && S.z[2].sp.v < 0.4) P.wet = 1; else P.wet = 0; }
     TM.animMiner(P.m, P.walk, P.work, dt, bagCount() > 0 || CTR.carry.length > 0); TM.animate(P.m, dt, now);
     { let h = 0; const a = P.m.g.rotation.y, bx = P.x - Math.sin(a) * 0.45, bz = P.z - Math.cos(a) * 0.45, sway = P.walk ? Math.sin(P.m.ph || 0) * 0.02 : 0;
       for (const c of CTR.carry) { drawCrate(c, bx + sway * h * 4, 0.62 + h + 0.17, bz, 0.7, a); h += 0.35; }
@@ -1809,6 +1847,10 @@
     for (const r of R) { if (r.lv !== P.lv || !r.built || Math.abs(r.cx - camT.x) > 30) continue; for (const k in r.mach) { const e = r.mach[k]; if (!e.broken) continue; const [sx, sy, ok] = toScreen(e.x, (e.m.info.h || 2.6) + 0.9, e.z); if (!ok) continue; const pul = 1 + Math.sin(performance.now() / 150) * 0.1;
         ctx.save(); ctx.translate(sx, sy); ctx.scale(pul, pul); ctx.fillStyle = '#c62828'; ctx.beginPath(); ctx.arc(0, 0, 17, 0, 7); ctx.fill(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 3; ctx.stroke(); ctx.translate(-11, -11); ctx.scale(22 / 24, 22 / 24); ctx.strokeStyle = '#fff'; ctx.lineWidth = 2.4; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.stroke(new Path2D(TM.ICON.wrench)); ctx.restore();
         if (e.fix > 0) { ctx.strokeStyle = '#9fe8a0'; ctx.lineWidth = 5; ctx.beginPath(); ctx.arc(sx, sy, 23, -Math.PI / 2, -Math.PI / 2 + e.fix * Math.PI * 2); ctx.stroke(); } } }
+    for (let i = 1; i < NZ; i++) { const e = R[i].mach.sp; if (!e || LVL(i) !== P.lv || Math.abs(e.x - camT.x) > 26) continue; const s = S.z[i].sp, d = SPD[i]; const [sx, sy, ok] = toScreen(e.x, (e.m.info.h || 2.5) + 0.6, e.z); if (!ok || !s) continue;
+      const bad = mineF(i) < 1; ctx.fillStyle = 'rgba(20,16,13,.8)'; ctx.fillRect(sx - 42, sy - 8, 84, 16); ctx.fillStyle = bad ? '#ff5252' : d.col; ctx.fillRect(sx - 40, sy - 6, 80 * (i === 3 ? (s.c ? s.fix || 0 : 1) : s.v), 12);
+      ctx.font = '700 12px Fredoka, sans-serif'; ctx.fillStyle = '#fff'; ctx.fillText(i === 3 && s.c ? 'Verstopft!' : i === 5 && s.hot ? 'Zu heiß!' : i === 4 && s.b > 0 ? 'Zündung ' + Math.ceil(s.b) : d.bar, sx, sy + 4);
+      if (bad && !(i === 4 && s.b > 0)) bubble(e.x, (e.m.info.h || 2.5) + 1.6, e.z, d.ic, '#c62828'); }
     if (CTR.built && P.lv === 0 && camT.x < 0 && !S.ctr.cur && S.ctr.offers.length) bubble(CT.off[0], 4.9, CT.off[1], 'clip', '#e0782a');
     { const e = EV.cur; if (e && !e.done && e.k !== 'gold' && e.lv === P.lv && Math.abs(e.x - camT.x) < 30) {
       const y = e.k === 'cave' ? 2.3 : e.k === 'gas' ? 3.0 : 2.5, f = e.k === 'cave' ? e.fx.fix : e.k === 'gas' ? e.fix : 0;

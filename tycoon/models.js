@@ -996,9 +996,30 @@
       p.armR.rotation.x = w ? s * 0.6 : -2.7; p.armR.rotation.z = w ? 0 : 0.2 + Math.sin(t * 8) * 0.45; };
   });
 
+  // ---------- Besondere Gebäude je Mine (Stufe 1–5) ----------
+  // 1 Koks-Silo, 2 Pumpe, 3 Waschrinne, 4 Sprengmeister-Hütte, 5 Kühlturm, 6 Akku-Bank, 7 Kristall-Kühlkammer
+  MODELS.special = (zi, L) => make('sp' + zi + '_' + L, (g, info) => {
+    const ac = ACC[L - 1], lamp = glow(0x7cff7a, 0x8a5a10, 'work');
+    basePlate(g, 2.4, 2.2);
+    if (zi === 1) { cyl(g, 0.8, 0.8, 2.4, 0x5d6168, 0, 1.42, -0.2, 14); add(g, C(0.8, 0.2, 0.6, 14), 0x4a4e53, 0, 2.92, -0.2); cyl(g, 0.82, 0.82, 0.1, ac, 0, 2.2, -0.2, 14); box(g, 0.9, 0.5, 0.6, 0x3a3a40, 0, 0.5, 0.75); add(g, B(0.7, 0.08, 0.4), 0x1d1d1f, 0, 0.78, 0.75); info.h = 3.3; }
+    else if (zi === 2) { box(g, 1.2, 1.0, 1.0, 0x3d6a8a, -0.3, 0.72, 0); const w = dyn(grp(g, 0.55, 1.0, 0.3), 'wheel'); add(w, TO(0.35, 0.05, 6, 16), 0xc62828, 0, 0, 0, 0, Math.PI / 2, 0); box(w, 0.04, 0.7, 0.04, STEEL, 0, 0, 0); box(w, 0.04, 0.04, 0.7, STEEL, 0, 0, 0);
+      pipe(g, [[-0.3, 1.2, -0.3], [-0.3, 2.2, -0.3], [-0.3, 2.2, -1.1]], 0.12, 0x2e7d9a); cyl(g, 0.18, 0.18, 0.6, 0x2e7d9a, -0.7, 0.5, 0.6, 10); info.h = 2.5; }
+    else if (zi === 3) { const sv = dyn(grp(g, 0, 0.9, 0), 'sieve'); box(sv, 1.8, 0.1, 1.1, 0x8a949b, 0, 0, 0, 0, 0, 0.12); for (const z of [-0.55, 0.55]) box(sv, 1.8, 0.3, 0.06, 0x6b4a2c, 0, 0.12, z, 0, 0, 0.12);
+      for (const x of [-0.8, 0.8]) for (const z of [-0.5, 0.5]) box(g, 0.08, 0.9, 0.08, WOOD2, x, 0.45, z); cyl(g, 0.4, 0.4, 0.5, 0x2e7d9a, -0.6, 1.6, -0.6, 12); info.h = 2.2; }
+    else if (zi === 4) { box(g, 1.6, 1.4, 1.3, WOOD, -0.2, 0.92, -0.2); box(g, 1.8, 0.12, 1.5, 0x7a1c1c, -0.2, 1.68, -0.2, 0, 0, 0.08); box(g, 0.4, 0.35, 0.3, 0xc62828, 0.75, 0.42, 0.6); const h = dyn(grp(g, 0.75, 0.6, 0.6), 'plunger'); box(h, 0.06, 0.4, 0.06, STEEL, 0, 0.2, 0); box(h, 0.36, 0.06, 0.08, BLK, 0, 0.42, 0);
+      for (let k = 0; k < 3; k++) cyl(g, 0.12, 0.12, 0.5, 0xd84315, -0.7 + k * 0.3, 0.45, 0.75, 8); info.h = 2.0; }
+    else if (zi === 5) { add(g, C(0.55, 0.85, 2.6, 16, true), 0xc9ccd0, 0, 1.52, -0.2); add(g, C(0.56, 0.56, 0.1, 16), ac, 0, 2.8, -0.2); pipe(g, [[0.85, 0.4, 0.6], [0.85, 0.4, -0.2], [0.75, 0.4, -0.2]], 0.1, 0x2e7d9a); box(g, 0.3, 0.6, 0.3, 0x3d5a73, 0.85, 0.5, 0.75); info.emit = { steam: [[0, 2.9, -0.2]] }; info.h = 3.0; }
+    else if (zi === 6) { for (let k = 0; k < 3; k++) { box(g, 0.55, 1.2, 0.9, 0x2a3136, -0.7 + k * 0.7, 0.82, -0.1); add(g, PL(0.3, 0.8), glow(0x6ae4ff, 0x0c2a33, 'pulse'), -0.7 + k * 0.7, 0.82, 0.355); } box(g, 2.1, 0.1, 1.0, ac, 0, 1.47, -0.1); info.h = 1.8; }
+    else { box(g, 1.8, 1.5, 1.5, 0xd6dde1, 0, 0.97, -0.1); add(g, PL(1.2, 0.8), glow(0x9ff4ff, 0x1d3a40, 'work'), 0, 1.0, 0.655); box(g, 1.9, 0.12, 1.6, ac, 0, 1.78, -0.1); add(g, S(0.25, 10, 8), glow(0xff5ad8, 0x4a1040, 'pulse'), 0, 2.05, -0.1); info.emit = { steam: [[0.6, 1.9, -0.6]] }; info.h = 2.4; }
+    add(g, PL(0.16, 0.1), lamp, 0.95, 0.6, 1.105); box(g, 0.24, 0.24, 0.06, 0x3d5a73, 0.95, 0.6, 1.07);
+    if (L >= 5) box(g, 2.45, 0.05, 0.05, GOLD, 0, 0.24, 1.12);
+    info.r = 1.15;
+    info.anim = (p, st, dt, t) => { if (p.wheel) p.wheel.rotation.x += dt * (st.work ? 6 : 0.3); if (p.sieve) p.sieve.position.x = st.work ? Math.sin(t * 30) * 0.03 : 0; if (p.plunger) p.plunger.position.y = 0.6 - (st.fire || 0) * 0.3; };
+  });
+
   // Sicherung: Stufen-Modelle gibt es nur für Stufe 1–5
   { const LV5 = (L) => Math.max(1, Math.min(5, L | 0 || 1)), d = MODELS.drill, a = MODELS.arm, o = MODELS.oven, k = MODELS.kraftwerk, r = MODELS.robot, so = MODELS.sorter;
-    MODELS.drill = (L) => d(LV5(L)); MODELS.arm = (L, kind) => a(LV5(L), kind); MODELS.oven = (zi, L) => o(zi, LV5(L)); MODELS.kraftwerk = (L) => k(LV5(L)); MODELS.robot = (L) => r(LV5(L)); MODELS.sorter = (L, e) => so(LV5(L), e); }
+    MODELS.drill = (L) => d(LV5(L)); MODELS.arm = (L, kind) => a(LV5(L), kind); MODELS.oven = (zi, L) => o(zi, LV5(L)); MODELS.kraftwerk = (L) => k(LV5(L)); MODELS.robot = (L) => r(LV5(L)); MODELS.sorter = (L, e) => so(LV5(L), e); const sp = MODELS.special; MODELS.special = (zi, L) => sp(zi, LV5(L)); }
 
   // Holzschild auf einem Pfosten (Icon + Text)
   TM.signPost = (text, icon, x, z, parent) => {
