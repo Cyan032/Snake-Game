@@ -302,8 +302,8 @@
     box(g, 22, 0.3, 1.6, 0x8a8a86, -27, 0.15, 6.3); TM.add(g, TM.B(22, 0.04, 0.2), TM.warnM(), -27, 0.31, 7.05);
     // Lampenmasten am Bahnsteig, Stationsgebäude und Kistenstapel im Hintergrund
     for (let x = -37; x <= -17; x += 6.5) { box(g, 0.14, 3.0, 0.14, C.STEEL, x, 1.5, 5.7); box(g, 0.6, 0.08, 0.14, C.STEEL, x, 3.0, 5.9); TM.add(g, TM.geo('lampS', () => new T3.SphereGeometry(0.16, 8, 6)), new T3.MeshBasicMaterial({ color: 0xffe0a0 }), x, 2.88, 6.15); }
-    box(g, 9, 3.2, 4, 0x6a5a4a, -27, 1.6, -7.5); box(g, 9.4, 0.3, 4.4, C.STEEL2, -27, 3.3, -7.5); for (let x = -30.5; x <= -23.5; x += 2.3) { box(g, 1.2, 1.0, 0.06, C.DARK, x, 1.9, -5.48); TM.add(g, TM.geo('winP', () => new T3.PlaneGeometry(1.0, 0.8)), new T3.MeshBasicMaterial({ color: 0xffd98a }), x, 1.9, -5.44); }
-    box(g, 1.6, 2.2, 0.08, 0x3a2a1a, -27, 1.1, -5.46);
+    box(g, 6, 2.6, 3, 0x6a5a4a, -26.5, 1.3, -8.0); box(g, 6.4, 0.28, 3.4, C.STEEL2, -26.5, 2.74, -8.0); for (const x of [-28.6, -24.4]) { box(g, 1.2, 1.0, 0.06, C.DARK, x, 1.55, -6.48); TM.add(g, TM.geo('winP', () => new T3.PlaneGeometry(1.0, 0.8)), new T3.MeshBasicMaterial({ color: 0xffd98a }), x, 1.55, -6.44); }
+    box(g, 1.3, 1.9, 0.08, 0x3a2a1a, -26.5, 0.95, -6.46);
     for (const [x, z, h] of HALLOBS.slice(4).map(([x, z], k) => [x, z, [3, 2, 1, 2, 3][k]])) for (let k = 0; k < h; k++) box(g, 1.0, 0.8, 1.0, 0x8d6a42, x, 0.4 + k * 0.8, z);
     const sig = M.signal(); sig.g.position.set(-15.5, 0, 6.6); g.add(sig.g); BAHN.sig = sig;
     TM.signPost('Verladebahnhof', 'train', -20, 5.2, g);
@@ -433,7 +433,7 @@
     return out;
   }
   // Stationsgebäude und Kistenstapel im Verladebahnhof
-  const HALLOBS = [[-30.6, -7.5, 2.3], [-28.2, -7.5, 2.3], [-25.8, -7.5, 2.3], [-23.4, -7.5, 2.3], [-39.6, -3.8, 0.75], [-38.4, -3.8, 0.75], [-39.6, -4.9, 0.75], [-15.4, -8.8, 0.75], [-15.4, -7.6, 0.75]];
+  const HALLOBS = [[-28.4, -8.0, 1.6], [-26.5, -8.0, 1.6], [-24.6, -8.0, 1.6], [-26.5, -8.0, 1.6], [-39.6, -3.8, 0.75], [-38.4, -3.8, 0.75], [-39.6, -4.9, 0.75], [-15.4, -8.8, 0.75], [-15.4, -7.6, 0.75]];
   let uiOpen = false;
   // begehbarer Bereich in x auf einer Ebene
   function xBounds(lv) {
@@ -815,7 +815,7 @@
   // ---------- Rohrpost-Netz: alle Geld-Sauger verbunden, Ziel ist der Kassierer am Büro ----------
   // Sammelrohr an der Rückwand (y TY, z TZ), Zuleitung bei x BX nach vorn in den Kassenschalter, Ebene 2 über den Förderturm
   const TY = 7.0, TZ = -11.2, BX = 7.1, BZ = 6.38, BY = 0.94, MAILV = 24, RIDE = 24;
-  const EX1 = 109.2, EZ1 = 73.0, EX0 = 123.4, EZ0 = 3.0, STX = -23.8, STY = 3.45, STZ = -8.3, SHY = HY + 0.95, SHZ = -10.45;
+  const EX1 = 109.2, EZ1 = 73.0, EX0 = 123.4, EZ0 = 3.0, STX = -24.2, STY = 2.9, STZ = -8.6, SHY = HY + 0.95, SHZ = -10.45;
   const NET = { t0: null, e0: null, t1: null, e1: null, feed: null, lift: null, station: null, shaft: null, ctr: null }, MAIL = [], PATHS = {};
   let booting = false;
   const disposeTree = (o) => { o.parent && o.parent.remove(o); o.traverse((q) => q.geometry && q.geometry.dispose()); };
