@@ -2,7 +2,7 @@
    Seiten (HTML): erst Netz, bei Offline aus dem Speicher → Updates kommen sofort an.
    Dateien (JS, CSS, Bilder, Schriften): sofort aus dem Speicher, im Hintergrund aktualisiert.
    Die Online-Bestenliste (/api) wird nie gespeichert. */
-const CACHE = 'arcadia-v43';
+const CACHE = 'arcadia-v44';
 const PAGES = ['/', '/snake/', '/flug/', '/dino/', '/block/', '/solitaire/', '/vier/', '/ttt/', '/fruit/', '/stack/', '/up/', '/zombie/', '/tycoon/', '/rekorde/'];
 const FILES = ['/arcadia.js', '/scene.js', '/vendor/three.min.js', '/snake/game.js', '/snake/levels.js', '/snake/style.css', '/tycoon/models.js', '/tycoon/game.js',
   '/manifest.webmanifest', '/icons/icon-192.png', '/icons/icon-512.png', '/icons/apple-touch-icon.png', '/icons/favicon-64.png'];
@@ -23,7 +23,7 @@ self.addEventListener('fetch', (e) => {
   // Seiten: Netz zuerst, damit Updates sofort da sind
   if (req.mode === 'navigate') {
     e.respondWith(fetch(req).then((res) => {
-      const copy = res.clone(); caches.open(CACHE).then((c) => c.put(stripSearch(url), copy)); return res;
+      if (res.ok) { const copy = res.clone(); caches.open(CACHE).then((c) => c.put(stripSearch(url), copy)); } return res; // Sperrseite (401) nie speichern
     }).catch(() => caches.match(stripSearch(url)).then((r) => r || caches.match(url.pathname.replace(/\/?$/, '/'))).then((r) => r || caches.match('/'))));
     return;
   }
