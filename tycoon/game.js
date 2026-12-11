@@ -13,7 +13,7 @@
   // Dev-Modus (nur Konto Cyan032, vom Server bestätigt): eigener lokaler Spielstand, keine Cloud, keine Rangliste, keine XP
   let devOk = false, devInf = false, devPow = false, dev = false; try { dev = sessionStorage.getItem('tycoon2.dev') === '1'; } catch (e) {}
   const xp = (n) => { if (!dev && window.Arcadia && Arcadia.xp) Arcadia.xp(n, 'Erz-Tycoon'); };
-  const KEY = { local: 'tycoon2.local', save: 'tycoon2.save', dev: 'tycoon2.dev', rec: 'tycoon2.rec' };
+  const KEY = { local: 'tycoon2.local', save: 'tycoon2.save', dev: 'tycoon2.dev', rec: 'tycoon3.rec' };
 
   // ---------- Minen ----------
   const ZN = [
@@ -89,7 +89,7 @@
   // ---------- Spielstand ----------
   const fresh = (keep) => ({
     v: 2, _t: Date.now(), money: 0, life: keep ? keep.life : 0, aktien: keep ? keep.aktien : 0, ipo: keep ? (keep.ipo || 0) + 1 : 0,
-    up: { off: keep ? keep.up.off || 0 : 0 }, tut: keep ? 9 : 0, tips: keep ? keep.tips || 0 : 0, pos: [L.spawn[0], L.spawn[1]], plv: 0, rate: 0, bag: {}, res: keep && keep.res ? keep.res : { r: {}, cur: null }, ach: keep && keep.ach ? keep.ach : {}, q: keep && keep.q ? keep.q : null, cnt: keep && keep.cnt ? keep.cnt : {}, achInit: keep ? keep.achInit : 1, hist: [], ctr: { offers: [], cur: null, done: 0, offT: 0, rt: {} }, lager: [],
+    up: { off: keep ? keep.up.off || 0 : 0 }, tut: keep ? 9 : 0, tips: keep ? keep.tips || 0 : 0, pos: [L.spawn[0], L.spawn[1]], plv: 0, rate: 0, bag: {}, res: keep && keep.res ? keep.res : { r: {}, cur: null }, ach: keep && keep.ach ? keep.ach : {}, q: keep && keep.q ? keep.q : null, cnt: keep && keep.cnt ? keep.cnt : {}, achInit: keep ? keep.achInit : 1, hist: [], recBase: keep ? keep.recBase || 0 : 0, ctr: { offers: [], cur: null, done: 0, offT: 0, rt: {} }, lager: [],
     z: ZN.map((zn, i) => ({ u: i === 0 ? 1 : 0, lv: { o1: 1 }, paid: {}, hop: [0, 0, 0, 0, 0, 0], inA: 0, inP: 0, outA: 0, outP: 0, dk: {}, dkA: 0, cash: 0, bunk: 0 })),
   });
   let S = fresh();
@@ -1811,7 +1811,7 @@
     on('dvOff', () => { closePanel(); const r = S.rate; S.rate = Math.max(S.rate, 20); offline(Date.now() - 3 * 3600e3, true); S.rate = r; });
     on('dvReset', () => { if (!confirm('Test-Spielstand löschen?')) return; reloading = true; try { localStorage.removeItem(KEY.dev); } catch (e) {} location.reload(); });
   }
-  function doIpo() { const keep = { life: S.life, aktien: Math.max(S.aktien, aktTotal()), up: S.up, ipo: S.ipo, tips: S.tips, res: S.res, ach: S.ach, q: S.q, cnt: S.cnt, achInit: S.achInit }; xp(60); S = fresh(keep); P.lv = 0; P.x = L.spawn[0]; P.z = L.spawn[1]; for (const r of R) { r.belt = []; r.rut = []; r.lore.load = {}; r.lore.cr = []; r.dq = []; for (const k in r.mach) if (r.mach[k].a) r.mach[k].a.n = 0; } CR[0] = []; CR[1] = []; CR[2] = []; LIFT.q = []; LIFT.up = []; FLYC.length = 0; MAIL.length = 0; CTR.rack[0] = []; CTR.rack[1] = []; CTR.carry.length = 0; CTR.slide.length = 0; for (const f of LG2.fl) f.load = null; for (const k in PAYP) PAYP[k].acc = 0; saveLocal(); saveCloud(); reloading = true; location.reload(); }
+  function doIpo() { const keep = { life: S.life, aktien: Math.max(S.aktien, aktTotal()), up: S.up, ipo: S.ipo, tips: S.tips, res: S.res, recBase: S.recBase, ach: S.ach, q: S.q, cnt: S.cnt, achInit: S.achInit }; xp(60); S = fresh(keep); P.lv = 0; P.x = L.spawn[0]; P.z = L.spawn[1]; for (const r of R) { r.belt = []; r.rut = []; r.lore.load = {}; r.lore.cr = []; r.dq = []; for (const k in r.mach) if (r.mach[k].a) r.mach[k].a.n = 0; } CR[0] = []; CR[1] = []; CR[2] = []; LIFT.q = []; LIFT.up = []; FLYC.length = 0; MAIL.length = 0; CTR.rack[0] = []; CTR.rack[1] = []; CTR.carry.length = 0; CTR.slide.length = 0; for (const f of LG2.fl) f.load = null; for (const k in PAYP) PAYP[k].acc = 0; saveLocal(); saveCloud(); reloading = true; location.reload(); }
 
   // ---------- Speichern ----------
   function snapshot() {
@@ -1835,7 +1835,7 @@
   }
   let reloading = false, pendingToast = null;
   function saveLocal() { if (reloading || GALLERY) return; S._t = Date.now(); put(dev ? KEY.dev : KEY.local, snapshot()); }
-  function saveCloud() { if (reloading || GALLERY) return; if (dev) return saveLocal(); const s = snapshot(); put(KEY.local, s); put(KEY.save, s); const r = Math.floor(S.life); if (r > get(KEY.rec, 0)) put(KEY.rec, r); }
+  function saveCloud() { if (reloading || GALLERY) return; if (dev) return saveLocal(); const s = snapshot(); put(KEY.local, s); put(KEY.save, s); const r = Math.floor(S.life - (S.recBase || 0)); if (r > get(KEY.rec, 0)) put(KEY.rec, r); } // Rekord = Verdienst seit dem Rekord-Reset
   function load() {
     const a = get(dev ? KEY.dev : KEY.local, null), b = dev ? null : get(KEY.save, null), sv = a && b ? ((a._t || 0) >= (b._t || 0) ? a : b) : a || b;
     if (!sv || sv.v !== 2 || !Array.isArray(sv.z)) return null;
@@ -1860,6 +1860,7 @@
     // 3.0: Zähler, Erfolge, Tagesaufgaben, Verlauf (alte Stände bekommen ihre schon erreichten Erfolge still nachgetragen)
     base.cnt = sv.cnt && typeof sv.cnt === 'object' ? sv.cnt : {}; base.ach = sv.ach && typeof sv.ach === 'object' ? sv.ach : {};
     base.q = sv.q && typeof sv.q === 'object' && Array.isArray(sv.q.list) ? sv.q : null; base.hist = Array.isArray(sv.hist) ? sv.hist.slice(-60) : []; base.achInit = sv.achInit ? 1 : 0;
+    base.recBase = Number.isFinite(sv.recBase) ? sv.recBase : +sv.life || 0; // alte Stände: Rekord zählt ab jetzt
     { const used = new Set(); base.lager = (Array.isArray(sv.lager) ? sv.lager : []).filter((c) => c && Number.isInteger(c.p) && c.p >= 0 && c.p < NZ && c.n > 0).slice(0, TM.LAGERSLOTS.length).map((c) => ({ p: c.p, n: +c.n, a: Math.max(0, Math.min(+c.n, +c.a || 0)), s: Number.isInteger(c.s) && c.s >= 0 && c.s < TM.LAGERSLOTS.length && !used.has(c.s) ? (used.add(c.s), c.s) : -1 }));
       for (const c of base.lager) if (c.s < 0) { let k = 0; while (used.has(k)) k++; c.s = k; used.add(k); } }
     return base;

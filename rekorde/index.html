@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#0d0520">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>Rekorde – Arcadia</title>
-<script src="/arcadia.js?v=29"></script>
+<script src="/arcadia.js?v=30"></script>
 <link rel="icon" type="image/png" sizes="64x64" href="/icons/favicon-64.png">
 <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png">
 <link rel="manifest" href="/manifest.webmanifest">
@@ -125,7 +125,7 @@
 
   // ---------- Erz-Tycoon ----------
   {
-    const sv = get('tycoon2.save', null) || get('tycoon2.local', null), life = get('tycoon2.rec', 0), zs = sv && Array.isArray(sv.z) ? sv.z : null;
+    const sv = get('tycoon2.save', null) || get('tycoon2.local', null), life = get('tycoon3.rec', 0), zs = sv && Array.isArray(sv.z) ? sv.z : null;
     let mach = 0; if (zs) for (const z of zs) for (const k in z.lv || {}) if (z.lv[k] > 0 && k !== 'o1' && k !== 'gate') mach++;
     card('Erz-Tycoon', '/tycoon/', `<div class="big">${tile('Verdient', life ? fmtBig(life) : '–', 'insgesamt')}${tile('Aktien', sv ? sv.aktien || 0 : 0, sv && sv.ipo ? sv.ipo + '× Börsengang' : 'noch kein Börsengang')}${tile('Minen', zs ? zs.filter((z) => z.u).length + ' / 8' : '–', zs && zs[5] && zs[5].u ? 'Ebene 2 erreicht' : 'freigeschaltet')}${tile('Maschinen', zs ? mach : '–', 'gebaut')}</div>
       <p class="note">Gewertet wird alles, was du insgesamt verdient hast – auch über Börsengänge hinweg. Rangliste neu seit dem Maschinen-Update (Dezember 2026).</p>`);
@@ -194,7 +194,7 @@
 
   // ---------- Weltweite Bestenliste ----------
   const WB = [['snake', 'Snake', ' Pkt.'], ['flug', 'Flappy Bird', ' Pkt.'], ['dino', 'Dino Runner', ' m'],
-    ['block', 'Blockfall', ' Pkt.'], ['fruit', 'Fruit Drop', ' Pkt.'], ['stack', 'Stack', ' Blöcke'], ['up', 'Only Up', ' m'], ['zombie2', 'Zombie Defense', ' Wellen'], ['zcoop2', 'Zombie Koop', ' Wellen'], ['tycoon2', 'Erz-Tycoon', '$'], ['vier', 'Vier in Reihe', ' in Folge'],
+    ['block', 'Blockfall', ' Pkt.'], ['fruit', 'Fruit Drop', ' Pkt.'], ['stack', 'Stack', ' Blöcke'], ['up', 'Only Up', ' m'], ['zombie2', 'Zombie Defense', ' Wellen'], ['zcoop2', 'Zombie Koop', ' Wellen'], ['tycoon3', 'Erz-Tycoon', '$'], ['vier', 'Vier in Reihe', ' in Folge'],
     ['ttt', 'Tic Tac Toe', ' in Folge'], ['sol', 'Solitaire', 't']];
   let wdata = null, wsel = 'snake';
   try { wsel = sessionStorage.getItem('rek.welt') || wsel; } catch (e) {}

@@ -20,7 +20,7 @@ const BOARDS = {
   zombie2: { max: 1000 },
   zcoop2: { max: 1000 },
   // Erz-Tycoon 2 (neue Rangliste seit dem Maschinen-Update): Gesamtverdienst
-  tycoon2: { max: 9e18 },
+  tycoon3: { max: 9e18 }, // Erz-Tycoon ab dem Rekord-Reset: nur Verdienst ab dann (tycoon2 bleibt unbenutzt liegen)
   sol: { low: true, min: 30, max: 36000 },
 };
 // Bestenlisten der Version 2: nur noch Rekorde aus dem Rekord-Modus (die alten Listen bleiben unbenutzt liegen)
@@ -32,7 +32,7 @@ const SEASON = 3, SAVEF = 'save3';
 const BAD = ['arsch', 'fick', 'fuck', 'hure', 'nazi', 'hitler', 'nigg', 'neger', 'schwuchtel', 'fotze', 'wichs', 'bitch', 'cunt', 'dick', 'penis', 'vagina', 'sex', 'porn', 'kanake', 'spast', 'missgeburt', 'shit', 'scheiss', 'scheiß', 'hurensohn', 'whore', 'slut', 'faggot', 'retard', 'kkk', 'heil'];
 
 // Cloud-Spielstand: erlaubte Schlüssel und Zusammenführen (es gewinnt immer das Bessere)
-const SAVE_RX = /^(snake\.rec\.[a-z]+$|snake\.park$|(flug|dino|block|fruit|stack|up|vier|ttt|sol|zombie2|zcoop2|tycoon2)\.rec$|(sol|vier|ttt)\.stats$|zombie\.(xp|stars|research)$|tycoon2\.save$)/;
+const SAVE_RX = /^(snake\.rec\.[a-z]+$|snake\.park$|(flug|dino|block|fruit|stack|up|vier|ttt|sol|zombie2|zcoop2|tycoon3)\.rec$|(sol|vier|ttt)\.stats$|zombie\.(xp|stars|research)$|tycoon2\.save$)/;
 const num = (x) => (Number.isFinite(+x) ? Math.max(0, +x) : 0);
 function mergeVal(k, a, b) {
   if (a === undefined || a === null) return clean(k, b); if (b === undefined || b === null) return clean(k, a);
