@@ -54,6 +54,9 @@
     s.push({ k: 'oa', kind: 'oarm', name: 'Ausgabe-Arm', icon: 'arm', base: 300, max: 5, pad: [-9.2, 1.7] });
     s.push({ k: 'rp', kind: 'rp', name: 'Rohrpost', icon: 'tube', base: 400, max: 1, pad: [-6.2, 2.4] });
     s.push({ k: 'rb', kind: 'robot', name: 'Wartungs-Roboter', icon: 'robot', base: 800, max: 5, pad: [2.2, 3.6] });
+    // 3.1 (vorerst nur im Dev-Modus): Vorarbeiter je Mine, Schmelze und Fabrik in der Halle
+    if (dev && i < 5) s.push({ k: 'vf', kind: 'fore', name: 'Vorarbeiter', icon: 'robot', base: 600, max: 5, pad: [5.4, 3.6] });
+    if (dev && i === 0) s.push({ k: 'sm', kind: 'proc', idx: 0, name: 'Schmelze', icon: 'factory', base: 30000, max: 5, pad: [-15.0, 2.9] }, { k: 'fab', kind: 'proc', idx: 1, name: 'Fabrik', icon: 'factory', base: 120000, max: 5, pad: [-18.6, 2.9] });
     s.push({ k: 'hb', kind: 'hb', name: i === 0 ? 'Hauptband + Bahnhof' : 'Hauptband', icon: 'train', base: 2500, max: i === 0 ? 5 : 1, g: i === 0 ? 20 : 3, pad: [-2.6, 6.0] });
     if (i === 4) s.push({ k: 'gate', kind: 'lift', name: 'Aufzug zur Ebene 2', icon: 'lift', max: 1, pad: L.gate });
     else if (i !== 7) s.push({ k: 'gate', kind: 'gate', name: 'Tor: ' + ZN[i + 1].name, icon: 'unlock', max: 1, pad: L.gate, dot: ZN[i + 1].spot });
@@ -75,7 +78,7 @@
   // Forschungs-Werte, die mehrfach gebraucht werden
   const hopCap = () => HOPCAP + 5 * rs('b_hop'), palCap = () => 150 + 50 * rs('v_pal'), ebV = () => 1.6 * (1 + 0.1 * rs('l_eb'));
   const kwOut = (kl) => KWOUT[kl - 1] * (1 + 0.1 * rs('v_kw')), notP = () => NOT + 10 * rs('t_gen');
-  const powOf = (i, kind, l) => { const m = LVL(i) ? 3 : 1; switch (kind) { case 'drill': return [4, 6, 9, 13, 18][l - 1] * m; case 'arm': case 'oarm': return [2, 3, 4, 5, 6][l - 1] * m; case 'eb': return 2 * m; case 'rp': return 1; case 'robot': return 2 + l; case 'hb': return 5 + (i === 0 ? 10 + 5 * (l - 1) : 0); case 'lab': return 10 + 5 * (l - 1); case 'ctr': return 5 + 2 * (l - 1); case 'lager': return 4 + 2 * (l - 1); default: return 0; } };
+  const powOf = (i, kind, l) => { const m = LVL(i) ? 3 : 1; switch (kind) { case 'drill': return [4, 6, 9, 13, 18][l - 1] * m; case 'arm': case 'oarm': return [2, 3, 4, 5, 6][l - 1] * m; case 'eb': return 2 * m; case 'rp': return 1; case 'robot': return 2 + l; case 'hb': return 5 + (i === 0 ? 10 + 5 * (l - 1) : 0); case 'lab': return 10 + 5 * (l - 1); case 'ctr': return 5 + 2 * (l - 1); case 'lager': return 4 + 2 * (l - 1); case 'proc': return 8 + 4 * (l - 1); default: return 0; } };
   const UPS = [
     { k: 'cap', name: 'Rucksack', icon: 'bag', base: 80, g: 1.75, max: 25, d: (l) => `Trägt ${8 + 4 * l} → ${8 + 4 * (l + 1)} Teile` },
     { k: 'spd', name: 'Laufschuhe', icon: 'shoe', base: 100, g: 1.8, max: 20, d: (l) => `Tempo +${7 * l} % → +${7 * (l + 1)} %` },
@@ -239,6 +242,8 @@
     if (key === 'hb') { buildHB(i); return null; }
     if (key === 'lab') { const [x, z] = W(0, ...L.lab); const e = mEntry(0, 'lab', 'lab', x, z, 0, place(M.lab(l), x, z, P0)); buildLabPad(); return e; }
     if (key === 'ctr') { buildCtr(); return null; }
+    if (key === 'sm' || key === 'fab') { buildProc(key === 'fab' ? 1 : 0, l); return null; }
+    if (key === 'vf') { const [x, z] = W(i, -7.0, 0.9); const m = place(M.foreman(), x, z, P0); return mEntry(i, key, 'fore', x, z, 0.4, m); }
     if (key === 'lager') { buildLager(l); return null; }
     return null;
   }
@@ -333,12 +338,14 @@
     for (const k of SEQ) { const sl = slot(i, k); if (!sl || lvOf(i, k) > 0) continue; if (!slotReady(i, sl)) continue; if (shown < 2) { out.push(sl); shown++; } }
     const g = slot(i, 'gate'); if (g && !lvOf(i, 'gate') && (g.kind === 'gate' || lvOf(4, 'gate') === 0)) out.push(g);
     // Forschungslabor in der Bahnhofshalle: Bau-Feld sobald der Bahnhof steht, Stufen-Feld wenn man in der Halle ist
-    if (i === 0 && BAHN.built) for (const k of ['lab', 'ctr', 'lager']) { const sl = slot(0, k), l = lvOf(0, k); if (!l || (S.tut >= 6 && P.lv === 0 && P.x < -12.5 && l < sl.max)) out.push(sl); }
+    if (i === 0 && BAHN.built) for (const k of dev ? ['lab', 'ctr', 'lager', 'sm', 'fab'] : ['lab', 'ctr', 'lager']) { const sl = slot(0, k), l = lvOf(0, k); if (!l || (S.tut >= 6 && P.lv === 0 && P.x < -12.5 && l < sl.max)) out.push(sl); }
     if (S.tut >= 6 && zoneOfP() === i) for (const sl of SLOTS[i]) { const l = lvOf(i, sl.k); if (l > 0 && l < sl.max) { const [x, z] = W(i, ...sl.pad); if (Math.hypot(x - P.x, z - P.z) < 8.5 || R[i].pads[sl.k]) out.push(sl); } }
     return out;
   }
   function slotReady(i, sl) {
     if (sl.kind === 'lab' || sl.kind === 'ctr' || sl.kind === 'lager') return BAHN.built;
+    if (sl.kind === 'proc') return BAHN.built && (sl.idx === 0 || lvOf(0, 'sm') > 0);
+    if (sl.kind === 'fore') return lvOf(i, 'o1') > 0;
     if (sl.kind === 'hb') { if (i === 0) return true; if (i === 5) return lvOf(4, 'hb') > 0 && lvOf(4, 'gate') > 0; return lvOf(i - 1, 'hb') > 0; }
     return true;
   }
@@ -706,7 +713,7 @@
   const HY = 5.5, HZ = -10.0, HX0 = -21.45, HX1 = 127.0, HTX = 127.6, HSELL = -21.3, SHX = -22.0, LIFTV = 2.2;
   const HCOLS = []; for (let x = -16.25; x < 114; x += 6.5) HCOLS.push(x); HCOLS.push(120.25);
   const hbLv = () => Math.max(1, lvOf(0, 'hb')), hbSpeed = () => HBV * HBMUL[hbLv() - 1] * (1 + 0.06 * rs('l_hb')), hbBonus = (l = hbLv()) => HBBONUS + 0.05 * (l - 1);
-  const crateVal = (c) => c.n * ZN[c.p].val * priceM() * hbBonus(), crateS = (c) => 0.75 + Math.min(0.35, c.n / 120);
+  const TIERM = [1, 1.8, 3.2], crateVal = (c) => c.n * ZN[c.p].val * priceM() * hbBonus() * TIERM[c.t | 0], crateS = (c) => 0.75 + Math.min(0.35, c.n / 120);
   const FLYC = []; // Kisten, die gerade aus einer Lore aufs Band kippen
   const RESV = [[], [], []]; // Reißverschluss: Stellen, an denen gerade eine Kiste aufs Band will
   const beltFree = (lv, x) => CR[lv].every((c) => Math.abs(c.x - x) > GAP) && FLYC.every((f) => f.lv !== lv || Math.abs(f.x - x) > GAP);
@@ -727,6 +734,7 @@
     for (const a of RESV) a.length = 0;
     for (const r of R) if (r.resv != null) RESV[r.lv].push(r.resv);
     if (evOn('cave') && EV.cur.hb) RESV[EV.cur.lv].push(EV.cur.x + 0.06); // Geröll: Kisten stauen sich davor
+    if (PR.on) for (let j = 0; j < 2; j++) if (PR.w[j].out.length) RESV[0].push(PRX[j] - 1.7); // fertige Kisten aus dem Werk haben Vorfahrt
     for (let k = FLYC.length - 1; k >= 0; k--) { const fc = FLYC[k]; fc.t += dt / 0.45; if (fc.t >= 1) { FLYC.splice(k, 1); fc.c.x = fc.x; CR[fc.lv].push(fc.c); } else RESV[fc.lv].push(fc.x); }
     const v = hbSpeed() * f * dt;
     for (const lv of [0, 1, 2]) {
@@ -737,6 +745,7 @@
         for (const rx of res) { const hold = rx + GAP + 0.04; if (c.x >= hold - 1e-6) lim = Math.max(lim, hold); }
         c.x = Math.max(c.x - v, Math.min(c.x, lim));
         if (fx !== null && ox > fx && c.x <= fx && flapTake(fk, c)) { list.splice(k, 1); k--; }
+        else if (lv === 0 && PR.on) { let tk = false; for (let j = 0; j < 2 && !tk; j++) if (ox > PRX[j] && c.x <= PRX[j] && procTake(j, c)) tk = true; if (tk) { list.splice(k, 1); k--; } }
       }
       const end = lv === 2 ? HSELL : HBEND[lv];
       while (list.length && list[0].x <= end) { const c = list.shift(); if (lv === 1) LIFT.q.push({ c, t: 0 }); else sellCrate(c, lv === 0 ? 'crane' : 'shaft'); }
@@ -962,7 +971,7 @@
   }
   // Kiste kreuzt Klappe k: scannen und – wenn gebraucht, Platz frei, Klappe bereit und getroffen – auf die Ablage leiten
   function flapTake(k, c) {
-    const F = CTR.fl[k]; if (!F || !S.ctr.cur || CTR.tr.st === 'out') return false;
+    const F = CTR.fl[k]; if (!F || !S.ctr.cur || CTR.tr.st === 'out' || c.t) return false;
     F.scan = 0.6;
     if (needOf(c.p) <= 0) { F.res = 0; return false; }
     const full = rackUsed(k) >= RACK; if (full) tip(12, 'Die Ablage ist voll – trag die Kisten zum LKW, sonst fahren die passenden Kisten an der Klappe vorbei.');
@@ -1218,6 +1227,43 @@
     if (!on) P.onLg = false;
   }
   const palSpot = (i) => W(i, L.pal[0], L.pal[1] + 1.45), dockSpot = (i) => W(i, L.dock[0] + 1.45, L.dock[1]);
+
+  // ---------- 3.1 Veredelung (Schmelze, Fabrik) und Vorarbeiter – vorerst nur im Dev-Modus ----------
+  // Die Werke stehen über dem Hauptband in der Halle: Erz-Kiste → Barren (×1,8) → Produkt (×3,2)
+  const PRX = [-15.0, -19.5], PROD = [['Koks', 'Briketts-Pakete'], ['Stahlbarren', 'Stahlträger'], ['Kupferbarren', 'Kabelrollen'], ['Goldbarren', 'Schmuck'], ['Rohdiamant geschliffen', 'Juwelen'], ['Silberbarren', 'Besteck'], ['Platinbarren', 'Katalysatoren'], ['Kristallscheibe', 'Laserlinsen']];
+  const PR = { on: false, w: [{ m: null, q: [], out: [] }, { m: null, q: [], out: [] }] };
+  const procLv = (j) => lvOf(0, j ? 'fab' : 'sm'), procCap = (j) => 1 + Math.floor(procLv(j) / 2), procT = (j) => [6, 5, 4, 3.2, 2.5][procLv(j) - 1] * (j ? 1.3 : 1);
+  function buildProc(j, l) {
+    const w = PR.w[j]; if (w.m) w.m.g.parent.remove(w.m.g);
+    w.m = M.proc(j, l); w.m.g.position.set(PRX[j], 0, L.hbZ); LG[0].add(w.m.g); PR.on = true;
+  }
+  function procTake(j, c) {
+    const w = PR.w[j]; if (!w.m || (c.t | 0) !== j || w.q.length >= procCap(j) || w.out.length >= 2) return false;
+    w.q.push({ c, t: 0 }); return true;
+  }
+  function stepProc(dt, f) {
+    if (!PR.on) return;
+    for (let j = 0; j < 2; j++) { const w = PR.w[j]; if (!w.m) continue;
+      for (let k = w.q.length - 1; k >= 0; k--) { const it = w.q[k]; it.t += dt * f; if (it.t >= procT(j)) { w.q.splice(k, 1); it.c.t = j + 1; w.out.push(it.c); } }
+      const ox = PRX[j] - 1.7;
+      if (w.out.length && beltFree(0, ox)) { const c = w.out.shift(); c.x = ox; CR[0].push(c); cntAdd('proc' + j);
+        if (P.lv === 0 && Math.abs(P.x - ox) < 20) { addFloat(PROD[c.p][j], ox, 1.6, L.hbZ, j ? '#9fd0ff' : '#ffcc80'); sfxAt('thunk', ox, L.hbZ, 0.6); } }
+      w.m.st.work = w.q.length > 0; }
+  }
+  function renderProc(dt, now) { if (!PR.on || P.lv !== 0 || camT.x > 0) return; for (const w of PR.w) if (w.m) TM.animate(w.m, dt, now); }
+  // Vorarbeiter: erledigt die Handarbeit (Erz vom Trichter in den Ofen, Paletten auf die Rampe) und kostet Lohn
+  const foreWage = (i) => Math.round(6 * ZN[i].F * lvOf(i, 'vf'));
+  function stepForemen(dt) {
+    if (!dev) return;
+    for (let i = 0; i < 5; i++) { const l = lvOf(i, 'vf'), e = R[i].mach.vf; if (!l || !e || !S.z[i].u) continue;
+      const zs = S.z[i], pay = foreWage(i) * dt / 60; if (S.money < pay) { e.work = false; continue; } S.money -= pay;
+      e.acc = (e.acc || 0) + dt * 0.8 * l; let did = false;
+      while (e.acc >= 1) { e.acc -= 1; let k = -1; for (let q = 0; q < 6; q++) if (zs.hop[q] > 0 && (k < 0 || zs.hop[q] > zs.hop[k])) k = q;
+        if (k >= 0 && zs.inA + zs.inP < 40) { zs.hop[k]--; zs.inP++; did = true; }
+        else if (zs.outA + zs.outP > 0 && dockTotal(zs) < 160) { if (zs.outP > 0) zs.outP--; else zs.outA--; zs.dk['p' + i] = (zs.dk['p' + i] || 0) + 1; did = true; }
+        else { e.acc = 0; break; } }
+      if (did) e.workT = 0.6; e.work = (e.workT = Math.max(0, (e.workT || 0) - dt)) > 0; }
+  }
   function stepLager(dt) {
     const l = lvOf(0, 'lager'); if (!l || !LG2.m) return;
     stepMkt(dt);
@@ -1937,6 +1983,8 @@
       stepCtr(dt);
       stepLager(dt);
       stepGoals(dt);
+      stepProc(dt, f);
+      stepForemen(dt);
       stepEvents(dt);
       simT += dt;
     }
@@ -1953,7 +2001,7 @@
   }
   const loreStack = (lo) => Object.values(lo.load).reduce((a, b) => a + b, 0);
   // Kiste mit Etikett in Produktfarbe (yc = Mitte der Kiste)
-  const drawCrate = (c, x, yc, z, s, ry = 0) => { items.add('crate', x, yc, z, ry, s); items.add('clbl', x, yc + 0.245 * s, z, ry, s, ZN[c.p].prodC); };
+  const drawCrate = (c, x, yc, z, s, ry = 0) => { items.add(c.t === 2 ? 'crateP' : c.t === 1 ? 'crateB' : 'crate', x, yc, z, ry, s); items.add('clbl', x, yc + 0.245 * s, z, ry, s, ZN[c.p].prodC); };
   // Plätze für fertige Kisten auf der Rampe: [x, z, Lage]
   const DOCKS = [[0.2, -0.42, 0], [0.72, -0.42, 0], [0.2, 0.36, 0], [0.72, 0.36, 0], [0.2, -0.42, 1], [0.72, -0.42, 1]];
   // Weg einer Kiste von der Rampe über die Brücke in die Lore (t 0…1)
@@ -2029,6 +2077,7 @@
       if (LIFT.q.length && P.lv === 1) items.add('crate', 110.95, 0.6 + m.p.clift.position.y, 74.9, 0, 0.75); }
     renderCtr(dt, now);
     renderLager(dt, now);
+    renderProc(dt, now);
     { const e = EV.cur; if (e && e.m && e.lv === P.lv) { const m = e.m; if (e.k === 'gas') m.st.work = e.done || e.fix > 0; else if (e.k === 'inv') { m.st.work = e.done; if (!e.done) m.g.rotation.y += ((((Math.atan2(P.x - e.x, P.z - e.z) - m.g.rotation.y + Math.PI * 3) % (Math.PI * 2)) - Math.PI) * Math.min(1, dt * 5)); } TM.animate(m, dt, now); } }
     // Geldpakete im Rohrpost-Netz
     for (const m of MAIL) { const pa = pathOf(m.key); for (let b = 0; b < m.n; b++) { const d = m.d - b * 0.42; if (d < 0 || d >= pa.len) continue; const q = pathPos(pa, d); if (q && q.lv === P.lv && Math.abs(q.x - camT.x) < 36) items.add('cash', q.x, q.y, q.z, q.ry, 0.55); } }
@@ -2148,6 +2197,6 @@
   applyQ(true);
   if (GALLERY) { gallery(); return; }
   initWorld();
-  if (DBG) window.__t = { get S() { return S; }, P, R, CR, BAHN, LIFT, PW, TRAIN, HOCH, FLYC, RESV, MAIL, NET, KASSE, PAYP, pathOf, rs, RN, openResearch, rStart, CTR, CT, ctrAccept, ctrCancel, genOffer, needOf, openContract, stepCtr, flapTake, EV, evStart, evEnd, evDrop, stepEvents, priceM, LG2, MKT, dbg: { slotCost, slotReady, SLOTS, SEQ, CX, CZ, LVL, L, UPS, upCost, GATE, ZN, priceM, spd, cap, U, maxed }, hbSpeed, maxed, get TS() { return TS; }, set TS(v) { TS = v; }, beltOff: TM.beltOffset, saveLocal, saveCloud, give: (n) => { S.money += n; }, set tut(v) { S.tut = v; }, buy: (i, k) => buy(i, slot(i, k)), slot, ipo: doIpo, aktTotal, setLevel, breakDown, camT, lvOf, renderer, scene, get Q() { return Q; }, get simT() { return simT; } };
+  if (DBG) window.__t = { get S() { return S; }, P, R, CR, BAHN, LIFT, PW, TRAIN, HOCH, FLYC, RESV, MAIL, NET, KASSE, PAYP, pathOf, rs, RN, openResearch, rStart, CTR, CT, ctrAccept, ctrCancel, genOffer, needOf, openContract, stepCtr, flapTake, EV, evStart, evEnd, evDrop, stepEvents, priceM, LG2, MKT, PR, PRX, dbg: { slotCost, slotReady, SLOTS, SEQ, CX, CZ, LVL, L, UPS, upCost, GATE, ZN, priceM, spd, cap, U, maxed }, hbSpeed, maxed, get TS() { return TS; }, set TS(v) { TS = v; }, beltOff: TM.beltOffset, saveLocal, saveCloud, give: (n) => { S.money += n; }, set tut(v) { S.tut = v; }, buy: (i, k) => buy(i, slot(i, k)), slot, ipo: doIpo, aktTotal, setLevel, breakDown, camT, lvOf, renderer, scene, get Q() { return Q; }, get simT() { return simT; } };
   requestAnimationFrame(frame);
 })();

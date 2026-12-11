@@ -914,6 +914,40 @@
     info.anim = (p, st, dt) => { p.fan.rotation.z -= dt * (st.work ? 22 : 1.5); };
   });
 
+  // 3.1 Veredelung: Werk über dem Hauptband (j 0 Schmelze, 1 Fabrik). Das Band läuft durch den Tunnel in der Mitte.
+  MODELS.proc = (j, L) => make('proc' + j + '_' + L, (g, info) => {
+    const BODY = j ? 0x3d6a8a : 0x8a4a2a, TRIM = j ? 0x2a4a62 : 0x5a2e1a, em = (info.emit = { smoke: [], steam: [], spark: [] });
+    for (const sx of [-1, 1]) { box(g, 0.5, 2.5, 1.5, BODY, sx * 1.35, 1.25, 0); box(g, 0.56, 0.2, 1.56, TRIM, sx * 1.35, 0.1, 0); for (let k = 0; k < 3; k++) box(g, 0.04, 2.3, 1.52, TRIM, sx * 1.35 + sx * 0.24, 1.25, -0.5 + k * 0.5); }
+    box(g, 3.2, 1.1, 1.5, BODY, 0, 2.05, 0); box(g, 3.3, 0.14, 1.6, STEEL2, 0, 2.66, 0); warnBand(g, 2.2, 0.12, 0.02, 0, 1.44, 0.76);
+    const hot = glow(j ? 0x7cc8ff : 0xff8a1a, j ? 0x10283a : 0x4a1a08, 'work');
+    add(g, PL(2.1, 0.28), hot, 0, 1.36, 0.755); add(g, PL(2.1, 0.28), hot, 0, 1.36, -0.755, 0, Math.PI, 0);
+    const L2 = labelTex(256, 64, (c, w, h) => { c.fillStyle = '#e8e2d0'; rrect(c, 4, 4, w - 8, h - 8, 10); c.fill(); c.fillStyle = j ? '#2a4a62' : '#7a3418'; c.font = '700 34px Fredoka, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(j ? 'FABRIK' : 'SCHMELZE', w / 2, h / 2 + 2); });
+    add(g, PL(1.6, 0.4), new T3.MeshLambertMaterial({ map: L2.tex }), 0, 2.1, 0.76);
+    if (!j) { cyl(g, 0.26, 0.32, 1.8, 0x5a5a60, 0.9, 3.55, -0.2, 12); cyl(g, 0.36, 0.36, 0.12, STEEL2, 0.9, 4.45, -0.2, 12); em.smoke.push([0.9, 4.55, -0.2]); em.spark.push([0, 0.9, 0.9]);
+      if (L >= 3) { cyl(g, 0.2, 0.24, 1.3, 0x5a5a60, -0.9, 3.3, -0.2, 10); em.smoke.push([-0.9, 4.0, -0.2]); } }
+    else { const gear = dyn(grp(g, 0.9, 3.0, 0), 'gear'); cyl(gear, 0.42, 0.42, 0.16, STEEL, 0, 0, 0, 12, Math.PI / 2); for (let k = 0; k < 6; k++) box(gear, 0.14, 0.2, 0.18, STEEL2, Math.cos(k * 1.047) * 0.46, Math.sin(k * 1.047) * 0.46, 0, 0, 0, k * 1.047);
+      box(g, 0.8, 0.5, 0.7, 0x2a3136, -0.8, 2.97, 0); add(g, PL(0.5, 0.12), glow(0x7cff7a, 0x10201a, 'pulse'), -0.8, 3.0, 0.355); em.steam.push([-0.8, 3.3, 0]); }
+    for (let k = 1; k < L; k++) box(g, 0.3, 0.08, 0.06, GOLD, -1.2 + k * 0.35, 2.5, 0.78);
+    info.r = 0; info.h = 4.6;
+    info.anim = (p, st, dt) => { if (p.gear) p.gear.rotation.z -= dt * (st.work ? 3 : 0.2); };
+  });
+  // 3.1 Vorarbeiter: Warnweste, gelber Helm, Klemmbrett
+  MODELS.foreman = () => make('foreman', (g, info) => {
+    const SKIN = 0xf1c27d, VEST = 0xff7a1a, TROU = 0x2f3d55;
+    const body = dyn(grp(g), 'body');
+    for (const x of [-0.11, 0.11]) { box(body, 0.18, 0.46, 0.2, TROU, x, 0.27, 0); box(body, 0.2, 0.12, 0.28, 0x3a2a1a, x, 0.06, 0.03); }
+    box(body, 0.46, 0.52, 0.28, 0x3a5a8a, 0, 0.78, 0); box(body, 0.48, 0.4, 0.3, VEST, 0, 0.8, 0); for (const y of [0.7, 0.86]) box(body, 0.49, 0.04, 0.31, 0xe8e8d0, 0, y, 0);
+    const arm = (x, nm) => { const a = dyn(grp(body, x, 1.0, 0), nm); box(a, 0.13, 0.36, 0.15, 0x3a5a8a, 0, -0.18, 0); box(a, 0.11, 0.1, 0.12, SKIN, 0, -0.4, 0); return a; };
+    arm(-0.3, 'armL'); const aR = arm(0.3, 'armR');
+    const cb = grp(aR, 0, -0.42, 0.12); box(cb, 0.22, 0.3, 0.02, 0x8a6a3a, 0, 0, 0, -0.9); box(cb, 0.18, 0.24, 0.022, 0xf6f1e2, 0, 0.01, 0.005, -0.9);
+    const head = dyn(grp(body, 0, 1.24, 0), 'head'); add(head, S(0.2, 12, 9), SKIN, 0, 0, 0);
+    add(head, HS(0.23, 12), 0xffd21a, 0, 0.06, 0); cyl(head, 0.27, 0.27, 0.03, 0xffd21a, 0, 0.06, 0.02, 14); box(head, 0.12, 0.03, 0.02, BLK, 0, -0.08, 0.19);
+    for (const sx of [-1, 1]) box(head, 0.04, 0.04, 0.02, BLK, sx * 0.07, 0.0, 0.19);
+    info.r = 0.3;
+    info.anim = (p, st, dt, t) => { const on = st.work; p.body.position.y = on ? Math.abs(Math.sin(t * 8)) * 0.04 : Math.sin(t * 1.6) * 0.006;
+      p.armL.rotation.x = on ? Math.sin(t * 8) * 0.7 : -0.1; p.armR.rotation.x = on ? -Math.sin(t * 8) * 0.5 - 0.6 : -0.9; p.head.rotation.y = on ? 0 : Math.sin(t * 0.7) * 0.5; };
+  });
+
   // Lore
   MODELS.lore = (col) => make('lore' + col, (g, info) => {
     box(g, 2.3, 0.14, 1.25, DARK, 0, 0.42, 0);
@@ -1291,6 +1325,8 @@
       let g2, m2, cap = 400;
       if (kind === 'cash') { g2 = cashGeo(); m2 = cashMat(); cap = 400; }
       else if (kind === 'crate') { g2 = new T3.BoxGeometry(0.6, 0.48, 0.6); m2 = new T3.MeshLambertMaterial({ map: crateTex }); }
+      else if (kind === 'crateB') { g2 = new T3.BoxGeometry(0.6, 0.48, 0.6); m2 = new T3.MeshPhongMaterial({ map: crateTex, color: 0xaebfd0, shininess: 60, specular: 0x667788 }); } // 3.1: Barren-Kiste (Metall)
+      else if (kind === 'crateP') { g2 = new T3.BoxGeometry(0.6, 0.48, 0.6); m2 = new T3.MeshLambertMaterial({ map: crateTex, color: 0x7fb2ff }); } // 3.1: Produkt-Kiste (blau verpackt)
       else if (kind === 'clbl') { g2 = new T3.PlaneGeometry(0.34, 0.34); g2.rotateX(-Math.PI / 2); m2 = new T3.MeshLambertMaterial({ color: 0xffffff }); }
       else { const z = +kind.slice(1), Z = zones[z]; g2 = (kind[0] === 'o' ? ITEM_GEO.ore : ITEM_GEO['p' + z])(); const c = kind[0] === 'o' ? Z.oreItem : Z.prodC, e = kind[0] === 'o' ? Z.oreGlow : Z.prodGlow; m2 = new T3.MeshLambertMaterial(e ? { color: c, emissive: e } : { color: c }); }
       const im = new T3.InstancedMesh(g2, m2, cap); if (kind === 'clbl') im.setColorAt(0, _c.setHex(0xffffff)); im.count = 0; im.frustumCulled = false; im.instanceMatrix.setUsage(T3.DynamicDrawUsage); scene.add(im);
