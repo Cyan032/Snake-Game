@@ -135,6 +135,7 @@
   <div class="chip hidden" id="powChip" title="Strom: Angebot / Bedarf"><i class="ico" data-i="bolt"></i><span id="pow">0</span></div>
   <div class="chip hidden" id="faultChip" title="Störungen" style="background:rgba(160,30,30,.85)"><i class="ico" data-i="wrench" style="color:#fff"></i><span id="fault">0</span></div>
   <div class="chip hidden" id="resChip" title="Forschung läuft" style="cursor:pointer"><i class="ico" data-i="flask"></i><span id="resT">0:00</span></div>
+  <div class="chip hidden" id="goalChip" title="Tagesaufgaben" style="cursor:pointer"><i class="ico" data-i="trophy"></i><span id="goalT">0/3</span></div>
   <div class="chip hidden" id="ctrChip" title="Auftrag läuft" style="cursor:pointer"><i class="ico" data-i="truck"></i><span id="ctrT">0 %</span></div>
   <div class="sp"></div>
   <button class="hb" id="sndBtn" type="button" title="Ton">♪</button>
@@ -156,7 +157,7 @@
 <div id="panel" class="modal hidden">
   <div class="box">
     <div class="bhead"><h2 id="ptitle">Büro</h2><button class="x" id="pclose" type="button">✕</button></div>
-    <div class="tabs" id="ptabs"><button data-t="up" type="button">Büro</button><button data-t="strom" type="button">Strom</button><button data-t="st" type="button">Statistik</button><button data-t="ipo" type="button">Börsengang</button><button data-t="opt" type="button">Optionen</button><button data-t="dev" type="button" id="devTab" class="hidden">Dev</button></div>
+    <div class="tabs" id="ptabs"><button data-t="dash" type="button">Firma</button><button data-t="goal" type="button">Ziele</button><button data-t="up" type="button">Büro</button><button data-t="strom" type="button">Strom</button><button data-t="st" type="button">Statistik</button><button data-t="ipo" type="button">Börsengang</button><button data-t="opt" type="button">Optionen</button><button data-t="dev" type="button" id="devTab" class="hidden">Dev</button></div>
     <div class="bbody" id="pbody"></div>
     <a class="home2" href="/">‹ Zurück zu Arcadia</a>
   </div>
@@ -170,7 +171,7 @@
 <div id="dlg" class="modal hidden"><div class="box"><div class="bbody" id="dbody" style="padding:18px"></div></div></div>
 
 <script src="/vendor/three.min.js"></script>
-<script src="/tycoon/models.js?v=15"></script>
-<script src="/tycoon/game.js?v=23"></script>
+<script src="/tycoon/models.js?v=16"></script>
+<script src="/tycoon/game.js?v=24"></script>
 </body>
 </html>

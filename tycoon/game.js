@@ -89,7 +89,7 @@
   // ---------- Spielstand ----------
   const fresh = (keep) => ({
     v: 2, _t: Date.now(), money: 0, life: keep ? keep.life : 0, aktien: keep ? keep.aktien : 0, ipo: keep ? (keep.ipo || 0) + 1 : 0,
-    up: { off: keep ? keep.up.off || 0 : 0 }, tut: keep ? 9 : 0, tips: keep ? keep.tips || 0 : 0, pos: [L.spawn[0], L.spawn[1]], plv: 0, rate: 0, bag: {}, res: keep && keep.res ? keep.res : { r: {}, cur: null }, ctr: { offers: [], cur: null, done: 0, offT: 0, rt: {} }, lager: [],
+    up: { off: keep ? keep.up.off || 0 : 0 }, tut: keep ? 9 : 0, tips: keep ? keep.tips || 0 : 0, pos: [L.spawn[0], L.spawn[1]], plv: 0, rate: 0, bag: {}, res: keep && keep.res ? keep.res : { r: {}, cur: null }, ach: keep && keep.ach ? keep.ach : {}, q: keep && keep.q ? keep.q : null, cnt: keep && keep.cnt ? keep.cnt : {}, achInit: keep ? keep.achInit : 1, hist: [], ctr: { offers: [], cur: null, done: 0, offT: 0, rt: {} }, lager: [],
     z: ZN.map((zn, i) => ({ u: i === 0 ? 1 : 0, lv: { o1: 1 }, paid: {}, hop: [0, 0, 0, 0, 0, 0], inA: 0, inP: 0, outA: 0, outP: 0, dk: {}, dkA: 0, cash: 0, bunk: 0 })),
   });
   let S = fresh();
@@ -374,7 +374,7 @@
   function buy(i, sl) {
     const zs = S.z[i];
     if (maxed(i, sl)) { if (zs.paid[sl.k] > 0) S.money += zs.paid[sl.k]; delete zs.paid[sl.k]; return; }
-    delete zs.paid[sl.k]; sfx('buy');
+    delete zs.paid[sl.k]; sfx('buy'); cntAdd('buy');
     if (sl.kind === 'gate') { zs.lv.gate = 1; unlockZone(i + 1); openGate(i); toast(ZN[i + 1].name + '-Mine freigeschaltet!'); xp(20 + 15 * i); sfx('unlock'); if (i + 1 === 4) toast('Diamant-Mine offen – im Menü wartet jetzt der Börsengang.'); }
     else if (sl.kind === 'lift') { zs.lv.gate = 1; openGate(i); buildLiftHalls(); unlockZone(5); toast('Aufzug gebaut! Fahr hinunter zur Silber-Mine auf Ebene 2.'); xp(80); sfx('unlock'); }
     else {
@@ -467,7 +467,7 @@
     const lp = (a, b, h = 1.05) => Math.abs(P.x - cx - a) < h && Math.abs(P.z - cz - b) < h;
     // Abbauen an freien Felsen
     if (!full) { let best = null, bd = 1.55; for (const rk of r.rocks) if (!rk.drill && rk.hp > 0) { const d = Math.hypot(rk.x - P.x, rk.z - P.z); if (d < bd) { bd = d; best = rk; } }
-      if (best) { P.work = true; if (!P.walk) P.ang = Math.atan2(best.x - P.x, best.z - P.z); P.mineT += dt; if (P.mineT >= mineT()) { P.mineT = 0; best.hp--; best.hit = 0.15; S.bag['o' + i] = (S.bag['o' + i] || 0) + (i === 1 && n + 1 < cap() ? 2 : 1); if (i === 3 && Math.random() < 0.08) { const v = ZN[3].val * 5 * priceM(); earn(v, best.x, best.z); sold(v, false); addFloat('Nugget!', best.x, 2.2, best.z, '#ffd54f'); } sfx('pick'); dust(best.x, 0.6, best.z, 3, ZN[i].oreC); if (S.tut === 0) S.tut = 1; } }
+      if (best) { P.work = true; if (!P.walk) P.ang = Math.atan2(best.x - P.x, best.z - P.z); P.mineT += dt; if (P.mineT >= mineT()) { P.mineT = 0; best.hp--; best.hit = 0.15; cntAdd('hand'); S.bag['o' + i] = (S.bag['o' + i] || 0) + (i === 1 && n + 1 < cap() ? 2 : 1); if (i === 3 && Math.random() < 0.08) { const v = ZN[3].val * 5 * priceM(); earn(v, best.x, best.z); sold(v, false); addFloat('Nugget!', best.x, 2.2, best.z, '#ffd54f'); } sfx('pick'); dust(best.x, 0.6, best.z, 3, ZN[i].oreC); if (S.tut === 0) S.tut = 1; } }
       else P.mineT = 0; }
     P.xferT += dt;
     if (P.xferT >= 0.05) {
@@ -530,7 +530,7 @@
     S.money += v; addFloat('+' + fmt(v), x, 1.4, z, '#ffe082'); sfx('coin');
   }
   let autoAcc = 0, rateT = 0;
-  function sold(v, auto) { S.life += v; if (auto) autoAcc += v; }
+  function sold(v, auto) { S.life += v; if (auto) autoAcc += v; cntAdd('earn', v); }
 
   // ---------- Strom ----------
   const PW = { sup: NOT, dem: 0, f: 1, short: 0 };
@@ -713,7 +713,7 @@
   const HOCH = { built: false, m: null, tower: null, shaft: null, act: 9 };
   // Erlös-Anzeigen; Kran und Schacht schicken ihre Summe als Rohrpost zum Kassierer, der bucht sie
   const PAYP = { lager: { x: -66.5, y: 3.2, z: -2.8, acc: 0, t: 0, mail: 'station' }, crane: { x: -34.5, y: 3, z: 8.6, acc: 0, t: 0, mail: 'station' }, shaft: { x: SHX, y: HY + 1.7, z: HZ, acc: 0, t: 0, mail: 'shaft' }, buero: { x: 6.8, y: 3.1, z: 6.2, acc: 0, t: 0 } };
-  function sellCrate(c, where) { const val = crateVal(c) * (where === 'lager' ? MKT.v : 1); sold(val, false); autoAcc += c.n > 0 ? val * (c.a / c.n) : 0; PAYP[where].acc += val; BAHN.c++; if (where === 'crane') BAHN.last = 0; else HOCH.act = 0; }
+  function sellCrate(c, where) { const val = crateVal(c) * (where === 'lager' ? MKT.v : 1); cntAdd('crates'); cntAdd('cr' + c.p); cntAdd('v' + c.p, val); if (where === 'lager' && evOn('gold')) cntAdd('goldSold'); sold(val, false); autoAcc += c.n > 0 ? val * (c.a / c.n) : 0; PAYP[where].acc += val; BAHN.c++; if (where === 'crane') BAHN.last = 0; else HOCH.act = 0; }
   function buildHoch() {
     if (HOCH.built) return; HOCH.built = true;
     HOCH.m = M.hochband(HX1 - HX0, HCOLS.map((x) => x - HX0), HY); HOCH.m.position.set(HX0, 0, HZ); LG[0].add(HOCH.m);
@@ -1033,7 +1033,7 @@
   }
   function ctrFinish() {
     const cur = S.ctr.cur, rb = rushF(cur), pay = ctrRew(cur) * (1 + RUSH * rb) + cur.exc * priceM() * hbBonus(), rest = ctrSellRest();
-    S.ctr.cur = null; S.ctr.done = (S.ctr.done | 0) + 1; CTR.tr.ld = cur.ld;
+    S.ctr.cur = null; S.ctr.done = (S.ctr.done | 0) + 1; cntAdd('ctr'); CTR.tr.ld = cur.ld;
     sold(pay, false); sendMail('ctr', pay + rest);
     addFloat('+' + fmt(pay), CT.off[0], 3.6, CT.off[1] + 1.4, '#ffe082');
     toast('Auftrag erledigt! ' + fmt(pay) + (rb > 0 ? ' mit Eil-Bonus +' + Math.round(RUSH * rb * 100) + ' %' : '') + ' – das Geld kommt per Rohrpost zum Kassierer.'); toastT = 5.5;
@@ -1312,7 +1312,7 @@
   }
   // how: true = gelöst (Spieler, Roboter, Lüfter), false = Zeit abgelaufen
   function evEnd(how, msg) {
-    const e = EV.cur; if (!e || e.done) return; e.done = true; e.out = { cave: 0.5, gas: 2.5, inv: 2.6, gold: 0 }[e.k];
+    const e = EV.cur; if (!e || e.done) return; e.done = true; if (how) cntAdd('ev'); e.out = { cave: 0.5, gas: 2.5, inv: 2.6, gold: 0 }[e.k];
     if (e.fx) e.fx.broken = false;
     if (e.k === 'cave') { if (e.lv === P.lv) { for (let q = 0; q < 12; q++) dust(e.x + rr(1), 0.6, e.z + rr(0.6), 1, 0x8a7a6a); sfxAt('clank', e.x, e.z, 1.2); } msg = msg || (how ? 'Geröll weggeräumt – das Band läuft wieder.' : 'Das Geröll ist von selbst abgerutscht – das Band läuft wieder.'); }
     else if (e.k === 'gas') msg = msg || (how ? 'Der Lüfter saugt das Gas ab – alles läuft wieder normal.' : 'Das Grubengas hat sich verzogen.');
@@ -1621,18 +1621,114 @@
 
   // ---------- Menü ----------
   let tab = 'up';
+
+  // ---------- 3.0: Zähler, Tagesaufgaben, Erfolge, Firmen-Dashboard ----------
+  function cntAdd(k, n = 1) { const c = S.cnt || (S.cnt = {}); c[k] = (c[k] || 0) + n; }
+  const cnt = (k) => (S.cnt && S.cnt[k]) || 0;
+  const minesOpen = () => S.z.filter((z) => z.u).length;
+  const goalRew = (m) => Math.max(500, Math.round(S.rate * 60 * m));
+  const ACH = [];
+  { const A = (id, name, d, t) => ACH.push({ id, name, d, t });
+    [[1e3, 'Erstes Geld'], [1e4, 'Kleinunternehmer'], [1e5, 'Mittelstand'], [1e6, 'Millionär'], [1e7, 'Bergbau-Baron'], [1e8, 'Erz-Magnat'], [1e9, 'Milliardär'], [1e10, 'Rohstoff-Riese'], [1e12, 'Billionär']]
+      .forEach(([v, n]) => A('e' + v, n, 'Insgesamt ' + fmt(v) + ' verdienen', () => S.life >= v));
+    for (let i = 1; i < NZ; i++) A('m' + i, ZN[i].name + '-Mine', 'Die ' + ZN[i].name + '-Mine öffnen', () => S.z[i].u > 0);
+    [[10, 'Erste Lieferung'], [100, 'Spediteur'], [1000, 'Güterbahnhof'], [10000, 'Logistik-König']].forEach(([v, n]) => A('c' + v, n, v + ' Kisten verkaufen', () => cnt('crates') >= v));
+    [[50, 'Hacke in der Hand'], [500, 'Kumpel'], [5000, 'Eiserner Arm']].forEach(([v, n]) => A('h' + v, n, v + '× selbst Erz abbauen', () => cnt('hand') >= v));
+    [[1, 'Erster Auftrag'], [10, 'Zuverlässig'], [50, 'Stammlieferant']].forEach(([v, n]) => A('a' + v, n, v + ' Aufträge erledigen', () => (S.ctr.done | 0) >= v));
+    [[1, 'Krisenmanager'], [10, 'Feuerwehr'], [25, 'Nichts bringt mich aus der Ruhe']].forEach(([v, n]) => A('v' + v, n, v + ' Ereignisse selbst lösen', () => cnt('ev') >= v));
+    [[1, 'Forscher'], [10, 'Tüftler'], [25, 'Professor']].forEach(([v, n]) => A('r' + v, n, v + ' Forschungsstufen', () => rDone() >= v));
+    [[10, 'Bauherr'], [50, 'Ingenieur'], [150, 'Großindustrieller']].forEach(([v, n]) => A('b' + v, n, v + ' Maschinen kaufen oder ausbauen', () => cnt('buy') >= v));
+    A('ipo1', 'An der Börse', 'Den ersten Börsengang machen', () => (S.ipo | 0) >= 1); A('ipo3', 'Serien-Gründer', '3 Börsengänge', () => (S.ipo | 0) >= 3);
+    A('lg', 'Lagerverwalter', 'Das Lagerhaus bauen', () => lvOf(0, 'lager') > 0); A('lgg', 'Goldrichtig', '100 gelagerte Kisten im Goldrausch verkaufen', () => cnt('goldSold') >= 100);
+    A('kw5', 'Volle Energie', 'Kraftwerk auf Stufe 5', () => lvOf(0, 'kw') >= 5); }
+  // Tagesaufgaben: 3 pro Kalendertag, passend zum Spielstand
+  const dayKey = () => new Date().toDateString();
+  function newQuests() {
+    const open = []; for (let i = 0; i < NZ; i++) if (S.z[i].u) open.push(i);
+    const T = [
+      () => ({ k: 'crates', need: 20 + 10 * open.length, txt: (n) => n + ' Kisten verkaufen' }),
+      () => ({ k: 'earn', need: Math.max(3000, Math.round(S.rate * 60 * 15 / 100) * 100), txt: (n) => fmt(n) + ' verdienen' }),
+      () => ({ k: 'hand', need: 40 + 10 * Math.min(4, open.length), txt: (n) => n + '× selbst Erz abbauen' }),
+      () => { const p = open[Math.floor(Math.random() * open.length)]; return { k: 'cr' + p, need: 10 + 2 * open.length, txt: (n) => n + ' ' + ZN[p].name + '-Kisten verkaufen' }; },
+      () => ({ k: 'buy', need: 3, txt: (n) => n + ' Maschinen kaufen oder ausbauen' }),
+    ];
+    if (CTR.built) T.push(() => ({ k: 'ctr', need: 1 + (Math.random() < 0.4 ? 1 : 0), txt: (n) => n + (n > 1 ? ' Aufträge' : ' Auftrag') + ' erledigen' }));
+    if (S.tut >= 9 && open.length >= 2) T.push(() => ({ k: 'ev', need: 1, txt: () => '1 Ereignis selbst lösen' }));
+    const list = [], used = new Set();
+    while (list.length < 3 && used.size < T.length) { const j = Math.floor(Math.random() * T.length); if (used.has(j)) continue; used.add(j); const q = T[j](); if (list.some((o) => o.k === q.k)) continue;
+      list.push({ k: q.k, need: q.need, start: cnt(q.k), t: q.txt(q.need), rew: goalRew(6 + 3 * list.length), done: false }); }
+    S.q = { day: dayKey(), list };
+  }
+  const qProg = (q) => Math.min(q.need, cnt(q.k) - q.start);
+  let goalT = 0, histT = 0, histLife = -1;
+  function stepGoals(dt) {
+    // Einnahmen-Verlauf: jede Spielminute ein Wert
+    if (histLife < 0) histLife = S.life; histT += dt;
+    if (histT >= 60) { histT = 0; S.hist.push(Math.max(0, S.life - histLife)); histLife = S.life; if (S.hist.length > 60) S.hist.shift(); }
+    goalT += dt; if (goalT < 1) return; goalT = 0;
+    if (S.tut >= 5 && (!S.q || S.q.day !== dayKey())) { newQuests(); toast('Neue Tagesaufgaben! Schau ins Menü unter „Ziele“.'); }
+    if (S.q) for (const q of S.q.list) if (!q.done && qProg(q) >= q.need) { q.done = true; S.money += q.rew; sfx('unlock'); toast('Tagesaufgabe erledigt: ' + q.t + ' – +' + fmt(q.rew)); toastT = 4.5;
+      if (S.q.list.every((o) => o.done)) { const b = goalRew(20); S.money += b; setTimeout(() => { toast('Alle 3 Tagesaufgaben geschafft! Bonus +' + fmt(b)); toastT = 4.5; }, 4600); } }
+    const silent = !S.achInit; let first = null;
+    for (const a of ACH) if (!S.ach[a.id] && a.t()) { S.ach[a.id] = Date.now(); if (!silent && !first) first = a; }
+    S.achInit = 1;
+    if (first) { const r = goalRew(3); S.money += r; sfx('fanfare'); toast('Erfolg: ' + first.name + ' – ' + first.d + ' (+' + fmt(r) + ')'); toastT = 4.5; }
+    drawGoalChip();
+  }
+  function drawGoalChip() {
+    const ch = $('goalChip'); if (!ch) return; const on = !!S.q; ch.classList.toggle('hidden', !on); if (!on) return;
+    const d = S.q.list.filter((q) => q.done).length; $('goalT').textContent = d + '/' + S.q.list.length; ch.style.opacity = d === S.q.list.length ? 0.6 : 1;
+  }
+  const bar = (v, mx, col) => `<div style="height:10px;border-radius:5px;background:#eef1e8;overflow:hidden"><div style="height:100%;width:${Math.min(100, (v / Math.max(1e-9, mx)) * 100)}%;background:${col}"></div></div>`;
+  function renderGoals(body) {
+    const got = ACH.filter((a) => S.ach[a.id]).length;
+    let h = '<p class="note" style="margin-top:0"><b>Tagesaufgaben</b> – jeden Tag 3 neue. Wer alle schafft, bekommt einen Bonus.</p>';
+    if (!S.q) h += '<p class="note">Kommt nach dem Tutorial.</p>';
+    else for (const q of S.q.list) { const pr = qProg(q); h += `<div style="margin:8px 0"><div style="display:flex;justify-content:space-between;font-weight:600"><span>${q.done ? '✅ ' : ''}${q.t}</span><span>${q.done ? 'erledigt' : fmt(pr) + ' / ' + fmt(q.need)}</span></div>${bar(pr, q.need, q.done ? '#66bb6a' : '#4fc3f7')}<div class="note" style="margin:2px 0 0">Belohnung ${fmt(q.rew)}</div></div>`; }
+    h += `<p class="note"><b>Erfolge</b> – ${got} / ${ACH.length}</p><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px">`;
+    for (const a of ACH) { const ok = !!S.ach[a.id]; h += `<div style="border-radius:10px;padding:7px 9px;background:${ok ? '#fff6d6' : '#f1f3ed'};border:1px solid ${ok ? '#e8c54a' : '#e2e6dc'};opacity:${ok ? 1 : 0.6}"><b style="font-size:14px">${ok ? '🏆' : '🔒'} ${a.name}</b><div style="font-size:12px;color:#556">${a.d}</div></div>`; }
+    body.innerHTML = h + '</div>';
+  }
+  function renderDash(body) {
+    const H = S.hist, last = H.length ? H[H.length - 1] : 0, avg = H.length ? H.slice(-10).reduce((a, b) => a + b, 0) / Math.min(10, H.length) : 0;
+    let mines = '', tot = 0; for (let i = 0; i < NZ; i++) tot += cnt('v' + i);
+    for (let i = 0; i < NZ; i++) if (S.z[i].u) { const v = cnt('v' + i); mines += `<tr><td>${ZN[i].name}</td><td style="width:45%">${bar(v, tot, '#' + ZN[i].spot.toString(16).padStart(6, '0'))}</td><td>${fmt(v)}</td></tr>`; }
+    body.innerHTML = `<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;text-align:center">
+        <div class="note" style="margin:0"><b style="font-size:20px;color:var(--ink)">${fmt(S.money)}</b><br>Geld</div>
+        <div class="note" style="margin:0"><b style="font-size:20px;color:var(--ink)">${fmt(avg)}</b><br>pro Minute (Ø 10 min)</div>
+        <div class="note" style="margin:0"><b style="font-size:20px;color:var(--ink)">${fmt(S.life)}</b><br>verdient insgesamt</div></div>
+      <p class="note"><b>Einnahmen pro Spielminute</b> (letzte ${H.length} min${H.length ? ', zuletzt ' + fmt(last) : ''})</p><canvas id="dashC" style="width:100%;height:120px;display:block"></canvas>
+      <p class="note"><b>Übersichtskarte</b></p><canvas id="dashM" style="width:100%;height:150px;display:block"></canvas>
+      <p class="note"><b>Verkäufe je Mine</b> (Kisten am Zug und im Lager)</p><table class="st">${mines || '<tr><td>Noch nichts verkauft</td></tr>'}</table>`;
+    const fit = (cv) => { const r = cv.getBoundingClientRect(), d = Math.min(2, devicePixelRatio || 1); cv.width = r.width * d; cv.height = r.height * d; const g = cv.getContext('2d'); g.scale(d, d); return [g, r.width, r.height]; };
+    { const [g, w, h] = fit($('dashC')); g.fillStyle = '#f4f6ef'; g.fillRect(0, 0, w, h); const mx = Math.max(1, ...H), bw = w / 60;
+      H.forEach((v, k) => { const x = w - (H.length - k) * bw, bh = (v / mx) * (h - 18); g.fillStyle = k === H.length - 1 ? '#43a047' : '#81c784'; g.fillRect(x + 1, h - bh, bw - 2, bh); });
+      g.fillStyle = '#556'; g.font = '600 11px Fredoka, sans-serif'; g.fillText('max ' + fmt(mx), 4, 12); if (!H.length) { g.textAlign = 'center'; g.fillText('Der Verlauf füllt sich jede Spielminute.', w / 2, h / 2); } }
+    { const [g, w, h] = fit($('dashM')); g.fillStyle = '#2b2622'; g.fillRect(0, 0, w, h);
+      const lvs = [...new Set([...Array(NZ).keys()].map((i) => LVL(i)))].sort(), rows = lvs.length, rh = (h - 10) / rows;
+      let xs = []; for (let i = 0; i < NZ; i++) xs.push(CX(i)); const x0 = -70, x1 = Math.max(...xs) + 14, X = (x) => 8 + ((x - x0) / (x1 - x0)) * (w - 16);
+      lvs.forEach((lv, r) => { const y = 5 + r * rh; g.fillStyle = 'rgba(255,255,255,.06)'; g.fillRect(4, y, w - 8, rh - 6); g.fillStyle = '#bba'; g.font = '600 10px Fredoka, sans-serif'; g.textAlign = 'left'; g.fillText('Ebene ' + (lv + 1), 8, y + 11);
+        if (lv === 0) { g.fillStyle = '#5a4a3a'; g.fillRect(X(-42), y + 14, X(-13) - X(-42), rh - 22); g.fillStyle = '#ddd'; g.textAlign = 'center'; g.fillText('Halle', (X(-42) + X(-13)) / 2, y + rh / 2 + 4); if (LG2.built) { g.fillStyle = '#4a4036'; g.fillRect(X(-68), y + 14, X(-43) - X(-68), rh - 22); g.fillStyle = '#ddd'; g.fillText('Lager', (X(-68) + X(-43)) / 2, y + rh / 2 + 4); } }
+        for (let i = 0; i < NZ; i++) if (LVL(i) === lv) { const a = X(CX(i) - 11), b = X(CX(i) + 11), on = S.z[i].u;
+          g.fillStyle = on ? '#' + ZN[i].spot.toString(16).padStart(6, '0') : '#444'; g.globalAlpha = on ? 0.85 : 0.5; g.fillRect(a, y + 14, b - a - 2, rh - 22); g.globalAlpha = 1;
+          g.fillStyle = on ? '#fff' : '#999'; g.textAlign = 'center'; g.fillText(on ? ZN[i].name : '🔒', (a + b) / 2, y + rh / 2 + 4); }
+        if (P.lv === lv) { g.fillStyle = '#ffeb3b'; g.beginPath(); g.arc(X(P.x), y + rh - 12, 5, 0, 7); g.fill(); g.strokeStyle = '#000'; g.stroke(); } }); }
+  }
   function openPanel(t) { tab = t || tab; uiOpen = true; joy.id = null; $('panel').classList.remove('hidden'); renderPanel(); }
   function closePanel() { uiOpen = false; $('panel').classList.add('hidden'); P.walkedOff = true; }
   $('menuBtn').onclick = () => { audioOn(); openPanel(); };
   $('powChip').onclick = () => { audioOn(); openPanel('strom'); };
+  $('goalChip').onclick = () => { audioOn(); openPanel('goal'); };
   $('pclose').onclick = closePanel;
   $('panel').addEventListener('pointerdown', (e) => { if (e.target === $('panel')) closePanel(); });
   $('ptabs').onclick = (e) => { const b = e.target.closest('button'); if (b) { tab = b.dataset.t; renderPanel(); } };
-  const TT = { up: 'Büro', strom: 'Strom', st: 'Statistik', ipo: 'Börsengang', opt: 'Einstellungen', dev: 'Dev-Modus' };
+  const TT = { dash: 'Firma', goal: 'Ziele', up: 'Büro', strom: 'Strom', st: 'Statistik', ipo: 'Börsengang', opt: 'Einstellungen', dev: 'Dev-Modus' };
   function renderPanel() {
     document.querySelectorAll('#ptabs button').forEach((b) => b.classList.toggle('on', b.dataset.t === tab));
     $('ptitle').textContent = TT[tab]; const body = $('pbody');
     if (tab === 'dev') return renderDev();
+    if (tab === 'goal') return renderGoals(body);
+    if (tab === 'dash') return renderDash(body);
     if (tab === 'up') {
       body.innerHTML = `<p class="note" style="margin-top:0">Maschinen baust und verbesserst du direkt in den Minen auf den Feldern davor. Hier im Büro gibt es Ausrüstung für dich.</p>` + UPS.map((u) => { const l = U(u.k), mx = l >= u.max, c = upCost(u);
         return `<div class="up"><div class="ic" style="background:${UPCOL[u.k]}">${svgI(u.icon)}</div><div class="tx"><b>${u.name}</b><span class="lv">Stufe ${l}${mx ? ' (max)' : ''}</span><div class="d">${mx ? 'Voll ausgebaut' : u.d(l)}</div></div><button class="buy" data-u="${u.k}" type="button" ${mx || S.money < c ? 'disabled' : ''}>${mx ? 'MAX' : '<i class="coin"></i>' + fmt(c)}</button></div>`; }).join('');
@@ -1715,7 +1811,7 @@
     on('dvOff', () => { closePanel(); const r = S.rate; S.rate = Math.max(S.rate, 20); offline(Date.now() - 3 * 3600e3, true); S.rate = r; });
     on('dvReset', () => { if (!confirm('Test-Spielstand löschen?')) return; reloading = true; try { localStorage.removeItem(KEY.dev); } catch (e) {} location.reload(); });
   }
-  function doIpo() { const keep = { life: S.life, aktien: Math.max(S.aktien, aktTotal()), up: S.up, ipo: S.ipo, tips: S.tips, res: S.res }; xp(60); S = fresh(keep); P.lv = 0; P.x = L.spawn[0]; P.z = L.spawn[1]; for (const r of R) { r.belt = []; r.rut = []; r.lore.load = {}; r.lore.cr = []; r.dq = []; for (const k in r.mach) if (r.mach[k].a) r.mach[k].a.n = 0; } CR[0] = []; CR[1] = []; CR[2] = []; LIFT.q = []; LIFT.up = []; FLYC.length = 0; MAIL.length = 0; CTR.rack[0] = []; CTR.rack[1] = []; CTR.carry.length = 0; CTR.slide.length = 0; for (const f of LG2.fl) f.load = null; for (const k in PAYP) PAYP[k].acc = 0; saveLocal(); saveCloud(); reloading = true; location.reload(); }
+  function doIpo() { const keep = { life: S.life, aktien: Math.max(S.aktien, aktTotal()), up: S.up, ipo: S.ipo, tips: S.tips, res: S.res, ach: S.ach, q: S.q, cnt: S.cnt, achInit: S.achInit }; xp(60); S = fresh(keep); P.lv = 0; P.x = L.spawn[0]; P.z = L.spawn[1]; for (const r of R) { r.belt = []; r.rut = []; r.lore.load = {}; r.lore.cr = []; r.dq = []; for (const k in r.mach) if (r.mach[k].a) r.mach[k].a.n = 0; } CR[0] = []; CR[1] = []; CR[2] = []; LIFT.q = []; LIFT.up = []; FLYC.length = 0; MAIL.length = 0; CTR.rack[0] = []; CTR.rack[1] = []; CTR.carry.length = 0; CTR.slide.length = 0; for (const f of LG2.fl) f.load = null; for (const k in PAYP) PAYP[k].acc = 0; saveLocal(); saveCloud(); reloading = true; location.reload(); }
 
   // ---------- Speichern ----------
   function snapshot() {
@@ -1761,6 +1857,9 @@
     { let back = 0; base.z.forEach((z, i) => { const l = z.lv.sp | 0; for (let n = 1; n <= l; n++) back += 700 * ZN[i].F * Math.pow(3, n - 1); back += z.paid.sp || 0; delete z.lv.sp; delete z.paid.sp; delete z.sp; });
       if (back > 0) { base.money += back; pendingToast = 'Die Sondergebäude wurden entfernt – ' + fmt(back) + ' zurückerstattet.'; } }
     if (!(base.z[0].lv.ctr > 0)) base.ctr.cur = null;
+    // 3.0: Zähler, Erfolge, Tagesaufgaben, Verlauf (alte Stände bekommen ihre schon erreichten Erfolge still nachgetragen)
+    base.cnt = sv.cnt && typeof sv.cnt === 'object' ? sv.cnt : {}; base.ach = sv.ach && typeof sv.ach === 'object' ? sv.ach : {};
+    base.q = sv.q && typeof sv.q === 'object' && Array.isArray(sv.q.list) ? sv.q : null; base.hist = Array.isArray(sv.hist) ? sv.hist.slice(-60) : []; base.achInit = sv.achInit ? 1 : 0;
     { const used = new Set(); base.lager = (Array.isArray(sv.lager) ? sv.lager : []).filter((c) => c && Number.isInteger(c.p) && c.p >= 0 && c.p < NZ && c.n > 0).slice(0, TM.LAGERSLOTS.length).map((c) => ({ p: c.p, n: +c.n, a: Math.max(0, Math.min(+c.n, +c.a || 0)), s: Number.isInteger(c.s) && c.s >= 0 && c.s < TM.LAGERSLOTS.length && !used.has(c.s) ? (used.add(c.s), c.s) : -1 }));
       for (const c of base.lager) if (c.s < 0) { let k = 0; while (used.has(k)) k++; c.s = k; used.add(k); } }
     return base;
@@ -1836,6 +1935,7 @@
       stepMail(dt);
       stepCtr(dt);
       stepLager(dt);
+      stepGoals(dt);
       stepEvents(dt);
       simT += dt;
     }
