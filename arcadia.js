@@ -5,6 +5,13 @@
   const LS = window.localStorage;
   const get = (k, d) => { try { const v = LS.getItem(k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } };
   const put = (k, v) => { try { LS.setItem(k, JSON.stringify(v)); } catch (e) {} };
+  // Saison 3: einmaliger Reset aller Rekorde und Spielstände auf diesem Gerät (Konto, Name und Einstellungen bleiben)
+  const SEASON = 3;
+  if (get('arcadia.season', 0) !== SEASON) {
+    const RESET = /^(snake\.rec\.[a-z]+$|snake\.park$|(flug|dino|block|fruit|stack|up|vier|ttt|sol|zombie2|zcoop2|tycoon2)\.rec$|(sol|vier|ttt)\.stats$|zombie\.(xp|stars|research)$|tycoon2\.(save|local|dev)$|arcadia\.(sent|cloudAt)$)/;
+    try { const ks = []; for (let i = 0; i < LS.length; i++) { const k = LS.key(i); if (k && RESET.test(k)) ks.push(k); } ks.forEach((k) => LS.removeItem(k)); } catch (e) {}
+    put('arcadia.season', SEASON);
+  }
 
   const SNAKE_MODES = [['classic', 'Klassisch'], ['wrap', 'Ohne Wände'], ['walls', 'Hindernisse'], ['portal', 'Portale'], ['poison', 'Gift'], ['turbo', 'Turbo'],
     ['time', 'Zeitrennen'], ['mirror', 'Spiegel'], ['dark', 'Dunkel'], ['flee', 'Fluchtäpfel'], ['hunger', 'Hunger'], ['zone', 'Zone'], ['chaos', 'Chaos']];
@@ -71,7 +78,7 @@
       }
       if (!Object.keys(todo).length) return {};
       if (!A.code) return {}; // ohne Konto bleiben Rekorde nur auf diesem Gerät
-      const j = await api({ action: 'submit', code: A.code, scores: todo });
+      const j = await api({ action: 'submit', code: A.code, scores: todo, season: SEASON });
       const now = get('arcadia.sent', {});
       for (const b of j.ok || []) now[b] = todo[b];
       put('arcadia.sent', now);
@@ -185,7 +192,7 @@
     if (!A.code) return;
     if (cloudBusy) return cloudBusy;
     cloudBusy = (async () => {
-      const j = await api({ action: 'save', code: A.code, data: collect() });
+      const j = await api({ action: 'save', code: A.code, data: collect(), season: SEASON });
       if (j.data) apply(j.data);
       put('arcadia.cloudAt', Date.now());
     })().finally(() => { cloudBusy = null; });

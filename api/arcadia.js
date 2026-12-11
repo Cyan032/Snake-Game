@@ -24,7 +24,10 @@ const BOARDS = {
   sol: { low: true, min: 30, max: 36000 },
 };
 // Bestenlisten der Version 2: nur noch Rekorde aus dem Rekord-Modus (die alten Listen bleiben unbenutzt liegen)
-const LB = 'lb2:';
+const LB = 'lb3:';
+// Saison 3 (Reset aller Rekorde und Spielstände): neue Ranglisten und neues Speicherfeld, die alten Daten bleiben unbenutzt liegen.
+// Alte Browser-Skripte ohne season: 3 dürfen weder speichern noch Rekorde melden.
+const SEASON = 3, SAVEF = 'save3';
 
 const BAD = ['arsch', 'fick', 'fuck', 'hure', 'nazi', 'hitler', 'nigg', 'neger', 'schwuchtel', 'fotze', 'wichs', 'bitch', 'cunt', 'dick', 'penis', 'vagina', 'sex', 'porn', 'kanake', 'spast', 'missgeburt', 'shit', 'scheiss', 'scheiß', 'hurensohn', 'whore', 'slut', 'faggot', 'retard', 'kkk', 'heil'];
 
@@ -208,12 +211,13 @@ module.exports = async (req, res) => {
       const incoming = b.data && typeof b.data === 'object' ? b.data : {};
       if (JSON.stringify(incoming).length > 60000) return send(413, { error: 'Spielstand zu groß.' });
       if (await limited('rlsave:' + uid, 20, 60)) return send(429, { error: 'Zu oft gespeichert.' });
-      const [raw] = await redis([['HGET', 'u:' + uid, 'save']]);
+      if (b.season !== SEASON) return send(200, { data: {} });
+      const [raw] = await redis([['HGET', 'u:' + uid, SAVEF]]);
       let stored = {}; try { stored = JSON.parse(raw || '{}'); } catch (e) {}
       const merged = {};
       for (const k of new Set([...Object.keys(stored), ...Object.keys(incoming)])) if (SAVE_RX.test(k)) merged[k] = mergeVal(k, stored[k], incoming[k]);
       const out = JSON.stringify(merged);
-      if (out !== raw) await redis([['HSET', 'u:' + uid, 'save', out]]);
+      if (out !== raw) await redis([['HSET', 'u:' + uid, SAVEF, out]]);
       return send(200, { data: merged });
     }
     if (action === 'xp') {
@@ -226,6 +230,7 @@ module.exports = async (req, res) => {
     }
     if (action === 'submit') {
       // mehrere Rekorde auf einmal: { scores: { board: wert } }
+      if (b.season !== SEASON) return send(200, { ok: [] });
       const s = b.scores || {}, cmds = [], done = [];
       for (const [board, raw] of Object.entries(s).slice(0, 25)) {
         const cfg = BOARDS[board], v = Number(raw);
