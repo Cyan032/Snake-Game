@@ -24,8 +24,9 @@ const BOARDS = {
   sol: { low: true, min: 30, max: 36000 },
 };
 // Bestenlisten der Version 2: nur noch Rekorde aus dem Rekord-Modus (die alten Listen bleiben unbenutzt liegen)
-const LB = 'lb3:';
-// Saison 3 (Reset aller Rekorde und Spielstände): neue Ranglisten und neues Speicherfeld, die alten Daten bleiben unbenutzt liegen.
+const LB = 'lb2:';
+// Saison 3 sollte nur den Erz-Tycoon-Rekord betreffen: Die Ranglisten laufen wieder unter lb2:, einmalig werden die
+// Einträge der kurzen lb3:-Zeit dazugemischt (bester Wert gewinnt). Erz-Tycoon zählt in der neuen Liste tycoon3.
 // Alte Browser-Skripte ohne season: 3 dürfen weder speichern noch Rekorde melden.
 const SEASON = 3, SAVEF = 'save3';
 
@@ -123,6 +124,9 @@ module.exports = async (req, res) => {
   };
   if (!URL_ || !TOKEN) return send(503, { error: 'Datenbank ist nicht verbunden.' });
   try {
+    // einmalig: Rekorde aus lb3: zurück in die alten Listen mischen
+    const [mig] = await redis([['SET', 'mig:lb3to2', '1', 'NX']]);
+    if (mig === 'OK') await redis(Object.keys(BOARDS).map((k) => ['ZUNIONSTORE', 'lb2:' + k, 2, 'lb2:' + k, 'lb3:' + k, 'AGGREGATE', BOARDS[k].low ? 'MIN' : 'MAX']));
     // ---------- Lesen: Top 10 (wird 60 s im Vercel-Cache gehalten, spart Datenbank-Befehle) ----------
     if (req.method === 'GET') {
       const q = new URL(req.url, 'http://x').searchParams;
@@ -212,8 +216,10 @@ module.exports = async (req, res) => {
       if (JSON.stringify(incoming).length > 60000) return send(413, { error: 'Spielstand zu groß.' });
       if (await limited('rlsave:' + uid, 20, 60)) return send(429, { error: 'Zu oft gespeichert.' });
       if (b.season !== SEASON) return send(200, { data: {} });
-      const [raw] = await redis([['HGET', 'u:' + uid, SAVEF]]);
-      let stored = {}; try { stored = JSON.parse(raw || '{}'); } catch (e) {}
+      // alter Cloud-Stand (vor Saison 3) und neuer werden zusammengeführt, damit nichts außer dem Erz-Tycoon-Rekord verloren geht
+      const [old, raw] = await redis([['HGET', 'u:' + uid, 'save'], ['HGET', 'u:' + uid, SAVEF]]);
+      let stored = {}, prev = {}; try { stored = JSON.parse(raw || '{}'); } catch (e) {} try { prev = JSON.parse(old || '{}'); } catch (e) {}
+      for (const k of Object.keys(prev)) if (SAVE_RX.test(k)) stored[k] = mergeVal(k, prev[k], stored[k]);
       const merged = {};
       for (const k of new Set([...Object.keys(stored), ...Object.keys(incoming)])) if (SAVE_RX.test(k)) merged[k] = mergeVal(k, stored[k], incoming[k]);
       const out = JSON.stringify(merged);
