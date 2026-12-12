@@ -59,7 +59,7 @@
     s.push({ k: 'rb', kind: 'robot', name: 'Wartungs-Roboter', icon: 'robot', base: 800, max: 5, pad: [2.2, 3.6] });
     // 3.1 (vorerst nur im Dev-Modus): Vorarbeiter je Mine, Schmelze und Fabrik in der Halle
     if (dev && i < 5) s.push({ k: 'vf', kind: 'fore', name: 'Vorarbeiter', icon: 'robot', base: 600, max: 5, pad: [5.4, 3.6] });
-    if (dev) s.push({ k: 'f1', kind: 'fac', idx: 0, name: 'Schmelze', icon: 'factory', base: 2500, max: 5, pad: [-3.0, 2.6] }, { k: 'f2', kind: 'fac', idx: 1, name: 'Fabrik', icon: 'factory', base: 10000, max: 5, pad: [0.4, 2.6] });
+    if (dev) s.push({ k: 'f1', kind: 'fac', idx: 0, name: 'Schmelze', icon: 'factory', base: 2500, max: 5, pad: [-3.0, 2.6] }, { k: 'f2', kind: 'fac', idx: 1, name: 'Fabrik', icon: 'factory', base: 10000, max: 5, pad: [-0.6, 2.6] });
     s.push({ k: 'hb', kind: 'hb', name: i === 0 ? 'Hauptband + Bahnhof' : 'Hauptband', icon: 'train', base: 2500, max: i === 0 ? 5 : 1, g: i === 0 ? 20 : 3, pad: [-2.6, 6.0] });
     if (i === 4) s.push({ k: 'gate', kind: 'lift', name: 'Aufzug zur Ebene 2', icon: 'lift', max: 1, pad: L.gate });
     else if (i !== 7) s.push({ k: 'gate', kind: 'gate', name: 'Tor: ' + ZN[i + 1].name, icon: 'unlock', max: 1, pad: L.gate, dot: ZN[i + 1].spot });
@@ -247,7 +247,7 @@
     if (key === 'ctr') { buildCtr(); return null; }
     if (key === 'sm' || key === 'fab') { buildProc(key === 'fab' ? 1 : 0, l); return null; }
     if (key === 'f1' || key === 'f2') { const j = key === 'f2' ? 1 : 0, [x, z] = W(i, FX[j], FZ); buildFacLine(i); const e = mEntry(i, key, 'fac', x, z, 1.25, place(M.proc(j, l), x, z, P0)); e.m.g.scale.setScalar(0.85); return e; }
-    if (key === 'vf') { const [x, z] = W(i, -4.6, -2.4); const m = place(M.foreman(), x, z, P0); return mEntry(i, key, 'fore', x, z, 0.4, m); }
+    if (key === 'vf') { const [x, z] = W(i, -3.4, -2.6); const m = place(M.foreman(), x, z, P0); return mEntry(i, key, 'fore', x, z, 0.4, m); }
     if (key === 'lager') { buildLager(l); return null; }
     return null;
   }
@@ -1299,7 +1299,7 @@
     r.fac = { a: [], q: [[], []], pk: [0, 0, 0], pkT: 0, b: [], wait: false, pkM: pk, sw: { lev, top, L2, key: '' } }; drawFacSwitch(r);
   }
   // Schalter-Stellung je Mine: 0 Aus (alles direkt zur Rampe), 1 nur Barren, 2 Produkte (Schmelze und Fabrik)
-  const SWX = -7.8, SWZ = 0.0, FMN = ['AUS', 'BARREN', 'PRODUKTE'], FMC = ['#e57373', '#ffcc80', '#7fb2ff'];
+  const SWX = -7.5, SWZ = 0.0, FMN = ['AUS', 'BARREN', 'PRODUKTE'], FMC = ['#e57373', '#ffcc80', '#7fb2ff'];
   const fMode = (i) => (S.z[i].fm == null ? 2 : S.z[i].fm);
   function drawFacSwitch(r) {
     const W2 = r.fac && r.fac.sw; if (!W2) return; const m = Math.min(fMode(r.i), lvOf(r.i, 'f2') > 0 ? 2 : 1), key = m + '|' + lvOf(r.i, 'f2'); if (W2.key === key) return; W2.key = key;
