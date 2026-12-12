@@ -29,6 +29,9 @@
   ZN.forEach((z) => { z.oreItem = z.spot; z.oreGlow = z.shine ? new T3.Color(z.spot).multiplyScalar(0.45).getHex() : 0; });
   const NZ = ZN.length, ZW = 26, LZ = [0, 70];
   const LVL = (i) => (i < 5 ? 0 : 1), CX = (i) => i * ZW, CZ = (i) => LZ[LVL(i)];
+  // Minen-Aufgabe: so viele Produkte der Mine müssen verkauft sein, bevor ihr Tor (bzw. Aufzug) gekauft werden kann – nach jedem Börsengang neu
+  const MTASK = [100, 250, 400, 600, 900, 1300, 1800];
+  const mSold = (i) => S.z[i].sold || 0, mTaskOk = (i) => i >= MTASK.length || mSold(i) >= MTASK[i];
   const GATE = { 0: 900, 1: 2e4, 2: 2.6e5, 3: 3.2e6, 4: 4e7, 5: 5.5e8, 6: 7.5e9 };
   // feste Orte in jeder Mine (lokal zur Minenmitte)
   const L = {
@@ -353,7 +356,15 @@
   function drawPad(rec) {
     const { i, sl } = rec, zs = S.z[i], cur = sl.kind === 'gate' || sl.kind === 'lift' ? 0 : lvOf(i, sl.k), nx = cur + 1, up = cur > 0;
     const cost = slotCost(i, sl, nx), paid = zs.paid[sl.k] || 0, f = Math.min(1, paid / cost), ok = S.money + paid >= cost;
-    const key = Math.round(f * 50) + '|' + ok + '|' + nx; if (rec.key === key) return; rec.key = key;
+    const gt = (sl.kind === 'gate' || sl.kind === 'lift') && !mTaskOk(i);
+    const key = Math.round(f * 50) + '|' + ok + '|' + nx + '|' + (gt ? mSold(i) : -1); if (rec.key === key) return; rec.key = key;
+    if (gt) { // Tor noch gesperrt: Fortschritt der Minen-Aufgabe statt Preis
+      const g = rec.L.g, w = 256, h = 256, q = Math.min(1, mSold(i) / MTASK[i]); g.clearRect(0, 0, w, h);
+      g.fillStyle = 'rgba(30,30,30,.45)'; rrect(g, 12, 12, w - 24, h - 24, 34); g.fill(); g.setLineDash([22, 14]); g.lineWidth = 9; g.strokeStyle = 'rgba(255,202,40,.85)'; rrect(g, 12, 12, w - 24, h - 24, 34); g.stroke(); g.setLineDash([]);
+      paintIcon(g, 'lock', w / 2, 62, 58, '#ffca28', 2.6); g.textAlign = 'center'; g.fillStyle = '#fff'; g.font = '700 26px Fredoka, sans-serif'; g.fillText('Minen-Aufgabe', w / 2, 122);
+      g.font = '600 22px Fredoka, sans-serif'; g.fillStyle = '#f3e3c3'; let t = ZN[i].prod + ' verkaufen', fs = 22; while (g.measureText(t).width > w - 40 && --fs > 14) g.font = '600 ' + fs + 'px Fredoka, sans-serif'; g.fillText(t, w / 2, 154);
+      g.fillStyle = 'rgba(255,255,255,.2)'; rrect(g, 40, 172, w - 80, 18, 9); g.fill(); g.fillStyle = '#ffca28'; rrect(g, 40, 172, Math.max(18, (w - 80) * q), 18, 9); g.fill();
+      g.font = '700 30px Fredoka, sans-serif'; g.fillStyle = '#ffe082'; g.fillText(fmt(mSold(i)) + ' / ' + fmt(MTASK[i]), w / 2, 224); rec.L.tex.needsUpdate = true; return; }
     const g = rec.L.g, w = 256, h = 256; g.clearRect(0, 0, w, h);
     g.fillStyle = up ? 'rgba(40,90,160,.32)' : 'rgba(255,255,255,.18)'; rrect(g, 12, 12, w - 24, h - 24, 34); g.fill();
     if (f > 0) { g.save(); rrect(g, 12, 12, w - 24, h - 24, 34); g.clip(); g.fillStyle = 'rgba(80,200,90,.55)'; g.fillRect(12, 12 + (h - 24) * (1 - f), w - 24, (h - 24) * f); g.restore(); }
@@ -502,8 +513,9 @@
   function stepPads(i, dt) {
     const r = R[i], zs = S.z[i];
     for (const k in r.pads) {
-      const rec = r.pads[k], sl = rec.sl; if (Math.abs(P.x - rec.x) > rec.sz / 2 + 0.05 || Math.abs(P.z - rec.z) > rec.sz / 2 + 0.05) { rec.dw = 0; continue; }
+      const rec = r.pads[k], sl = rec.sl; if (Math.abs(P.x - rec.x) > rec.sz / 2 + 0.05 || Math.abs(P.z - rec.z) > rec.sz / 2 + 0.05) { rec.dw = 0; rec.told = false; continue; }
       if (maxed(i, sl)) continue; // Feld verschwindet erst beim nächsten Abgleich – nichts mehr bezahlen
+      if ((sl.kind === 'gate' || sl.kind === 'lift') && !mTaskOk(i)) { if (!rec.told) { rec.told = true; toast('Erst die Minen-Aufgabe schaffen: ' + fmt(mSold(i)) + ' / ' + fmt(MTASK[i]) + ' ' + ZN[i].prod + ' verkaufen.'); toastT = 4; } continue; }
       rec.dw = (rec.dw || 0) + dt; if (rec.dw < 0.3 || (DBG && window.__botNoPad)) continue;
       const cur = sl.kind === 'gate' || sl.kind === 'lift' ? 0 : lvOf(i, sl.k), cost = slotCost(i, sl, cur + 1), paid = zs.paid[k] || 0, left = cost - paid;
       if (S.money > 0 && left > 0) { const pay = devInf ? left : Math.min(S.money, left, Math.max(cost * dt / 1.3, 30 * dt)); S.money -= pay; zs.paid[k] = paid + pay; payT += dt; if (payT > 0.09) { payT = 0; sfx('pay'); } }
@@ -658,7 +670,7 @@
       if (tot === 0) lo.idle += dt;
       if (have >= LORECAP || (have > 0 && lo.idle > 2.2)) {
         let v = 0, va = 0; for (const p in lo.load) { const pv = ZN[+p.slice(1)].val * priceM() * lo.load[p]; v += pv; if (p === 'p' + r.i && lo.load[p] > 0) va += pv * Math.min(1, lo.loadA / lo.load[p]); }
-        for (const p in lo.load) ctrNote(+p.slice(1), lo.load[p]); zs.cash += v; sold(v, false); autoAcc += va; lo.load = {}; lo.loadA = 0; lo.st = 'out'; lo.t = 0; if (r.lv === P.lv && Math.abs(r.cx - P.x) < 30) sfxAt('truck', lo.x, r.cz + L.loreZ);
+        for (const p in lo.load) { ctrNote(+p.slice(1), lo.load[p]); const zj = S.z[+p.slice(1)]; zj.sold = (zj.sold || 0) + lo.load[p]; } zs.cash += v; sold(v, false); autoAcc += va; lo.load = {}; lo.loadA = 0; lo.st = 'out'; lo.t = 0; if (r.lv === P.lv && Math.abs(r.cx - P.x) < 30) sfxAt('truck', lo.x, r.cz + L.loreZ);
       }
     } else if (lo.st === 'out') { lo.t += dt; lo.x = lo.home + Math.min(2.5, lo.t) * 9; if (lo.t > 2.5) { lo.st = 'back'; lo.t = 0; } }
     else { lo.t += dt; lo.x = lo.home + Math.max(0, 2.5 - lo.t) * 9; if (lo.t > 2.5) { lo.st = 'home'; lo.t = 0; lo.x = lo.home; lo.idle = 0; } }
@@ -720,7 +732,7 @@
   const HOCH = { built: false, m: null, tower: null, shaft: null, act: 9 };
   // Erlös-Anzeigen; Kran und Schacht schicken ihre Summe als Rohrpost zum Kassierer, der bucht sie
   const PAYP = { lager: { x: -66.5, y: 3.2, z: -2.8, acc: 0, t: 0, mail: 'station' }, crane: { x: -34.5, y: 3, z: 8.6, acc: 0, t: 0, mail: 'station' }, shaft: { x: SHX, y: HY + 1.7, z: HZ, acc: 0, t: 0, mail: 'shaft' }, buero: { x: 6.8, y: 3.1, z: 6.2, acc: 0, t: 0 } };
-  function sellCrate(c, where) { const val = crateVal(c) * (where === 'lager' ? MKT.v : 1); cntAdd('crates'); cntAdd('cr' + c.p); cntAdd('v' + c.p, val); if (where === 'lager' && evOn('gold')) cntAdd('goldSold'); sold(val, false); autoAcc += c.n > 0 ? val * (c.a / c.n) : 0; PAYP[where].acc += val; BAHN.c++; if (where === 'crane') BAHN.last = 0; else HOCH.act = 0; }
+  function sellCrate(c, where) { const val = crateVal(c) * (where === 'lager' ? MKT.v : 1); cntAdd('crates'); cntAdd('cr' + c.p); S.z[c.p].sold = (S.z[c.p].sold || 0) + c.n; cntAdd('v' + c.p, val); if (where === 'lager' && evOn('gold')) cntAdd('goldSold'); sold(val, false); autoAcc += c.n > 0 ? val * (c.a / c.n) : 0; PAYP[where].acc += val; BAHN.c++; if (where === 'crane') BAHN.last = 0; else HOCH.act = 0; }
   function buildHoch() {
     if (HOCH.built) return; HOCH.built = true;
     HOCH.m = M.hochband(HX1 - HX0, HCOLS.map((x) => x - HX0), HY); HOCH.m.position.set(HX0, 0, HZ); LG[0].add(HOCH.m);
