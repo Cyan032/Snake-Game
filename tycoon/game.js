@@ -1271,15 +1271,29 @@
   const foreWage = (i) => Math.round(6 * ZN[i].F * lvOf(i, 'vf'));
   function stepForemen(dt) {
     if (!dev) return;
-    for (let i = 0; i < 5; i++) { const l = lvOf(i, 'vf'), e = R[i].mach.vf; if (!l || !e || !S.z[i].u) continue;
+    for (let i = 0; i < 5; i++) { const l = lvOf(i, 'vf'), e = R[i].mach.vf, r = R[i]; if (!l || !e || !S.z[i].u) continue;
       const zs = S.z[i], pay = foreWage(i) * dt / 60; if (S.money < pay) { e.work = false; continue; } S.money -= pay;
-      e.acc = (e.acc || 0) + dt * 0.8 * l; let did = false;
-      while (e.acc >= 1) { e.acc -= 1; let k = -1; for (let q = 0; q < 6; q++) if (zs.hop[q] > 0 && (k < 0 || zs.hop[q] > zs.hop[k])) k = q;
-        if (k >= 0 && zs.inA + zs.inP < 40) { zs.hop[k]--; zs.inP++; did = true; }
-        else if (zs.outA + zs.outP > 0 && dockTotal(zs) < 160) { if (zs.outP > 0) zs.outP--; else zs.outA--; zs.dk['p' + i] = (zs.dk['p' + i] || 0) + 1; did = true; }
-        else { e.acc = 0; break; } }
-      if (did) e.workT = 0.6; e.work = (e.workT = Math.max(0, (e.workT || 0) - dt)) > 0; }
+      // er läuft wirklich: Erz vom Trichter der Abbau-Maschine zum Ofen-Trichter, Produkte von der Palette zur Rampe
+      const w = e.fw || (e.fw = { x: -3.4, z: -2.6, ph: 'idle', load: 0, t: 0 }), cap = 3 * l, sp = (2.4 + 0.3 * l) * dt;
+      if (w.ph === 'idle') { w.t -= dt; if (w.t > 0) { e.work = false; continue; } w.t = 0.4;
+        let k = -1; for (let q = 0; q < 6; q++) if (zs.hop[q] > 0 && (k < 0 || zs.hop[q] > zs.hop[k])) k = q;
+        if (k >= 0 && zs.inA + zs.inP < 40) Object.assign(w, { ph: 'src', job: 'ore', k, tx: L.rock[k], tz: L.hopZ + 1.0 });
+        else if (zs.outA + zs.outP > 0 && dockTotal(zs) < 160) Object.assign(w, { ph: 'src', job: 'pal', tx: L.pal[0], tz: L.pal[1] + 0.9 });
+        else if (Math.hypot(w.x + 3.4, w.z + 2.6) > 0.2) Object.assign(w, { ph: 'home', tx: -3.4, tz: -2.6 }); }
+      if (w.ph !== 'idle') { const dx = w.tx - w.x, dz = w.tz - w.z, d = Math.hypot(dx, dz);
+        if (d > sp) { w.x += dx / d * sp; w.z += dz / d * sp; w.ang = Math.atan2(dx, dz); }
+        else { w.x = w.tx; w.z = w.tz;
+          if (w.ph === 'src') { if (w.job === 'ore') { const n = Math.min(cap, zs.hop[w.k] | 0); zs.hop[w.k] -= n; w.load = n; Object.assign(w, { tx: L.trich[0], tz: L.trich[1] + 0.8 }); }
+            else { const n = Math.min(cap, zs.outA + zs.outP), na = Math.min(n, zs.outA); zs.outA -= na; zs.outP -= n - na; w.load = n; Object.assign(w, { tx: L.dock[0] + 1.2, tz: L.dock[1] }); }
+            w.ph = w.load > 0 ? 'dst' : 'idle'; if (w.load) sfxAt('drop', r.cx + w.x, r.cz + w.z, 0.4); }
+          else if (w.ph === 'dst') { if (w.job === 'ore') zs.inP += w.load; else zs.dk['p' + i] = (zs.dk['p' + i] || 0) + w.load; w.load = 0; w.ph = 'idle'; sfxAt('drop', r.cx + w.x, r.cz + w.z, 0.4); }
+          else w.ph = 'idle'; } }
+      e.work = w.ph !== 'idle'; e.x = r.cx + w.x; e.z = r.cz + w.z; e.r = 0;
+      const g = e.m.g; g.position.set(e.x, 0, e.z); if (w.ang != null) g.rotation.y += ((((w.ang - g.rotation.y + Math.PI * 3) % (Math.PI * 2)) - Math.PI) * Math.min(1, dt * 10)); }
   }
+  function renderForemen() { if (!dev) return; for (let i = 0; i < 5; i++) { const e = R[i].mach.vf, w = e && e.fw; if (!w || !w.load || R[i].lv !== P.lv) continue;
+    const k = w.job === 'ore' ? 'o' + i : 'p' + i, a = e.m.g.rotation.y, n = Math.min(4, Math.ceil(w.load / 3)); for (let q = 0; q < n; q++) items.add(k, e.x + Math.sin(a) * 0.35, 0.95 + q * TM.itemH(k), e.z + Math.cos(a) * 0.35, a); } }
+
 
   // ---------- 3.2 Fabrikstraße je Mine (nur Dev): Weiche an der Rutsche → Band durch Schmelze und Fabrik → Packstation → Band aufs Hauptband ----------
   const FZ = 0.9, FA0 = -10.6, FA1 = 7.4, FX = [-3.0, 0.6], FBX = 8.0, FBZ1 = 7.3, FV = 1.4;
@@ -2192,6 +2206,7 @@
     renderCtr(dt, now);
     renderLager(dt, now);
     renderProc(dt, now);
+    renderForemen();
     { const e = EV.cur; if (e && e.m && e.lv === P.lv) { const m = e.m; if (e.k === 'gas') m.st.work = e.done || e.fix > 0; else if (e.k === 'inv') { m.st.work = e.done; if (!e.done) m.g.rotation.y += ((((Math.atan2(P.x - e.x, P.z - e.z) - m.g.rotation.y + Math.PI * 3) % (Math.PI * 2)) - Math.PI) * Math.min(1, dt * 5)); } TM.animate(m, dt, now); } }
     // Geldpakete im Rohrpost-Netz
     for (const m of MAIL) { const pa = pathOf(m.key); for (let b = 0; b < m.n; b++) { const d = m.d - b * 0.42; if (d < 0 || d >= pa.len) continue; const q = pathPos(pa, d); if (q && q.lv === P.lv && Math.abs(q.x - camT.x) < 36) items.add('cash', q.x, q.y, q.z, q.ry, 0.55); } }
