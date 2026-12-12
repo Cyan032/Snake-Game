@@ -76,6 +76,7 @@
     L.armX.forEach((x, k) => s.push({ k: 'a' + k, kind: 'arm', idx: k, name: 'Greifarm ' + (k + 1), icon: 'arm', base: 150 * Math.pow(1.6, k), max: 5, pad: [x, -1.0] }));
     s.push({ k: 'o1', kind: 'oven', idx: 0, name: ZN[i].mach, icon: 'factory', base: 150, max: 5, pad: [-5.6, -1.0] });
     if (i === 0) s.push({ k: 'kw', kind: 'kw', name: 'Kraftwerk', icon: 'plant', base: 350, max: 5, pad: [-9.4, -1.0] }, { k: 'lab', kind: 'lab', name: 'Forschungslabor', icon: 'flask', base: LABBASE, max: 5, pad: L.labBuy }, { k: 'ctr', kind: 'ctr', name: 'Auftragsbüro', icon: 'truck', base: CTRBASE, max: 5, pad: L.ctrBuy }, { k: 'lager', kind: 'lager', name: 'Lagerhaus', icon: 'box', base: 60000, max: 5, pad: [-39.4, 4.9] });
+    if (dev && i === 0) s.push({ k: 'vb', kind: 'veh2', name: 'Bohr-Fahrzeug', icon: 'dig', base: 15000, max: 3, pad: [9.0, 3.0] });
     if (dev && i === 0) s.push({ k: 'vd', kind: 'veh', name: 'Draisine', icon: 'train', base: 8000, max: 5, pad: [-16.6, 3.3] });
     else s.push({ k: 'o2', kind: 'oven', idx: 1, name: '2. ' + ZN[i].mach, icon: 'factory', base: 900, max: 5, pad: [-9.4, -1.0] });
     s.push({ k: 'oa', kind: 'oarm', name: 'Ausgabe-Arm', icon: 'arm', base: 300, max: 5, pad: dev ? [-9.2, 2.9] : [-9.2, 1.7] });
@@ -91,7 +92,7 @@
   }
   const SLOTS = ZN.map((z, i) => slotsOf(i));
   const slot = (i, k) => SLOTS[i].find((s) => s.k === k);
-  const SEQ = ['d0', 'eb', 'a0', 'oa', 'kw', 'rp', 'd1', 'rb', 'd2', 'a1', 'o2', 'd3', 'hb', 'd4', 'a2', 'd5', 'vf', 'f1', 'f2']; // vf, f1, f2 gibt es nur im Dev-Modus
+  const SEQ = ['d0', 'eb', 'a0', 'oa', 'kw', 'rp', 'd1', 'rb', 'd2', 'a1', 'o2', 'd3', 'hb', 'd4', 'a2', 'd5', 'vf', 'f1', 'f2', 'vb']; // vf, f1, f2, vb gibt es nur im Dev-Modus
   const slotCost = (i, sl, nx) => (sl.kind === 'gate' || sl.kind === 'lift' ? Math.round(GATE[i] * (1 - 0.08 * rs('w_gate'))) : Math.round(sl.base * ZN[i].F * Math.pow(sl.g || 3, nx - 1) * (1 - 0.05 * rs('w_cost'))));
   // schon voll ausgebaut (bzw. Tor/Aufzug schon gekauft)?
   const maxed = (i, sl) => (sl.kind === 'gate' || sl.kind === 'lift' ? (S.z[i].lv.gate | 0) > 0 : (S.z[i].lv[sl.k] | 0) >= sl.max);
@@ -270,6 +271,7 @@
     if (key === 'lab') { const [x, z] = W(0, ...L.lab); const e = mEntry(0, 'lab', 'lab', x, z, 0, place(M.lab(l), x, z, P0)); buildLabPad(); return e; }
     if (key === 'ctr') { buildCtr(); return null; }
     if (key === 'vd') { buildDraisine(); return null; }
+    if (key === 'vb') { buildBorer(); return null; }
     if (key === 'sm' || key === 'fab') { buildProc(key === 'fab' ? 1 : 0, l); return null; }
     if (key === 'f1' || key === 'f2') { const j = key === 'f2' ? 1 : 0, [x, z] = W(i, FX[j], FZ); buildFacLine(i); const e = mEntry(i, key, 'fac', x, z, 1.25, place(M.proc(j, l, FACN[i][j][0]), x, z, P0)); e.m.g.scale.setScalar(0.85); return e; }
     if (key === 'vf') { const [x, z] = W(i, -3.4, -2.6); const m = place(M.foreman(), x, z, P0); return mEntry(i, key, 'fore', x, z, 0.4, m); }
@@ -375,6 +377,7 @@
     if (sl.kind === 'lab' || sl.kind === 'ctr' || sl.kind === 'lager' || sl.kind === 'veh') return BAHN.built;
     if (sl.kind === 'fac') return lvOf(i, 'hb') > 0 && lvOf(i, 'oa') > 0 && (sl.idx === 0 || lvOf(i, 'f1') > 0);
     if (sl.kind === 'fore') return lvOf(i, 'o1') > 0;
+    if (sl.kind === 'veh2') return lvOf(i, 'o1') > 0;
     if (sl.kind === 'hb') { if (i === 0) return true; if (i === 5) return lvOf(4, 'hb') > 0 && lvOf(4, 'gate') > 0; return lvOf(i - 1, 'hb') > 0; }
     return true;
   }
@@ -1387,7 +1390,7 @@
   }
 
   // ---------- 3.2 Fahrzeuge (nur Dev): Einsteigen durch kurzes Stehen am Fahrzeug, Aussteigen mit E oder Knopf ----------
-  const VEH = { dr: null };
+  const VEH = { dr: null, bo: null };
   const drV = () => 10 + 2 * (lvOf(0, 'vd') - 1); // Draisine: Tempo je Stufe
   const drRange = () => { let x1 = -14; for (let i = 0; i < NZ; i++) if (LVL(i) === 0 && S.z[i].u) x1 = Math.max(x1, CX(i) + 11.5); return [-22, x1]; };
   function buildDraisine() {
@@ -1396,18 +1399,46 @@
     VEH.dr = { k: 'dr', m, x: -18, v: 0, mk, t: 0 };
   }
   // Einsteigen: still an der Bahnsteigkante neben der Draisine stehen (gelbe Markierung)
+  function buildBorer() {
+    if (VEH.bo) return; const m = M.borer(), x = 9.0, z = 0.9; m.g.position.set(x, 0, z); LG[0].add(m.g);
+    VEH.bo = { k: 'bo', m, x, z, lv: 0, ang: 0, v: 0, t: 0, drill: 0, told: '' };
+  }
+  const boV = () => 5 + 1.2 * (lvOf(0, 'vb') - 1), boT = () => 6 / (1 + 0.35 * (lvOf(0, 'vb') - 1)); // Tempo, Bohrzeit
   function vehBoardStep(dt) {
+    const b = VEH.bo; if (b && P.lv === b.lv) { const on = Math.hypot(P.x - b.x, P.z - b.z) < 1.7; b.t = on && !P.walk ? b.t + dt : 0;
+      if (b.t > 0.45) { b.t = 0; P.ride = b; P.walk = false; toast('Bohr-Fahrzeug: frei fahren. Vor einem Tor anhalten, dessen Minen-Aufgaben erfüllt sind, dann bohrt es sich durch (20 % billiger).'); toastT = 4.5; sfx('unlock'); return; } }
     const d = VEH.dr; if (!d || P.lv !== 0) return; const on = Math.abs(P.x - d.x) < 1.0 && P.z > 6.3;
     d.t = on && !P.walk ? d.t + dt : 0; if (d.t > 0.45) { d.t = 0; P.ride = d; P.walk = false; toast('Draisine: links/rechts fahren, E oder „Aussteigen“ zum Verlassen.'); toastT = 3.5; sfx('unlock'); }
   }
-  function stepRide(dt, mx) {
+  function stepRide(dt, mx, mz) {
     const d = P.ride; if (keys.KeyE) { keys.KeyE = false; return leaveRide(); }
     if (d.k === 'dr') { const [x0, x1] = drRange(), top = drV(); d.v += ((mx * top) - d.v) * Math.min(1, dt * 2.5); d.x = Math.max(x0, Math.min(x1, d.x + d.v * dt)); if ((d.x <= x0 && d.v < 0) || (d.x >= x1 && d.v > 0)) d.v = 0;
       P.x = d.x - 0.35; P.z = L.loreZ; P.ang = d.v < -0.3 ? -Math.PI / 2 : Math.PI / 2; P.walk = false; }
+    if (d.k === 'bo') { // frei fahren wie die Figur (gleiche Grenzen und Hindernisse), dreht sich in Fahrtrichtung
+      const ml = Math.hypot(mx, mz); d.m.st.move = ml > 0.05;
+      if (ml > 0.05) { const k = Math.min(1, ml), sp = boV() * k * dt, ux = mx / ml, uz = mz / ml; let nx = d.x + ux * sp, nz = d.z + uz * sp; const z0 = LZ[d.lv], [xa, xb] = xBounds(d.lv);
+        nx = Math.max(xa, Math.min(xb, nx)); nz = Math.max(z0 - 9.6, Math.min(z0 + 6.8, nz));
+        for (const bd of borders(d.lv)) { const cross = (d.x - bd.x) * (nx - bd.x) <= 0 || Math.abs(nx - bd.x) < 1.1; if (!cross) continue; const inGap = bd.open && nz > bd.z0 && nz < bd.z1; if (!inGap) nx = d.x < bd.x ? Math.min(nx, bd.x - 1.1) : Math.max(nx, bd.x + 1.1); }
+        for (const [ox, oz, r] of obstacles(d.lv, nx)) { const dx = nx - ox, dz = nz - oz, dd = Math.hypot(dx, dz), rr = r + 0.6; if (dd < rr && dd > 0.001) { nx = ox + (dx / dd) * rr; nz = oz + (dz / dd) * rr; } }
+        d.x = nx; d.z = nz; d.ang += ((((Math.atan2(ux, uz) - Math.PI / 2 - d.ang + Math.PI * 3) % (Math.PI * 2)) - Math.PI)) * Math.min(1, dt * 6); }
+      P.x = d.x - Math.cos(d.ang) * 0.5; P.z = d.z + Math.sin(d.ang) * 0.5; P.ang = d.ang + Math.PI / 2; P.walk = false;
+      // vor einem Tor: bohren
+      const i = zoneAt(d.lv, d.x); let at = null; if (i >= 0) { const sl = slot(i, 'gate'), [gx, gz] = W(i, ...L.gate); if (sl && !lvOf(i, 'gate') && Math.abs(d.x - gx) < 2.2 && Math.abs(d.z - gz) < 2.2) at = { i, sl }; }
+      d.m.st.work = false;
+      if (!at) { d.drill = Math.max(0, d.drill - dt); d.told = ''; }
+      else { const cost = Math.round(slotCost(at.i, at.sl, 1) * 0.8), why = !mTaskOk(at.i) ? 'Erst die Minen-Aufgaben dieser Mine schaffen.' : S.money < cost ? 'Zum Bohren fehlen ' + fmt(cost - S.money) + '.' : '';
+        if (why) { if (d.told !== why) { d.told = why; toast(why); toastT = 3; } }
+        else { d.m.st.work = true; d.drill += dt / boT(); const hx = d.x + Math.cos(d.ang) * 1.6, hz = d.z - Math.sin(d.ang) * 1.6; if (Math.random() < dt * 20) { spark(hx, 0.8, hz, 2); dust(hx, 0.6, hz, 1, 0x8a7a6a); }
+          if (d.drill >= 1) { d.drill = 0; S.money -= cost; buy(at.i, at.sl); sfx('crash'); toast('Durchgebohrt! ' + fmt(cost) + ' bezahlt (20 % gespart).'); toastT = 4; } } }
+    }
   }
-  function leaveRide() { const d = P.ride; if (!d) return; P.ride = null; d.v = 0; if (d.k === 'dr') { P.x = d.x; P.z = 6.6; } P.walk = false; sfx('drop'); }
+  function leaveRide() { const d = P.ride; if (!d) return; P.ride = null; d.v = 0; if (d.k === 'dr') { P.x = d.x; P.z = 6.6; } if (d.k === 'bo') { P.x = d.x; P.z = d.z + 1.5; d.m.st.move = false; d.m.st.work = false; d.drill = 0; } P.walk = false; sfx('drop'); }
+  // Fortschrittsbalken über dem Bohr-Fahrzeug (als kleine Instanz-Leiste aus Kisten-Etiketten)
+  function drawBar3d(x, z, f) { for (let k = 0; k < 10; k++) items.add('clbl', x - 0.9 + k * 0.2, 2.3, z, 0, 0.55, k < Math.round(f * 10) ? 0xffca28 : 0x444444); }
   function renderVeh(dt, now) {
     const d = VEH.dr; if (d && P.lv === 0) { d.m.g.position.x = d.x; d.mk.position.x = d.x; d.mk.visible = !P.ride; d.m.st.v = d.v; d.m.st.work = Math.abs(d.v) > 0.2; if (Math.abs(d.x - camT.x) < 40) TM.animate(d.m, dt, now); }
+    const bo = VEH.bo; if (bo && P.lv === bo.lv) { bo.m.g.position.set(bo.x, 0, bo.z); bo.m.g.rotation.y = bo.ang; if (Math.abs(bo.x - camT.x) < 40) TM.animate(bo.m, dt, now); }
+    if (bo && P.ride === bo && bo.drill > 0) { const hx = bo.x, hz = bo.z; drawBar3d(hx, hz, bo.drill); }
     const b = $('rideBtn'); if (b) b.classList.toggle('hidden', !P.ride);
   }
   function stepLager(dt) {

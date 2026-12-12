@@ -981,6 +981,20 @@
     info.anim = (p, st, dt) => { const v = st.v || 0; for (let k = 0; k < 4; k++) p['w' + k].rotation.z -= v * dt / 0.24; p.lev.rotation.z = -Math.max(-0.5, Math.min(0.5, v * 0.05)); };
   });
 
+  // 3.2 Bohr-Fahrzeug: Raupe mit Kabine, Front (+x) mit drehendem Bohrkopf
+  MODELS.borer = () => make('borer', (g, info) => {
+    const Y = 0xf2c21a, DK = 0x2b2b2e;
+    for (const z of [-0.62, 0.62]) { box(g, 2.1, 0.42, 0.36, DK, 0, 0.24, z); for (let k = 0; k < 5; k++) cyl(g, 0.16, 0.16, 0.38, 0x4a4e53, -0.8 + k * 0.4, 0.22, z, 10, Math.PI / 2); for (let k = 0; k < 10; k++) box(g, 0.05, 0.04, 0.38, 0x1a1a1c, -1.0 + k * 0.22, 0.46, z); }
+    box(g, 1.8, 0.5, 1.0, Y, -0.1, 0.7, 0); box(g, 1.82, 0.06, 1.02, 0x3a3d42, -0.1, 0.96, 0); warnBand(g, 1.8, 0.1, 0.02, -0.1, 0.55, 0.51);
+    box(g, 0.75, 0.7, 0.85, Y, -0.5, 1.32, 0); add(g, PL(0.6, 0.42), new T3.MeshPhongMaterial({ color: 0x9fd8ef, transparent: true, opacity: 0.55, shininess: 90 }), -0.12, 1.36, 0, 0, Math.PI / 2, 0); box(g, 0.8, 0.06, 0.9, 0x3a3d42, -0.5, 1.7, 0);
+    beacon(g, -0.5, 1.73, 0.3); cyl(g, 0.07, 0.08, 0.5, DK, -0.85, 1.35, -0.32, 8);
+    box(g, 0.3, 0.5, 0.6, 0x5d6168, 0.85, 0.75, 0);
+    const hd = dyn(grp(g, 1.05, 0.75, 0), 'head'); add(hd, C(0.42, 0.06, 0.9, 12), 0x9aa3ab, 0.45, 0, 0, 0, 0, -Math.PI / 2);
+    for (let k = 0; k < 4; k++) { const fl = grp(hd, 0.35, 0, 0); fl.rotation.x = k * Math.PI / 2; box(fl, 0.7, 0.05, 0.08, 0x6d757c, 0.05, 0.26, 0, 0, 0, -0.45); }
+    info.r = 0;
+    info.anim = (p, st, dt) => { p.head.rotation.x += dt * (st.work ? 18 : st.move ? 3 : 0.4); };
+  });
+
   // 3.1 Vorarbeiter: Warnweste, gelber Helm, Klemmbrett
   MODELS.foreman = () => make('foreman', (g, info) => {
     const SKIN = 0xf1c27d, VEST = 0xff7a1a, TROU = 0x2f3d55;
