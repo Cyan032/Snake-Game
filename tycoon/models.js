@@ -932,13 +932,39 @@
     info.r = 0; info.h = 4.6;
     info.anim = (p, st, dt) => { if (p.gear) p.gear.rotation.z -= dt * (st.work ? 3 : 0.2); };
   });
-  // 3.2 Packstation am Ende der Fabrikstraße: Tisch mit halbfertiger Kiste, Klebebandrolle, Lampe
-  MODELS.packer = () => make('packer', (g, info) => {
-    box(g, 1.3, 0.75, 1.1, 0x5d6168, 0, 0.375, 0); box(g, 1.36, 0.06, 1.16, STEEL2, 0, 0.78, 0); warnBand(g, 1.3, 0.08, 0.02, 0, 0.12, 0.56);
-    add(g, B(0.6, 0.48, 0.6), new T3.MeshLambertMaterial({ map: crateTex }), 0.1, 1.05, 0);
-    cyl(g, 0.12, 0.12, 0.08, 0xc8a050, -0.45, 0.86, 0.3, 12, Math.PI / 2); box(g, 0.06, 0.9, 0.06, STEEL, 0.55, 1.2, -0.45); box(g, 0.4, 0.06, 0.06, STEEL, 0.38, 1.64, -0.45);
-    add(g, PL(0.3, 0.12), glow(0x7cff7a, 0x1a3a1a, 'pulse'), 0, 0.5, 0.555);
-    info.r = 0.7;
+  // 3.2 Verpackungsstand am Ende der Fabrikstraße: Ware kommt von links (−x) über eine Rollenbahn, die Kiste geht nach vorn (+z) aufs Abwärtsband.
+  // Packtisch mit Waage, Kartonstapel, Klebeband-Abroller, Lampe und Schild; dahinter steht die Packerin mit Schürze und Kappe.
+  MODELS.packer = () => make('packer2', (g, info) => {
+    const TBL = 0x6b5a48, LEG = 0x4a4e53, APR = 0x3f7fbf, SKIN = 0xf1c27d;
+    // Tisch
+    box(g, 2.0, 0.08, 1.2, TBL, 0, 0.82, 0); box(g, 2.04, 0.04, 1.24, STEEL2, 0, 0.77, 0);
+    for (const [x, z] of [[-0.92, -0.52], [0.92, -0.52], [-0.92, 0.52], [0.92, 0.52]]) box(g, 0.07, 0.78, 0.07, LEG, x, 0.39, z);
+    box(g, 1.9, 0.05, 1.1, LEG, 0, 0.18, 0); warnBand(g, 1.9, 0.06, 0.02, 0, 0.24, 0.56);
+    // Rollenbahn-Einlauf links und Auslaufplatte vorn
+    for (let k = 0; k < 5; k++) cyl(g, 0.05, 0.05, 0.7, 0x9aa3ab, -0.85 + k * 0.12, 0.88, 0.05, 8, Math.PI / 2);
+    box(g, 0.7, 0.05, 0.36, 0x5d6168, 0.35, 0.86, 0.4);
+    // halb gepackte Kiste, Waage, Klebeband, Kartonstapel unter dem Tisch
+    add(g, B(0.6, 0.48, 0.6), new T3.MeshLambertMaterial({ map: crateTex }), 0.25, 1.1, -0.02);
+    box(g, 0.34, 0.05, 0.3, 0x2b2b2e, -0.42, 0.88, -0.32); add(g, PL(0.14, 0.06), glow(0x7cff7a, 0x1a3a1a, 'pulse'), -0.42, 0.912, -0.165, -Math.PI / 2);
+    box(g, 0.16, 0.12, 0.08, 0x8a2a2a, 0.78, 0.92, -0.3); cyl(g, 0.07, 0.07, 0.06, 0xc8a050, 0.78, 1.0, -0.3, 12, Math.PI / 2);
+    for (let k = 0; k < 4; k++) box(g, 0.7, 0.025, 0.55, 0xb08a5a, -0.45, 0.24 + k * 0.03, -0.05);
+    // Lampe und Schild
+    box(g, 0.06, 1.5, 0.06, STEEL, 0.95, 1.55, -0.55); box(g, 0.5, 0.06, 0.06, STEEL, 0.72, 2.28, -0.55); add(g, C(0.14, 0.05, 0.12, 10), 0x3a3d42, 0.5, 2.2, -0.55);
+    add(g, S(0.06, 8, 6), basic(0xfff2c8), 0.5, 2.14, -0.55);
+    const L2 = labelTex(256, 64, (c, w, h) => { c.fillStyle = '#e8e2d0'; rrect(c, 4, 4, w - 8, h - 8, 10); c.fill(); c.fillStyle = '#3f7fbf'; c.font = '700 34px Fredoka, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('VERPACKUNG', w / 2, h / 2 + 2); });
+    box(g, 0.05, 1.3, 0.05, STEEL, -0.95, 1.45, -0.55); add(g, PL(1.0, 0.25), new T3.MeshLambertMaterial({ map: L2.tex }), -0.55, 2.0, -0.52);
+    // Packerin hinter dem Tisch, schaut nach vorn
+    const w = dyn(grp(g, 0, 0, -0.9), 'wk');
+    for (const x of [-0.11, 0.11]) { box(w, 0.18, 0.46, 0.2, 0x2f3d55, x, 0.27, 0); box(w, 0.2, 0.1, 0.28, 0x3a2a1a, x, 0.05, 0.03); }
+    box(w, 0.46, 0.52, 0.28, 0xe8e2d0, 0, 0.78, 0); box(w, 0.4, 0.62, 0.02, APR, 0, 0.7, 0.15);
+    const arm = (x, nm) => { const a2 = dyn(grp(w, x, 1.0, 0), nm); box(a2, 0.13, 0.36, 0.15, 0xe8e2d0, 0, -0.18, 0); box(a2, 0.11, 0.1, 0.12, SKIN, 0, -0.4, 0); return a2; };
+    arm(-0.3, 'pL'); arm(0.3, 'pR');
+    const hd = dyn(grp(w, 0, 1.24, 0), 'pH'); add(hd, S(0.2, 12, 9), SKIN, 0, 0, 0); add(hd, HS(0.21, 12), 0x3f7fbf, 0, 0.05, 0); box(hd, 0.2, 0.03, 0.14, 0x3f7fbf, 0, 0.06, 0.2);
+    add(hd, HS(0.2, 12), 0x6a4a2a, 0, -0.02, -0.04, -1.2); for (const sx of [-1, 1]) box(hd, 0.04, 0.04, 0.02, BLK, sx * 0.07, 0.0, 0.19);
+    info.r = 1.1;
+    info.anim = (p, st, dt, t) => { const on = st.work; p.wk.position.y = on ? Math.abs(Math.sin(t * 6)) * 0.02 : 0;
+      p.pL.rotation.x = on ? -1.1 + Math.sin(t * 6) * 0.35 : -0.2; p.pR.rotation.x = on ? -1.1 - Math.sin(t * 6 + 1) * 0.35 : -0.2; p.pR.rotation.z = on ? Math.sin(t * 3) * 0.2 : 0;
+      p.pH.rotation.x = on ? 0.35 : 0.05; p.pH.rotation.y = on ? Math.sin(t * 1.5) * 0.2 : Math.sin(t * 0.6) * 0.4; };
   });
 
   // 3.1 Vorarbeiter: Warnweste, gelber Helm, Klemmbrett

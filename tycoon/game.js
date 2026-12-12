@@ -56,7 +56,7 @@
     else s.push({ k: 'o2', kind: 'oven', idx: 1, name: '2. ' + ZN[i].mach, icon: 'factory', base: 900, max: 5, pad: [-9.4, -1.0] });
     s.push({ k: 'oa', kind: 'oarm', name: 'Ausgabe-Arm', icon: 'arm', base: 300, max: 5, pad: dev ? [-9.2, 2.9] : [-9.2, 1.7] });
     s.push({ k: 'rp', kind: 'rp', name: 'Rohrpost', icon: 'tube', base: 400, max: 1, pad: [-6.2, 2.4] });
-    s.push({ k: 'rb', kind: 'robot', name: 'Wartungs-Roboter', icon: 'robot', base: 800, max: 5, pad: [2.2, 3.6] });
+    s.push({ k: 'rb', kind: 'robot', name: 'Wartungs-Roboter', icon: 'robot', base: 800, max: 5, pad: dev ? [1.3, 3.6] : [2.2, 3.6] });
     // 3.1 (vorerst nur im Dev-Modus): Vorarbeiter je Mine, Schmelze und Fabrik in der Halle
     if (dev && i < 5) s.push({ k: 'vf', kind: 'fore', name: 'Vorarbeiter', icon: 'robot', base: 600, max: 5, pad: [5.4, 3.6] });
     if (dev) s.push({ k: 'f1', kind: 'fac', idx: 0, name: 'Schmelze', icon: 'factory', base: 2500, max: 5, pad: [-3.0, 2.6] }, { k: 'f2', kind: 'fac', idx: 1, name: 'Fabrik', icon: 'factory', base: 10000, max: 5, pad: [-0.6, 2.6] });
@@ -1296,13 +1296,14 @@
 
 
   // ---------- 3.2 Fabrikstraße je Mine (nur Dev): Weiche an der Rutsche → Band durch Schmelze und Fabrik → Packstation → Band aufs Hauptband ----------
-  const FZ = 0.9, FA0 = -10.6, FA1 = 7.4, FX = [-3.0, 0.6], FBX = 8.0, FBZ1 = 7.3, FV = 1.4;
+  const FZ = 0.9, FA0 = -10.6, FA1 = 2.35, FX = [-3.0, 0.6], FBX = 3.3, FBZ1 = 7.3, FV = 1.4; // Straße endet vor dem Büro
   const facT = (i, j) => 0.5 / lvOf(i, j ? 'f2' : 'f1') * (j ? 1.3 : 1); // Sekunden je Stück
   function buildFacLine(i) {
     const r = R[i]; if (r.fac) return; const P0 = r.grp, [ax, az] = W(i, FA0, FZ), [bx, bz] = W(i, FBX, FZ + 0.6);
-    const ma = M.belt(FA1 - FA0, false); ma.position.set(ax, 0, az); P0.add(ma);
-    const mb = M.belt(FBZ1 - FZ - 0.6, false); mb.position.set(bx, 0, bz); mb.rotation.y = -Math.PI / 2; P0.add(mb);
-    const pk = M.packer(); const [px, pz] = W(i, FA1 + 0.6, FZ); pk.g.position.set(px, 0, pz); P0.add(pk.g);
+    // Bänder gedreht, damit die Laufrichtung der Gummimatte zur Ware passt (A nach rechts, B nach vorn zum Hauptband)
+    const ma = M.belt(FA1 - FA0, false); ma.position.set(r.cx + FA1, 0, az); ma.rotation.y = Math.PI; P0.add(ma);
+    const mb = M.belt(FBZ1 - FZ - 0.6, false); mb.position.set(bx, 0, r.cz + FBZ1); mb.rotation.y = Math.PI / 2; P0.add(mb);
+    const pk = M.packer(); const [px, pz] = W(i, FBX, FZ); pk.g.position.set(px, 0, pz); P0.add(pk.g); mEntry(i, 'pk', 'pk', px, pz, 1.1, pk).work = false;
     // Schalter an der Weiche: Hebel und Schild, davor ein Feld zum Umschalten
     const [sx, sz] = W(i, SWX, SWZ), sw = new T3.Group(); sw.position.set(sx, 0, sz); sw.scale.setScalar(1.5); P0.add(sw);
     box(sw, 0.9, 0.04, 0.7, 0x2a2622, 0, 0.02, 0.15); const top = new T3.Mesh(new T3.BoxGeometry(0.7, 0.05, 0.5), new T3.MeshLambertMaterial({ color: 0x43a047 })); top.position.set(0, 0.03, 0.15); sw.add(top);
@@ -1344,7 +1345,7 @@
       if (q.length && e && !e.broken) { q[0].t += dt * f; if (q[0].t >= q[0].need) { const it = q.shift(); F.a.push({ x: FX[j] + 1.0, n: it.n, t: j + 1 }); cntAdd('proc' + j); } } }
     // Packstation: je Stufe sammeln, ab 40 Stück (oder nach 6 s) eine Kiste packen
     for (const b of F.a) if (b.x >= FA1) { F.pk[b.t] += b.n; b.gone = true; } F.a = F.a.filter((b) => !b.gone);
-    F.pkT += dt; for (let t = 0; t < 3; t++) if (F.pk[t] >= 40 || (F.pk[t] > 0 && F.pkT > 6)) { const n = Math.min(80, F.pk[t]); F.pk[t] -= n; F.pkT = 0; F.b.push({ z: FZ + 0.6, c: { n, p: i, a: 0, t, ft: 1 } }); if (r.lv === P.lv && Math.abs(r.cx - P.x) < 25) sfxAt('thunk', r.cx + FA1, r.cz + FZ, 0.5); }
+    F.pkT += dt; { const e = r.mach.pk; if (e) e.work = F.pk[0] + F.pk[1] + F.pk[2] > 0 || F.pkT < 1.2; } for (let t = 0; t < 3; t++) if (F.pk[t] >= 40 || (F.pk[t] > 0 && F.pkT > 6)) { const n = Math.min(80, F.pk[t]); F.pk[t] -= n; F.pkT = 0; F.b.push({ z: FZ + 0.6, c: { n, p: i, a: 0, t, ft: 1 } }); if (r.lv === P.lv && Math.abs(r.cx - P.x) < 25) sfxAt('thunk', r.cx + FA1, r.cz + FZ, 0.5); }
     // Band B: Kisten fahren zum Hauptband und reihen sich im Reißverschluss ein
     F.wait = false; for (let k = 0; k < F.b.length; k++) { const it = F.b[k], lim = k ? F.b[k - 1].z - 0.75 : FBZ1; it.z = Math.min(it.z + v, lim); }
     if (F.b.length && F.b[0].z >= FBZ1 - 1e-6) { const x = r.cx + FBX; if (beltFree(r.lv, x)) { const c = F.b.shift().c; c.x = x; CR[r.lv].push(c); } else F.wait = true; }
@@ -1353,7 +1354,7 @@
     const F = r.fac; if (!F) return; drawFacSwitch(r); F.sw.lev.rotation.z += ([0.65, 0, -0.65][Math.min(fMode(r.i), lvOf(r.i, 'f2') > 0 ? 2 : 1)] - F.sw.lev.rotation.z) * 0.2; const i = r.i, kinds = ['p' + i, 'ing', 'pkg'], col = [null, ZN[i].prodC, 0x5b8fe0];
     for (const b of F.a) { const m = Math.min(3, Math.ceil(b.n / 4)); for (let q = 0; q < m; q++) items.add(kinds[b.t], r.cx + b.x + (q - 1) * 0.12, 0.5 + q * 0.04, r.cz + FZ + ((q % 2) - 0.5) * 0.12, 0, 1, col[b.t] ?? undefined); }
     for (const it of F.b) drawCrate(it.c, r.cx + FBX, 0.62, r.cz + it.z, 0.8);
-    for (let t = 0; t < 3; t++) if (F.pk[t] > 0) { drawCrate({ p: i, t, n: F.pk[t] }, r.cx + FA1 + 0.7, 1.05, r.cz + FZ, 0.95); break; }
+    
   }
   function stepLager(dt) {
     const l = lvOf(0, 'lager'); if (!l || !LG2.m) return;
