@@ -482,6 +482,7 @@
     const i = zoneOfP(); P.work = false;
     if (i < 0) { if (P.lv === 0 && P.x < -12.5 && R[0].built) { stepPads(0, dt); labPadStep(dt); lgPadStep(dt); ctrPlayer(dt); } return; }
     if (!R[i].built) return;
+    facSwitchStep(i, dt);
     const r = R[i], zs = S.z[i], cx = r.cx, cz = r.cz, n = bagCount(), full = n >= cap();
     const lp = (a, b, h = 1.05) => Math.abs(P.x - cx - a) < h && Math.abs(P.z - cz - b) < h;
     // Abbauen an freien Felsen
@@ -652,7 +653,7 @@
     if (r.mach.lab) r.mach.lab.work = !!S.res.cur;
     // Ausgabe-Arm und Rutsche → Verladerampe
     if (r.mach.oa) { stepArm(r.mach.oa, dt, f); maybeBreak(r.mach.oa, dt); }
-    if (r.fac) { const sd = FZ - L.rutZ0; for (let k = r.rut.length - 1; k >= 0; k--) { const b = r.rut[k]; if (b.p === 'p' + r.i && b.s + 1.3 * dt >= sd && b.s < sd && r.fac.a.length < 14) { r.rut.splice(k, 1); r.fac.a.push({ x: FA0, n: b.n, t: 0 }); } } }
+    if (r.fac) { const sd = FZ - L.rutZ0; for (let k = r.rut.length - 1; k >= 0; k--) { const b = r.rut[k]; if (fMode(r.i) > 0 && b.p === 'p' + r.i && b.s + 1.3 * dt >= sd && b.s < sd && r.fac.a.length < 14) { r.rut.splice(k, 1); r.fac.a.push({ x: FA0, n: b.n, t: 0 }); } } }
     { const len = L.rutZ1 - L.rutZ0; for (const b of r.rut) b.s += 1.3 * dt; while (r.rut.length && r.rut[0].s >= len) { const b = r.rut.shift(); zs.dk[b.p] = (zs.dk[b.p] || 0) + b.n; zs.dkA += b.a; } }
     // Verkauf: mit Hauptband packt die Rampe volle Kisten (Band oder Lore), sonst fährt die Lore lose Waren weg
     const lo = r.lore;
@@ -1288,14 +1289,39 @@
     const ma = M.belt(FA1 - FA0, false); ma.position.set(ax, 0, az); P0.add(ma);
     const mb = M.belt(FBZ1 - FZ - 0.6, false); mb.position.set(bx, 0, bz); mb.rotation.y = -Math.PI / 2; P0.add(mb);
     const pk = M.packer(); const [px, pz] = W(i, FA1 + 0.6, FZ); pk.g.position.set(px, 0, pz); P0.add(pk.g);
-    r.fac = { a: [], q: [[], []], pk: [0, 0, 0], pkT: 0, b: [], wait: false, pkM: pk };
+    // Schalter an der Weiche: Hebel und Schild, davor ein Feld zum Umschalten
+    const [sx, sz] = W(i, SWX, SWZ), sw = new T3.Group(); sw.position.set(sx, 0, sz); sw.scale.setScalar(1.5); P0.add(sw);
+    box(sw, 0.9, 0.04, 0.7, 0x2a2622, 0, 0.02, 0.15); const top = new T3.Mesh(new T3.BoxGeometry(0.7, 0.05, 0.5), new T3.MeshLambertMaterial({ color: 0x43a047 })); top.position.set(0, 0.03, 0.15); sw.add(top);
+    box(sw, 0.36, 0.5, 0.26, 0x4a4e53, 0, 0.25, -0.3); const lev = new T3.Group(); lev.position.set(0, 0.5, -0.3); sw.add(lev);
+    box(lev, 0.05, 0.5, 0.05, C.STEEL, 0, 0.25, 0); TM.add(lev, TM.geo('swKnob', () => new T3.SphereGeometry(0.07, 10, 8)), new T3.MeshLambertMaterial({ color: 0xd32f2f }), 0, 0.52, 0);
+    const L2 = TM.labelTex(256, 112, () => {}), pl = new T3.Mesh(new T3.PlaneGeometry(1.1, 0.48), new T3.MeshBasicMaterial({ map: L2.tex, transparent: true }));
+    box(sw, 0.06, 1.25, 0.06, C.STEEL, 0.62, 0.62, -0.3); pl.position.set(0.62, 1.38, -0.27); pl.rotation.x = -0.25; sw.add(pl);
+    r.fac = { a: [], q: [[], []], pk: [0, 0, 0], pkT: 0, b: [], wait: false, pkM: pk, sw: { lev, top, L2, key: '' } }; drawFacSwitch(r);
+  }
+  // Schalter-Stellung je Mine: 0 Aus (alles direkt zur Rampe), 1 nur Barren, 2 Produkte (Schmelze und Fabrik)
+  const SWX = -7.8, SWZ = 0.0, FMN = ['AUS', 'BARREN', 'PRODUKTE'], FMC = ['#e57373', '#ffcc80', '#7fb2ff'];
+  const fMode = (i) => (S.z[i].fm == null ? 2 : S.z[i].fm);
+  function drawFacSwitch(r) {
+    const W2 = r.fac && r.fac.sw; if (!W2) return; const m = Math.min(fMode(r.i), lvOf(r.i, 'f2') > 0 ? 2 : 1), key = m + '|' + lvOf(r.i, 'f2'); if (W2.key === key) return; W2.key = key;
+    const { g: c, tex } = W2.L2, w = 256, h = 112; c.clearRect(0, 0, w, h); c.fillStyle = '#1d2a22'; TM.rrect(c, 4, 4, w - 8, h - 8, 14); c.fill(); c.lineWidth = 5; c.strokeStyle = FMC[m]; c.stroke();
+    c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = 'rgba(232,226,208,.7)'; c.font = '600 22px Fredoka, sans-serif'; c.fillText('Fabrikstraße', w / 2, 30);
+    c.fillStyle = FMC[m]; c.font = '700 38px Fredoka, sans-serif'; c.fillText(FMN[m], w / 2, 74); tex.needsUpdate = true;
+    W2.top.material.color.set(FMC[m]);
+  }
+  // kurz still auf dem Feld stehen: nächste Stellung (ohne Fabrik nur Aus/Barren)
+  function facSwitchStep(i, dt) {
+    const r = R[i], F = r.fac; if (!F || !F.sw) return; const [sx, sz] = W(i, SWX, SWZ + 0.15), on = Math.abs(P.x - sx) < 0.6 && Math.abs(P.z - sz - 0.08) < 0.45;
+    F.swT = on && !P.walk ? (F.swT || 0) + dt : 0;
+    if (on && F.swT > 0.45 && !F.swOn) { F.swOn = true; const n = lvOf(i, 'f2') > 0 ? 3 : 2; S.z[i].fm = (Math.min(fMode(i), n - 1) + 1) % n; sfx('flap');
+      toast('Fabrikstraße: ' + ['Aus – alles geht direkt zur Rampe.', 'Nur Barren – die Schmelze arbeitet, die Fabrik wird übersprungen.', 'Produkte – Schmelze und Fabrik arbeiten.'][S.z[i].fm]); }
+    if (!on) F.swOn = false;
   }
   function stepFac(r, zs, dt, f) {
     const F = r.fac; if (!F) return; const i = r.i, v = FV * f * dt;
     // Band A: Stapel fahren nach rechts, halten vor einem Werk, wenn es voll ist, und mit Abstand hintereinander
     F.a.sort((p, q) => q.x - p.x);
     for (let k = 0; k < F.a.length; k++) { const b = F.a[k]; let lim = k ? F.a[k - 1].x - 0.45 : 1e9; const ox = b.x;
-      for (let j = 0; j < 2; j++) { const mx = FX[j], built = lvOf(i, j ? 'f2' : 'f1') > 0; if (!built || b.t !== j || ox > mx) continue;
+      for (let j = 0; j < 2; j++) { const mx = FX[j], built = lvOf(i, j ? 'f2' : 'f1') > 0 && (j === 0 || fMode(i) === 2); if (!built || b.t !== j || ox > mx) continue;
         if (F.q[j].length >= 2) lim = Math.min(lim, mx - 0.05); else if (ox + v >= mx) { F.q[j].push({ n: b.n, t: 0, need: b.n * facT(i, j) }); b.gone = true; } }
       if (!b.gone) b.x = Math.min(b.x + v, lim); }
     F.a = F.a.filter((b) => !b.gone);
@@ -1310,7 +1336,7 @@
     if (F.b.length && F.b[0].z >= FBZ1 - 1e-6) { const x = r.cx + FBX; if (beltFree(r.lv, x)) { const c = F.b.shift().c; c.x = x; CR[r.lv].push(c); } else F.wait = true; }
   }
   function renderFac(r) {
-    const F = r.fac; if (!F) return; const i = r.i, kinds = ['p' + i, 'ing', 'pkg'], col = [null, ZN[i].prodC, 0x5b8fe0];
+    const F = r.fac; if (!F) return; drawFacSwitch(r); F.sw.lev.rotation.z += ([0.65, 0, -0.65][Math.min(fMode(r.i), lvOf(r.i, 'f2') > 0 ? 2 : 1)] - F.sw.lev.rotation.z) * 0.2; const i = r.i, kinds = ['p' + i, 'ing', 'pkg'], col = [null, ZN[i].prodC, 0x5b8fe0];
     for (const b of F.a) { const m = Math.min(3, Math.ceil(b.n / 4)); for (let q = 0; q < m; q++) items.add(kinds[b.t], r.cx + b.x + (q - 1) * 0.12, 0.5 + q * 0.04, r.cz + FZ + ((q % 2) - 0.5) * 0.12, 0, 1, col[b.t] ?? undefined); }
     for (const it of F.b) drawCrate(it.c, r.cx + FBX, 0.62, r.cz + it.z, 0.8);
     for (let t = 0; t < 3; t++) if (F.pk[t] > 0) { drawCrate({ p: i, t, n: F.pk[t] }, r.cx + FA1 + 0.7, 1.05, r.cz + FZ, 0.95); break; }
