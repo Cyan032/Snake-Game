@@ -1441,7 +1441,7 @@
       toast('Einsturz! Geröll blockiert das ' + (hb ? 'Hauptband' : 'Erzband') + ' der ' + ZN[i].name + '-Mine.');
     } else if (k === 'gas') {
       const ms = evMines((i) => Object.keys(R[i].mach).length >= 3); if (!ms.length) return false;
-      const i = pickW(ms, sameLv), [x, z] = W(i, 3.8, 0.6);
+      const i = pickW(ms, sameLv), [x, z] = W(i, 7.0, 1.2); // freier Platz rechts (Fabrikstraße und Packstation liegen weiter links)
       e = { k, i, x, z, lv: LVL(i), fix: 0 }; e.m = M.vent(); e.m.g.position.set(x, 0, z); LG[e.lv].add(e.m.g);
       toast('Grubengas in der ' + ZN[i].name + '-Mine! Die Maschinen laufen nur noch langsam – stell dich auf den Lüfter-Schacht.'); sfx('gas');
     } else if (k === 'inv') {
