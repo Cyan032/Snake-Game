@@ -67,7 +67,7 @@
   }
   const SLOTS = ZN.map((z, i) => slotsOf(i));
   const slot = (i, k) => SLOTS[i].find((s) => s.k === k);
-  const SEQ = ['d0', 'eb', 'a0', 'oa', 'kw', 'rp', 'd1', 'rb', 'd2', 'a1', 'o2', 'd3', 'hb', 'd4', 'a2', 'd5'];
+  const SEQ = ['d0', 'eb', 'a0', 'oa', 'kw', 'rp', 'd1', 'rb', 'd2', 'a1', 'o2', 'd3', 'hb', 'd4', 'a2', 'd5', 'vf', 'f1', 'f2']; // vf, f1, f2 gibt es nur im Dev-Modus
   const slotCost = (i, sl, nx) => (sl.kind === 'gate' || sl.kind === 'lift' ? Math.round(GATE[i] * (1 - 0.08 * rs('w_gate'))) : Math.round(sl.base * ZN[i].F * Math.pow(sl.g || 3, nx - 1) * (1 - 0.05 * rs('w_cost'))));
   // schon voll ausgebaut (bzw. Tor/Aufzug schon gekauft)?
   const maxed = (i, sl) => (sl.kind === 'gate' || sl.kind === 'lift' ? (S.z[i].lv.gate | 0) > 0 : (S.z[i].lv[sl.k] | 0) >= sl.max);
