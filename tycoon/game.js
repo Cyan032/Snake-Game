@@ -76,6 +76,7 @@
     L.armX.forEach((x, k) => s.push({ k: 'a' + k, kind: 'arm', idx: k, name: 'Greifarm ' + (k + 1), icon: 'arm', base: 150 * Math.pow(1.6, k), max: 5, pad: [x, -1.0] }));
     s.push({ k: 'o1', kind: 'oven', idx: 0, name: ZN[i].mach, icon: 'factory', base: 150, max: 5, pad: [-5.6, -1.0] });
     if (i === 0) s.push({ k: 'kw', kind: 'kw', name: 'Kraftwerk', icon: 'plant', base: 350, max: 5, pad: [-9.4, -1.0] }, { k: 'lab', kind: 'lab', name: 'Forschungslabor', icon: 'flask', base: LABBASE, max: 5, pad: L.labBuy }, { k: 'ctr', kind: 'ctr', name: 'Auftragsbüro', icon: 'truck', base: CTRBASE, max: 5, pad: L.ctrBuy }, { k: 'lager', kind: 'lager', name: 'Lagerhaus', icon: 'box', base: 60000, max: 5, pad: [-39.4, 4.9] });
+    if (dev && i === 0) s.push({ k: 'vd', kind: 'veh', name: 'Draisine', icon: 'train', base: 8000, max: 5, pad: [-16.6, 3.3] });
     else s.push({ k: 'o2', kind: 'oven', idx: 1, name: '2. ' + ZN[i].mach, icon: 'factory', base: 900, max: 5, pad: [-9.4, -1.0] });
     s.push({ k: 'oa', kind: 'oarm', name: 'Ausgabe-Arm', icon: 'arm', base: 300, max: 5, pad: dev ? [-9.2, 2.9] : [-9.2, 1.7] });
     s.push({ k: 'rp', kind: 'rp', name: 'Rohrpost', icon: 'tube', base: 400, max: 1, pad: [-6.2, 2.4] });
@@ -268,6 +269,7 @@
     if (key === 'hb') { buildHB(i); return null; }
     if (key === 'lab') { const [x, z] = W(0, ...L.lab); const e = mEntry(0, 'lab', 'lab', x, z, 0, place(M.lab(l), x, z, P0)); buildLabPad(); return e; }
     if (key === 'ctr') { buildCtr(); return null; }
+    if (key === 'vd') { buildDraisine(); return null; }
     if (key === 'sm' || key === 'fab') { buildProc(key === 'fab' ? 1 : 0, l); return null; }
     if (key === 'f1' || key === 'f2') { const j = key === 'f2' ? 1 : 0, [x, z] = W(i, FX[j], FZ); buildFacLine(i); const e = mEntry(i, key, 'fac', x, z, 1.25, place(M.proc(j, l, FACN[i][j][0]), x, z, P0)); e.m.g.scale.setScalar(0.85); return e; }
     if (key === 'vf') { const [x, z] = W(i, -3.4, -2.6); const m = place(M.foreman(), x, z, P0); return mEntry(i, key, 'fore', x, z, 0.4, m); }
@@ -365,12 +367,12 @@
     for (const k of SEQ) { const sl = slot(i, k); if (!sl || lvOf(i, k) > 0) continue; if (!slotReady(i, sl)) continue; if (shown < 2) { out.push(sl); shown++; } }
     const g = slot(i, 'gate'); if (g && !lvOf(i, 'gate') && (g.kind === 'gate' || lvOf(4, 'gate') === 0)) out.push(g);
     // Forschungslabor in der Bahnhofshalle: Bau-Feld sobald der Bahnhof steht, Stufen-Feld wenn man in der Halle ist
-    if (i === 0 && BAHN.built) for (const k of ['lab', 'ctr', 'lager']) { const sl = slot(0, k), l = lvOf(0, k); if (!l || (S.tut >= 6 && P.lv === 0 && P.x < -12.5 && l < sl.max)) out.push(sl); }
+    if (i === 0 && BAHN.built) for (const k of dev ? ['lab', 'ctr', 'lager', 'vd'] : ['lab', 'ctr', 'lager']) { const sl = slot(0, k), l = lvOf(0, k); if (!l || (S.tut >= 6 && P.lv === 0 && P.x < -12.5 && l < sl.max)) out.push(sl); }
     if (S.tut >= 6 && zoneOfP() === i) for (const sl of SLOTS[i]) { const l = lvOf(i, sl.k); if (l > 0 && l < sl.max) { const [x, z] = W(i, ...sl.pad); if (Math.hypot(x - P.x, z - P.z) < 8.5 || R[i].pads[sl.k]) out.push(sl); } }
     return out;
   }
   function slotReady(i, sl) {
-    if (sl.kind === 'lab' || sl.kind === 'ctr' || sl.kind === 'lager') return BAHN.built;
+    if (sl.kind === 'lab' || sl.kind === 'ctr' || sl.kind === 'lager' || sl.kind === 'veh') return BAHN.built;
     if (sl.kind === 'fac') return lvOf(i, 'hb') > 0 && lvOf(i, 'oa') > 0 && (sl.idx === 0 || lvOf(i, 'f1') > 0);
     if (sl.kind === 'fore') return lvOf(i, 'o1') > 0;
     if (sl.kind === 'hb') { if (i === 0) return true; if (i === 5) return lvOf(4, 'hb') > 0 && lvOf(4, 'gate') > 0; return lvOf(i - 1, 'hb') > 0; }
@@ -492,6 +494,8 @@
       if (keys.KeyW || keys.ArrowUp) mz -= 1; if (keys.KeyS || keys.ArrowDown) mz += 1; if (keys.KeyA || keys.ArrowLeft) mx -= 1; if (keys.KeyD || keys.ArrowRight) mx += 1;
       if (joy.id !== null) { const dx = joy.x - joy.x0, dy = joy.y - joy.y0, d = Math.hypot(dx, dy); if (d > 8) { const k = Math.min(1, d / 55); mx = (dx / d) * k; mz = (dy / d) * k; } }
     }
+    if (P.ride) { stepRide(dt, mx, mz); return; }
+    vehBoardStep(dt);
     const ml = Math.hypot(mx, mz); P.walk = ml > 0.05;
     if (P.walk) {
       if (ml > 1) { mx /= ml; mz /= ml; } const s = spd() * dt; let nx = P.x + mx * s, nz = P.z + mz * s; P.ang = Math.atan2(mx, mz);
@@ -1381,6 +1385,31 @@
     for (const it of F.b) drawCrate(it.c, r.cx + FBX, 0.62, r.cz + it.z, 0.8);
     
   }
+
+  // ---------- 3.2 Fahrzeuge (nur Dev): Einsteigen durch kurzes Stehen am Fahrzeug, Aussteigen mit E oder Knopf ----------
+  const VEH = { dr: null };
+  const drV = () => 10 + 2 * (lvOf(0, 'vd') - 1); // Draisine: Tempo je Stufe
+  const drRange = () => { let x1 = -14; for (let i = 0; i < NZ; i++) if (LVL(i) === 0 && S.z[i].u) x1 = Math.max(x1, CX(i) + 11.5); return [-22, x1]; };
+  function buildDraisine() {
+    if (VEH.dr) return; const m = M.draisine(); m.g.position.set(-18, 0, L.loreZ); LG[0].add(m.g);
+    const mk = new T3.Mesh(new T3.PlaneGeometry(1.6, 0.8), new T3.MeshBasicMaterial({ color: 0xffca28, transparent: true, opacity: 0.55 })); mk.rotation.x = -Math.PI / 2; mk.position.set(-18, 0.03, 6.75); LG[0].add(mk);
+    VEH.dr = { k: 'dr', m, x: -18, v: 0, mk, t: 0 };
+  }
+  // Einsteigen: still an der Bahnsteigkante neben der Draisine stehen (gelbe Markierung)
+  function vehBoardStep(dt) {
+    const d = VEH.dr; if (!d || P.lv !== 0) return; const on = Math.abs(P.x - d.x) < 1.0 && P.z > 6.3;
+    d.t = on && !P.walk ? d.t + dt : 0; if (d.t > 0.45) { d.t = 0; P.ride = d; P.walk = false; toast('Draisine: links/rechts fahren, E oder „Aussteigen“ zum Verlassen.'); toastT = 3.5; sfx('unlock'); }
+  }
+  function stepRide(dt, mx) {
+    const d = P.ride; if (keys.KeyE) { keys.KeyE = false; return leaveRide(); }
+    if (d.k === 'dr') { const [x0, x1] = drRange(), top = drV(); d.v += ((mx * top) - d.v) * Math.min(1, dt * 2.5); d.x = Math.max(x0, Math.min(x1, d.x + d.v * dt)); if ((d.x <= x0 && d.v < 0) || (d.x >= x1 && d.v > 0)) d.v = 0;
+      P.x = d.x - 0.35; P.z = L.loreZ; P.ang = d.v < -0.3 ? -Math.PI / 2 : Math.PI / 2; P.walk = false; }
+  }
+  function leaveRide() { const d = P.ride; if (!d) return; P.ride = null; d.v = 0; if (d.k === 'dr') { P.x = d.x; P.z = 6.6; } P.walk = false; sfx('drop'); }
+  function renderVeh(dt, now) {
+    const d = VEH.dr; if (d && P.lv === 0) { d.m.g.position.x = d.x; d.mk.position.x = d.x; d.mk.visible = !P.ride; d.m.st.v = d.v; d.m.st.work = Math.abs(d.v) > 0.2; if (Math.abs(d.x - camT.x) < 40) TM.animate(d.m, dt, now); }
+    const b = $('rideBtn'); if (b) b.classList.toggle('hidden', !P.ride);
+  }
   function stepLager(dt) {
     const l = lvOf(0, 'lager'); if (!l || !LG2.m) return;
     stepMkt(dt);
@@ -1921,6 +1950,7 @@
   $('menuBtn').onclick = () => { audioOn(); openPanel(); };
   $('powChip').onclick = () => { audioOn(); openPanel('strom'); };
   $('goalChip').onclick = () => { audioOn(); openPanel('goal'); };
+  $('rideBtn').onclick = () => leaveRide();
   $('pclose').onclick = closePanel;
   $('panel').addEventListener('pointerdown', (e) => { if (e.target === $('panel')) closePanel(); });
   $('ptabs').onclick = (e) => { const b = e.target.closest('button'); if (b) { tab = b.dataset.t; renderPanel(); } };
@@ -2175,7 +2205,7 @@
     for (const r of R) if (r.gateM && r.gateOpen) { r.gateA = Math.min(1, r.gateA + dt * 1.2); const g = r.gateM.g; g.position.y = -r.gateA * 2.4; g.rotation.x = r.gateA * 0.5; g.visible = r.gateA < 1; }
     for (const gm of [bahnGate, liftGate, LG2.gate]) if (gm && gm.open) { gm.a = Math.min(1, (gm.a || 0) + dt * 1.2); gm.g.position.y = -gm.a * 2.4; gm.g.visible = gm.a < 1; }
     // Spieler
-    P.m.g.position.set(P.x, 0, P.z); P.m.g.rotation.y += (((P.ang - P.m.g.rotation.y + Math.PI * 3) % (Math.PI * 2)) - Math.PI) * Math.min(1, dt * 14);
+    P.m.g.position.set(P.x, P.ride ? 0.5 : 0, P.z); P.m.g.rotation.y += (((P.ang - P.m.g.rotation.y + Math.PI * 3) % (Math.PI * 2)) - Math.PI) * Math.min(1, dt * 14);
     { const tz = Math.max(0, zoneOfP()), tk = ['tPick', 'tShovel', 'tPick', 'tPan', 'tHammer', 'tPick', 'tJack', 'tChisel'][tz]; for (const n of ['tPick', 'tShovel', 'tPan', 'tHammer', 'tJack', 'tChisel']) if (P.m.p[n]) P.m.p[n].visible = n === tk; }
     TM.animMiner(P.m, P.walk, P.work, dt, bagCount() > 0 || CTR.carry.length > 0); TM.animate(P.m, dt, now);
     { let h = 0; const a = P.m.g.rotation.y, bx = P.x - Math.sin(a) * 0.45, bz = P.z - Math.cos(a) * 0.45, sway = P.walk ? Math.sin(P.m.ph || 0) * 0.02 : 0;
@@ -2236,6 +2266,7 @@
     renderLager(dt, now);
     renderProc(dt, now);
     renderForemen();
+    renderVeh(dt, now);
     { const e = EV.cur; if (e && e.m && e.lv === P.lv) { const m = e.m; if (e.k === 'gas') m.st.work = e.done || e.fix > 0; else if (e.k === 'inv') { m.st.work = e.done; if (!e.done) m.g.rotation.y += ((((Math.atan2(P.x - e.x, P.z - e.z) - m.g.rotation.y + Math.PI * 3) % (Math.PI * 2)) - Math.PI) * Math.min(1, dt * 5)); } TM.animate(m, dt, now); } }
     // Geldpakete im Rohrpost-Netz
     for (const m of MAIL) { const pa = pathOf(m.key); for (let b = 0; b < m.n; b++) { const d = m.d - b * 0.42; if (d < 0 || d >= pa.len) continue; const q = pathPos(pa, d); if (q && q.lv === P.lv && Math.abs(q.x - camT.x) < 36) items.add('cash', q.x, q.y, q.z, q.ry, 0.55); } }

@@ -967,6 +967,20 @@
       p.pH.rotation.x = on ? 0.35 : 0.05; p.pH.rotation.y = on ? Math.sin(t * 1.5) * 0.2 : Math.sin(t * 0.6) * 0.4; };
   });
 
+  // 3.2 Draisine: kleine Motor-Draisine für die Lore-Gleise (fährt entlang x), Sitz, Geländer, Motorkasten, Lampe
+  MODELS.draisine = () => make('draisine', (g, info) => {
+    const BODY = 0xc0392b, DK = 0x2b2b2e;
+    box(g, 2.3, 0.14, 1.25, DK, 0, 0.42, 0); box(g, 2.2, 0.06, 1.15, 0x8d6e4b, 0, 0.52, 0); warnBand(g, 2.32, 0.08, 0.02, 0, 0.42, 0.63); warnBand(g, 2.32, 0.08, 0.02, 0, 0.42, -0.63);
+    const wh = []; for (const [x, z] of [[-0.75, 0.55], [0.75, 0.55], [-0.75, -0.55], [0.75, -0.55]]) { const w = dyn(grp(g, x, 0.26, z), 'w' + wh.length); cyl(w, 0.24, 0.24, 0.1, 0x3a3d42, 0, 0, 0, 12, Math.PI / 2); box(w, 0.36, 0.05, 0.11, 0x9aa3ab, 0, 0, 0); wh.push(w); }
+    box(g, 0.7, 0.5, 0.9, BODY, 0.7, 0.8, 0); box(g, 0.72, 0.06, 0.92, 0x922b21, 0.7, 1.06, 0); cyl(g, 0.06, 0.06, 0.4, DK, 0.95, 1.25, 0.3, 8);
+    add(g, C(0.12, 0.09, 0.12, 10), 0x3a3d42, 1.07, 0.85, 0, 0, 0, Math.PI / 2); add(g, PL(0.14, 0.14), basic(0xfff2c8), 1.14, 0.85, 0, 0, Math.PI / 2, 0);
+    box(g, 0.5, 0.1, 0.6, 0x3a2a1a, -0.35, 0.82, 0); box(g, 0.08, 0.5, 0.6, 0x3a2a1a, -0.62, 1.05, 0);
+    for (const z of [-0.58, 0.58]) { box(g, 2.0, 0.05, 0.05, 0xf2c21a, 0, 1.05, z); for (const x of [-0.95, 0, 0.95]) box(g, 0.05, 0.5, 0.05, 0xf2c21a, x, 0.8, z); }
+    const lev = dyn(grp(g, 0.2, 0.55, 0.0), 'lev'); box(lev, 0.05, 0.55, 0.05, 0x9aa3ab, 0, 0.27, 0); add(lev, S(0.06, 8, 6), 0xd32f2f, 0, 0.56, 0);
+    info.r = 0;
+    info.anim = (p, st, dt) => { const v = st.v || 0; for (let k = 0; k < 4; k++) p['w' + k].rotation.z -= v * dt / 0.24; p.lev.rotation.z = -Math.max(-0.5, Math.min(0.5, v * 0.05)); };
+  });
+
   // 3.1 Vorarbeiter: Warnweste, gelber Helm, Klemmbrett
   MODELS.foreman = () => make('foreman', (g, info) => {
     const SKIN = 0xf1c27d, VEST = 0xff7a1a, TROU = 0x2f3d55;
