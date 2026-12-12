@@ -30,8 +30,27 @@
   const NZ = ZN.length, ZW = 26, LZ = [0, 70];
   const LVL = (i) => (i < 5 ? 0 : 1), CX = (i) => i * ZW, CZ = (i) => LZ[LVL(i)];
   // Minen-Aufgabe: so viele Produkte der Mine müssen verkauft sein, bevor ihr Tor (bzw. Aufzug) gekauft werden kann – nach jedem Börsengang neu
-  const MTASK = [100, 250, 400, 600, 900, 1300, 1800];
-  const mSold = (i) => S.z[i].sold || 0, mTaskOk = (i) => i >= MTASK.length || mSold(i) >= MTASK[i];
+  // Minen-Aufgaben: alle müssen erfüllt sein, bevor Tor bzw. Aufzug der Mine kaufbar ist (Zähler gelten je Durchgang)
+  const MTASKS = [
+    [['sold', 150], ['hand', 30], ['mach', 4], ['lv:o1', 2]],
+    [['sold', 400], ['hand', 40], ['mach', 7], ['lv:o1', 3], ['fix', 1]],
+    [['sold', 700], ['mach', 9], ['lv:o1', 3], ['has:rp', 1], ['fix', 2]],
+    [['sold', 1100], ['mach', 11], ['lv:o1', 4], ['has:hb', 1], ['lv:oa', 3]],
+    [['sold', 1600], ['mach', 13], ['lv:o1', 4], ['has:rb', 1], ['fix', 3]],
+    [['sold', 2400], ['mach', 15], ['lv:o1', 5], ['lv:o2', 3]],
+    [['sold', 3500], ['mach', 17], ['lv:o1', 5], ['lv:rb', 3], ['fix', 5]]];
+  const mSold = (i) => S.z[i].sold || 0;
+  function mTaskProg(i) {
+    if (i >= MTASKS.length) return []; const z = S.z[i];
+    return MTASKS[i].map(([k, n]) => {
+      if (k === 'sold') return [mSold(i), n, fmt(n) + ' ' + ZN[i].prod + ' verkaufen'];
+      if (k === 'hand') return [z.hm || 0, n, n + '× selbst ' + ZN[i].ore + ' abbauen'];
+      if (k === 'fix') return [z.fx || 0, n, n + (n > 1 ? ' Pannen' : ' Panne') + ' reparieren'];
+      if (k === 'mach') { let c = 0; for (const q in z.lv) if (q !== 'gate' && z.lv[q] > 0) c++; return [c, n, n + ' Maschinen gebaut']; }
+      const [t, sk] = k.split(':'), sl = SLOTS[i].find((x) => x.k === sk), nm = sl ? sl.name : sk;
+      return t === 'has' ? [Math.min(1, z.lv[sk] | 0), 1, nm + ' gebaut'] : [z.lv[sk] | 0, n, nm + ' Stufe ' + n]; });
+  }
+  const mTaskOk = (i) => mTaskProg(i).every(([a, b]) => a >= b);
   const GATE = { 0: 900, 1: 2e4, 2: 2.6e5, 3: 3.2e6, 4: 4e7, 5: 5.5e8, 6: 7.5e9 };
   // feste Orte in jeder Mine (lokal zur Minenmitte)
   const L = {
@@ -79,7 +98,7 @@
   const DRILL = [1, 1.7, 2.8, 4.5, 7].map((f) => 0.35 * f);
   const ARMCAP = [2, 3, 5, 7, 10], OCAP = [3, 5, 8, 12, 18], armT = (l) => 2.2 / (1 + 0.25 * (l - 1));
   const OVEN = [1, 2, 3.5, 5.5, 8.5].map((f) => 0.8 * f);
-  const KWOUT = [40, 120, 320, 800, 2000], KWBURN = [0.15, 0.4, 0.9, 2.0, 4.5], KWCAP = [60, 120, 240, 480, 960];
+  const KWOUT = [40, 120, 320, 900, 3000], KWBURN = [0.15, 0.4, 0.9, 2.0, 4.5], KWCAP = [60, 120, 240, 480, 960];
   const MTBF = [1500, 1800, 2200, 2700, 3300], NOT = 12, HOPCAP = 20, LORECAP = 24, HBBONUS = 1.25;
   const RBSPD = (l) => 3 * (1 + 0.25 * (l - 1)) * (1 + 0.15 * rs('t_rb')), RBFIX = (l) => 3 / (1 + 0.3 * (l - 1)) / (1 + 0.15 * rs('t_rb'));
   // Forschungs-Werte, die mehrfach gebraucht werden
@@ -362,14 +381,16 @@
     const { i, sl } = rec, zs = S.z[i], cur = sl.kind === 'gate' || sl.kind === 'lift' ? 0 : lvOf(i, sl.k), nx = cur + 1, up = cur > 0;
     const cost = slotCost(i, sl, nx), paid = zs.paid[sl.k] || 0, f = Math.min(1, paid / cost), ok = S.money + paid >= cost;
     const gt = (sl.kind === 'gate' || sl.kind === 'lift') && !mTaskOk(i);
-    const key = Math.round(f * 50) + '|' + ok + '|' + nx + '|' + (gt ? mSold(i) : -1); if (rec.key === key) return; rec.key = key;
-    if (gt) { // Tor noch gesperrt: Fortschritt der Minen-Aufgabe statt Preis
-      const g = rec.L.g, w = 256, h = 256, q = Math.min(1, mSold(i) / MTASK[i]); g.clearRect(0, 0, w, h);
-      g.fillStyle = 'rgba(30,30,30,.45)'; rrect(g, 12, 12, w - 24, h - 24, 34); g.fill(); g.setLineDash([22, 14]); g.lineWidth = 9; g.strokeStyle = 'rgba(255,202,40,.85)'; rrect(g, 12, 12, w - 24, h - 24, 34); g.stroke(); g.setLineDash([]);
-      paintIcon(g, 'lock', w / 2, 62, 58, '#ffca28', 2.6); g.textAlign = 'center'; g.fillStyle = '#fff'; g.font = '700 26px Fredoka, sans-serif'; g.fillText('Minen-Aufgabe', w / 2, 122);
-      g.font = '600 22px Fredoka, sans-serif'; g.fillStyle = '#f3e3c3'; let t = ZN[i].prod + ' verkaufen', fs = 22; while (g.measureText(t).width > w - 40 && --fs > 14) g.font = '600 ' + fs + 'px Fredoka, sans-serif'; g.fillText(t, w / 2, 154);
-      g.fillStyle = 'rgba(255,255,255,.2)'; rrect(g, 40, 172, w - 80, 18, 9); g.fill(); g.fillStyle = '#ffca28'; rrect(g, 40, 172, Math.max(18, (w - 80) * q), 18, 9); g.fill();
-      g.font = '700 30px Fredoka, sans-serif'; g.fillStyle = '#ffe082'; g.fillText(fmt(mSold(i)) + ' / ' + fmt(MTASK[i]), w / 2, 224); rec.L.tex.needsUpdate = true; return; }
+    const tp = gt ? mTaskProg(i) : null, key = Math.round(f * 50) + '|' + ok + '|' + nx + '|' + (gt ? tp.map((x) => Math.min(x[0], x[1])).join(',') : -1); if (rec.key === key) return; rec.key = key;
+    if (gt) { // Tor noch gesperrt: Liste der Minen-Aufgaben statt Preis
+      const g = rec.L.g, w = 256, h = 256, done = tp.filter((x) => x[0] >= x[1]).length; g.clearRect(0, 0, w, h);
+      g.fillStyle = 'rgba(30,30,30,.55)'; rrect(g, 12, 12, w - 24, h - 24, 34); g.fill(); g.setLineDash([22, 14]); g.lineWidth = 9; g.strokeStyle = 'rgba(255,202,40,.85)'; rrect(g, 12, 12, w - 24, h - 24, 34); g.stroke(); g.setLineDash([]);
+      paintIcon(g, 'lock', 50, 50, 34, '#ffca28', 2.6); g.textAlign = 'left'; g.fillStyle = '#fff'; g.font = '700 23px Fredoka, sans-serif'; g.fillText('Aufgaben ' + done + '/' + tp.length, 76, 58);
+      const lh = Math.min(34, 168 / tp.length); tp.forEach(([a2, b2, t], k) => { const y = 92 + k * lh, okk = a2 >= b2;
+        g.lineWidth = 3; g.strokeStyle = okk ? '#66bb6a' : 'rgba(255,255,255,.7)'; g.strokeRect(30, y - 13, 18, 18); if (okk) { g.strokeStyle = '#9ccc65'; g.lineWidth = 4; g.beginPath(); g.moveTo(33, y - 4); g.lineTo(38, y + 1); g.lineTo(46, y - 10); g.stroke(); }
+        g.textAlign = 'left'; g.fillStyle = okk ? 'rgba(200,230,180,.8)' : '#fff'; let fs = 17, tx = t; do { g.font = '600 ' + fs + 'px Fredoka, sans-serif'; } while (g.measureText(tx).width > 146 && --fs > 10); g.fillText(tx, 56, y + 2);
+        g.textAlign = 'right'; g.font = '700 15px Fredoka, sans-serif'; g.fillStyle = okk ? '#9ccc65' : '#ffe082'; g.fillText(fmt(Math.min(a2, b2)) + '/' + fmt(b2), 232, y + 2); });
+      rec.L.tex.needsUpdate = true; return; }
     const g = rec.L.g, w = 256, h = 256; g.clearRect(0, 0, w, h);
     g.fillStyle = up ? 'rgba(40,90,160,.32)' : 'rgba(255,255,255,.18)'; rrect(g, 12, 12, w - 24, h - 24, 34); g.fill();
     if (f > 0) { g.save(); rrect(g, 12, 12, w - 24, h - 24, 34); g.clip(); g.fillStyle = 'rgba(80,200,90,.55)'; g.fillRect(12, 12 + (h - 24) * (1 - f), w - 24, (h - 24) * f); g.restore(); }
@@ -491,7 +512,7 @@
     const lp = (a, b, h = 1.05) => Math.abs(P.x - cx - a) < h && Math.abs(P.z - cz - b) < h;
     // Abbauen an freien Felsen
     if (!full) { let best = null, bd = 1.55; for (const rk of r.rocks) if (!rk.drill && rk.hp > 0) { const d = Math.hypot(rk.x - P.x, rk.z - P.z); if (d < bd) { bd = d; best = rk; } }
-      if (best) { P.work = true; if (!P.walk) P.ang = Math.atan2(best.x - P.x, best.z - P.z); P.mineT += dt; if (P.mineT >= mineT()) { P.mineT = 0; best.hp--; best.hit = 0.15; cntAdd('hand'); S.bag['o' + i] = (S.bag['o' + i] || 0) + (i === 1 && n + 1 < cap() ? 2 : 1); if (i === 3 && Math.random() < 0.08) { const v = ZN[3].val * 5 * priceM(); earn(v, best.x, best.z); sold(v, false); addFloat('Nugget!', best.x, 2.2, best.z, '#ffd54f'); } sfx('pick'); dust(best.x, 0.6, best.z, 3, ZN[i].oreC); if (S.tut === 0) S.tut = 1; } }
+      if (best) { P.work = true; if (!P.walk) P.ang = Math.atan2(best.x - P.x, best.z - P.z); P.mineT += dt; if (P.mineT >= mineT()) { P.mineT = 0; best.hp--; best.hit = 0.15; cntAdd('hand'); S.z[i].hm = (S.z[i].hm || 0) + 1; S.bag['o' + i] = (S.bag['o' + i] || 0) + (i === 1 && n + 1 < cap() ? 2 : 1); if (i === 3 && Math.random() < 0.08) { const v = ZN[3].val * 5 * priceM(); earn(v, best.x, best.z); sold(v, false); addFloat('Nugget!', best.x, 2.2, best.z, '#ffd54f'); } sfx('pick'); dust(best.x, 0.6, best.z, 3, ZN[i].oreC); if (S.tut === 0) S.tut = 1; } }
       else P.mineT = 0; }
     P.xferT += dt;
     if (P.xferT >= 0.05) {
@@ -521,7 +542,7 @@
     for (const k in r.pads) {
       const rec = r.pads[k], sl = rec.sl; if (Math.abs(P.x - rec.x) > rec.sz / 2 + 0.05 || Math.abs(P.z - rec.z) > rec.sz / 2 + 0.05) { rec.dw = 0; rec.told = false; continue; }
       if (maxed(i, sl)) continue; // Feld verschwindet erst beim nächsten Abgleich – nichts mehr bezahlen
-      if ((sl.kind === 'gate' || sl.kind === 'lift') && !mTaskOk(i)) { if (!rec.told) { rec.told = true; toast('Erst die Minen-Aufgabe schaffen: ' + fmt(mSold(i)) + ' / ' + fmt(MTASK[i]) + ' ' + ZN[i].prod + ' verkaufen.'); toastT = 4; } continue; }
+      if ((sl.kind === 'gate' || sl.kind === 'lift') && !mTaskOk(i)) { if (!rec.told) { rec.told = true; const o = mTaskProg(i).find((x) => x[0] < x[1]); toast('Erst die Minen-Aufgaben schaffen – als Nächstes: ' + o[2] + ' (' + fmt(o[0]) + ' / ' + fmt(o[1]) + ').'); toastT = 4.5; } continue; }
       rec.dw = (rec.dw || 0) + dt; if (rec.dw < 0.3 || (DBG && window.__botNoPad)) continue;
       const cur = sl.kind === 'gate' || sl.kind === 'lift' ? 0 : lvOf(i, sl.k), cost = slotCost(i, sl, cur + 1), paid = zs.paid[k] || 0, left = cost - paid;
       if (S.money > 0 && left > 0) { const pay = devInf ? left : Math.min(S.money, left, Math.max(cost * dt / 1.3, 30 * dt)); S.money -= pay; zs.paid[k] = paid + pay; payT += dt; if (payT > 0.09) { payT = 0; sfx('pay'); } }
@@ -611,7 +632,7 @@
     const l = Math.max(1, lvOf(e.i, e.key)); if (Math.random() < dt / (MTBF[l - 1] * (1 + 0.15 * rs('t_mtbf')))) breakDown(e);
   }
   function breakDown(e) { e.broken = true; e.fix = 0; e.work = false; if (e.m) e.m.st.broken = true; sfxAt('alarm', e.x, e.z, 1.4); tip(4, 'Störung! Lauf zur blinkenden Maschine und bleib kurz daneben stehen, um sie zu reparieren – oder kauf einen Wartungs-Roboter.'); }
-  function repaired(e) { e.broken = false; e.fix = 0; if (e.m) e.m.st.broken = false; sfxAt('clank', e.x, e.z); addFloat('Repariert', e.x, 2.4, e.z, '#9fe8a0'); }
+  function repaired(e) { if (e.i != null && S.z[e.i]) S.z[e.i].fx = (S.z[e.i].fx || 0) + 1; e.broken = false; e.fix = 0; if (e.m) e.m.st.broken = false; sfxAt('clank', e.x, e.z); addFloat('Repariert', e.x, 2.4, e.z, '#9fe8a0'); }
   // Abbau-Art je Mine: Bagger und Förderschacht liefern in Ladungen, Laugung läuft langsam an, Waschrinnen brauchen das Wasserrad,
   // Steinbrecher finden manchmal Edelsteine, Fräsen verschleißen (Walze wechseln = Reparatur), Laser überhitzen und kühlen kurz ab
   const EXB = [1, 4, 1, 1, 1, 6, 1, 1];
@@ -1828,6 +1849,9 @@
     let h = '<p class="note" style="margin-top:0"><b>Tagesaufgaben</b> – jeden Tag 3 neue. Wer alle schafft, bekommt einen Bonus.</p>';
     if (!S.q) h += '<p class="note">Kommt nach dem Tutorial.</p>';
     else for (const q of S.q.list) { const pr = qProg(q); h += `<div style="margin:8px 0"><div style="display:flex;justify-content:space-between;font-weight:600"><span style="display:inline-flex;align-items:center;gap:6px">${q.done ? `<span class="ico" style="width:20px;height:20px;border-radius:50%;background:#43a047;color:#fff;padding:3px">${svgI('check', 3)}</span>` : ''}${q.t}</span><span>${q.done ? 'erledigt' : fmt(pr) + ' / ' + fmt(q.need)}</span></div>${bar(pr, q.need, q.done ? '#66bb6a' : '#4fc3f7')}<div class="note" style="margin:2px 0 0">Belohnung ${fmt(q.rew)}</div></div>`; }
+    { let ni = -1; for (let i = 1; i < NZ; i++) if (!S.z[i].u) { ni = i; break; } const gi = ni === 5 ? 4 : ni - 1;
+      if (ni > 0 && S.z[gi].u) { h += `<p class="note"><b>Minen-Aufgaben</b> – erst dann lässt sich ${ni === 5 ? 'der Aufzug zur Silber-Mine' : 'das Tor zur ' + ZN[ni].name + '-Mine'} kaufen.</p>`;
+        for (const [a2, b2, t] of mTaskProg(gi)) { const okk = a2 >= b2; h += `<div style="margin:8px 0"><div style="display:flex;justify-content:space-between;font-weight:600"><span style="display:inline-flex;align-items:center;gap:6px">${okk ? `<span class="ico" style="width:20px;height:20px;border-radius:50%;background:#43a047;color:#fff;padding:3px">${svgI('check', 3)}</span>` : ''}${t}</span><span>${fmt(Math.min(a2, b2))} / ${fmt(b2)}</span></div>${bar(a2, b2, okk ? '#66bb6a' : '#ffb300')}</div>`; } } }
     h += `<p class="note"><b>Erfolge</b> – ${got} / ${ACH.length}</p><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px">`;
     for (const a of ACH) { const ok = !!S.ach[a.id]; h += `<div style="border-radius:10px;padding:7px 9px;background:${ok ? '#fff6d6' : '#f1f3ed'};border:1px solid ${ok ? '#e8c54a' : '#e2e6dc'};opacity:${ok ? 1 : 0.6}"><b style="font-size:14px;display:flex;align-items:center;gap:6px"><span class="ico" style="width:18px;height:18px;flex:none;color:${ok ? '#c99a12' : '#9aa0a6'}">${svgI(ok ? 'trophy' : 'lock', 2.4)}</span>${a.name}</b><div style="font-size:12px;color:#556">${a.d}</div></div>`; }
     body.innerHTML = h + '</div>';
@@ -2331,6 +2355,6 @@
   applyQ(true);
   if (GALLERY) { gallery(); return; }
   initWorld();
-  if (DBG) window.__t = { get S() { return S; }, P, R, CR, BAHN, LIFT, PW, TRAIN, HOCH, FLYC, RESV, MAIL, NET, KASSE, PAYP, pathOf, rs, RN, openResearch, rStart, CTR, CT, ctrAccept, ctrCancel, genOffer, needOf, openContract, stepCtr, flapTake, EV, evStart, evEnd, evDrop, stepEvents, priceM, LG2, MKT, PR, PRX, dbg: { slotCost, slotReady, SLOTS, SEQ, CX, CZ, LVL, L, UPS, upCost, GATE, ZN, priceM, spd, cap, U, maxed }, hbSpeed, maxed, get TS() { return TS; }, set TS(v) { TS = v; }, beltOff: TM.beltOffset, saveLocal, saveCloud, give: (n) => { S.money += n; }, set tut(v) { S.tut = v; }, buy: (i, k) => buy(i, slot(i, k)), slot, ipo: doIpo, aktTotal, setLevel, breakDown, camT, lvOf, renderer, scene, get Q() { return Q; }, get simT() { return simT; } };
+  if (DBG) window.__t = { get S() { return S; }, P, R, CR, BAHN, LIFT, PW, TRAIN, HOCH, FLYC, RESV, MAIL, NET, KASSE, PAYP, pathOf, rs, RN, openResearch, rStart, CTR, CT, ctrAccept, ctrCancel, genOffer, needOf, openContract, stepCtr, flapTake, EV, evStart, evEnd, evDrop, stepEvents, priceM, LG2, MKT, PR, PRX, mTaskProg, dbg: { slotCost, slotReady, SLOTS, SEQ, CX, CZ, LVL, L, UPS, upCost, GATE, ZN, priceM, spd, cap, U, maxed }, hbSpeed, maxed, get TS() { return TS; }, set TS(v) { TS = v; }, beltOff: TM.beltOffset, saveLocal, saveCloud, give: (n) => { S.money += n; }, set tut(v) { S.tut = v; }, buy: (i, k) => buy(i, slot(i, k)), slot, ipo: doIpo, aktTotal, setLevel, breakDown, camT, lvOf, renderer, scene, get Q() { return Q; }, get simT() { return simT; } };
   requestAnimationFrame(frame);
 })();
