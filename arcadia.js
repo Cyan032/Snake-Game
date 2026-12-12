@@ -14,7 +14,7 @@
         const d = document.createElement('div'); d.id = 'arc-maint';
         d.style.cssText = 'position:fixed;inset:0;z-index:2147483647;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(8,3,20,.82);backdrop-filter:blur(4px);font-family:Fredoka,system-ui,sans-serif';
         d.innerHTML = '<div style="max-width:420px;width:100%;background:#1a0b3a;color:#fff;border:2px solid #ffb300;border-radius:20px;padding:26px 22px;text-align:center;box-shadow:0 20px 60px rgba(0,0,0,.6)">'
-          + '<div style="font-size:44px;line-height:1">🚧</div><h2 style="margin:10px 0 8px;font-size:26px;color:#ffca28">Wartungsarbeiten</h2>'
+          + '<svg viewBox="0 0 64 48" width="64" height="48" aria-hidden="true"><rect x="10" y="30" width="5" height="16" fill="#9aa0a6"/><rect x="49" y="30" width="5" height="16" fill="#9aa0a6"/><rect x="4" y="14" width="56" height="16" rx="3" fill="#ffca28"/><path d="M12 14 L4 26 M24 14 L14 30 M36 14 L26 30 M48 14 L38 30 M60 14 L50 30" stroke="#1a0b3a" stroke-width="5"/><circle cx="12" cy="8" r="5" fill="#ff7043"/><circle cx="52" cy="8" r="5" fill="#ff7043"/></svg><h2 style="margin:10px 0 8px;font-size:26px;color:#ffca28">Wartungsarbeiten</h2>'
           + '<p style="margin:0 0 10px;font-size:17px;line-height:1.45;color:#eee">Wir bauen gerade am Erz-Tycoon. Du kannst ganz normal weiterspielen.</p>'
           + '<p style="margin:0 0 20px;font-size:16px;line-height:1.45;color:#ffab91"><b>Achtung:</b> Dein Fortschritt und deine Rekorde können in dieser Zeit gelöscht werden.</p>'
           + '<button type="button" style="width:100%;font:700 18px Fredoka,system-ui,sans-serif;border:0;border-radius:14px;padding:13px;background:#ffb300;color:#1a0b3a;cursor:pointer">Verstanden</button></div>';

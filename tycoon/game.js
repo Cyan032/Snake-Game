@@ -1720,6 +1720,7 @@
     S.achInit = 1;
     if (first) { const r = goalRew(3); S.money += r; sfx('fanfare'); toast('Erfolg: ' + first.name + ' – ' + first.d + ' (+' + fmt(r) + ')'); toastT = 4.5; }
     drawGoalChip();
+    if (uiOpen && tab === 'dash') drawMap();
   }
   function drawGoalChip() {
     const ch = $('goalChip'); if (!ch) return; const on = !!S.q; ch.classList.toggle('hidden', !on); if (!on) return;
@@ -1730,9 +1731,9 @@
     const got = ACH.filter((a) => S.ach[a.id]).length;
     let h = '<p class="note" style="margin-top:0"><b>Tagesaufgaben</b> – jeden Tag 3 neue. Wer alle schafft, bekommt einen Bonus.</p>';
     if (!S.q) h += '<p class="note">Kommt nach dem Tutorial.</p>';
-    else for (const q of S.q.list) { const pr = qProg(q); h += `<div style="margin:8px 0"><div style="display:flex;justify-content:space-between;font-weight:600"><span>${q.done ? '✅ ' : ''}${q.t}</span><span>${q.done ? 'erledigt' : fmt(pr) + ' / ' + fmt(q.need)}</span></div>${bar(pr, q.need, q.done ? '#66bb6a' : '#4fc3f7')}<div class="note" style="margin:2px 0 0">Belohnung ${fmt(q.rew)}</div></div>`; }
+    else for (const q of S.q.list) { const pr = qProg(q); h += `<div style="margin:8px 0"><div style="display:flex;justify-content:space-between;font-weight:600"><span style="display:inline-flex;align-items:center;gap:6px">${q.done ? `<span class="ico" style="width:20px;height:20px;border-radius:50%;background:#43a047;color:#fff;padding:3px">${svgI('check', 3)}</span>` : ''}${q.t}</span><span>${q.done ? 'erledigt' : fmt(pr) + ' / ' + fmt(q.need)}</span></div>${bar(pr, q.need, q.done ? '#66bb6a' : '#4fc3f7')}<div class="note" style="margin:2px 0 0">Belohnung ${fmt(q.rew)}</div></div>`; }
     h += `<p class="note"><b>Erfolge</b> – ${got} / ${ACH.length}</p><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px">`;
-    for (const a of ACH) { const ok = !!S.ach[a.id]; h += `<div style="border-radius:10px;padding:7px 9px;background:${ok ? '#fff6d6' : '#f1f3ed'};border:1px solid ${ok ? '#e8c54a' : '#e2e6dc'};opacity:${ok ? 1 : 0.6}"><b style="font-size:14px">${ok ? '🏆' : '🔒'} ${a.name}</b><div style="font-size:12px;color:#556">${a.d}</div></div>`; }
+    for (const a of ACH) { const ok = !!S.ach[a.id]; h += `<div style="border-radius:10px;padding:7px 9px;background:${ok ? '#fff6d6' : '#f1f3ed'};border:1px solid ${ok ? '#e8c54a' : '#e2e6dc'};opacity:${ok ? 1 : 0.6}"><b style="font-size:14px;display:flex;align-items:center;gap:6px"><span class="ico" style="width:18px;height:18px;flex:none;color:${ok ? '#c99a12' : '#9aa0a6'}">${svgI(ok ? 'trophy' : 'lock', 2.4)}</span>${a.name}</b><div style="font-size:12px;color:#556">${a.d}</div></div>`; }
     body.innerHTML = h + '</div>';
   }
   function renderDash(body) {
@@ -1744,21 +1745,56 @@
         <div class="note" style="margin:0"><b style="font-size:20px;color:var(--ink)">${fmt(avg)}</b><br>pro Minute (Ø 10 min)</div>
         <div class="note" style="margin:0"><b style="font-size:20px;color:var(--ink)">${fmt(S.life)}</b><br>verdient insgesamt</div></div>
       <p class="note"><b>Einnahmen pro Spielminute</b> (letzte ${H.length} min${H.length ? ', zuletzt ' + fmt(last) : ''})</p><canvas id="dashC" style="width:100%;height:120px;display:block"></canvas>
-      <p class="note"><b>Übersichtskarte</b></p><canvas id="dashM" style="width:100%;height:150px;display:block"></canvas>
+      <p class="note"><b>Übersichtskarte</b></p><canvas id="dashM" style="width:100%;height:210px;display:block"></canvas>
       <p class="note"><b>Verkäufe je Mine</b> (Kisten am Zug und im Lager)</p><table class="st">${mines || '<tr><td>Noch nichts verkauft</td></tr>'}</table>`;
     const fit = (cv) => { const r = cv.getBoundingClientRect(), d = Math.min(2, devicePixelRatio || 1); cv.width = r.width * d; cv.height = r.height * d; const g = cv.getContext('2d'); g.scale(d, d); return [g, r.width, r.height]; };
     { const [g, w, h] = fit($('dashC')); g.fillStyle = '#f4f6ef'; g.fillRect(0, 0, w, h); const mx = Math.max(1, ...H), bw = w / 60;
       H.forEach((v, k) => { const x = w - (H.length - k) * bw, bh = (v / mx) * (h - 18); g.fillStyle = k === H.length - 1 ? '#43a047' : '#81c784'; g.fillRect(x + 1, h - bh, bw - 2, bh); });
       g.fillStyle = '#556'; g.font = '600 11px Fredoka, sans-serif'; g.fillText('max ' + fmt(mx), 4, 12); if (!H.length) { g.textAlign = 'center'; g.fillText('Der Verlauf füllt sich jede Spielminute.', w / 2, h / 2); } }
-    { const [g, w, h] = fit($('dashM')); g.fillStyle = '#2b2622'; g.fillRect(0, 0, w, h);
-      const lvs = [...new Set([...Array(NZ).keys()].map((i) => LVL(i)))].sort(), rows = lvs.length, rh = (h - 10) / rows;
-      let xs = []; for (let i = 0; i < NZ; i++) xs.push(CX(i)); const x0 = -70, x1 = Math.max(...xs) + 14, X = (x) => 8 + ((x - x0) / (x1 - x0)) * (w - 16);
-      lvs.forEach((lv, r) => { const y = 5 + r * rh; g.fillStyle = 'rgba(255,255,255,.06)'; g.fillRect(4, y, w - 8, rh - 6); g.fillStyle = '#bba'; g.font = '600 10px Fredoka, sans-serif'; g.textAlign = 'left'; g.fillText('Ebene ' + (lv + 1), 8, y + 11);
-        if (lv === 0) { g.fillStyle = '#5a4a3a'; g.fillRect(X(-42), y + 14, X(-13) - X(-42), rh - 22); g.fillStyle = '#ddd'; g.textAlign = 'center'; g.fillText('Halle', (X(-42) + X(-13)) / 2, y + rh / 2 + 4); if (LG2.built) { g.fillStyle = '#4a4036'; g.fillRect(X(-68), y + 14, X(-43) - X(-68), rh - 22); g.fillStyle = '#ddd'; g.fillText('Lager', (X(-68) + X(-43)) / 2, y + rh / 2 + 4); } }
-        for (let i = 0; i < NZ; i++) if (LVL(i) === lv) { const a = X(CX(i) - 11), b = X(CX(i) + 11), on = S.z[i].u;
-          g.fillStyle = on ? '#' + ZN[i].spot.toString(16).padStart(6, '0') : '#444'; g.globalAlpha = on ? 0.85 : 0.5; g.fillRect(a, y + 14, b - a - 2, rh - 22); g.globalAlpha = 1;
-          g.fillStyle = on ? '#fff' : '#999'; g.textAlign = 'center'; g.fillText(on ? ZN[i].name : '🔒', (a + b) / 2, y + rh / 2 + 4); }
-        if (P.lv === lv) { g.fillStyle = '#ffeb3b'; g.beginPath(); g.arc(X(P.x), y + rh - 12, 5, 0, 7); g.fill(); g.strokeStyle = '#000'; g.stroke(); } }); }
+    drawMap();
+  }
+  // Übersichtskarte: Ebenen als Felsbänder, Minen als Kacheln mit Maschinen-Icon, Hauptband, Aufzug, Spieler
+  function drawMap() {
+    const cv = $('dashM'); if (!cv || !cv.isConnected) return; const r0 = cv.getBoundingClientRect(), d = Math.min(2, devicePixelRatio || 1); cv.width = r0.width * d; cv.height = r0.height * d; const g = cv.getContext('2d'); g.scale(d, d); const w = r0.width, h = r0.height;
+
+    const hex = (c) => '#' + c.toString(16).padStart(6, '0'), RR = (x, y, ww, hh, r) => { g.beginPath(); TM.rrect(g, x, y, ww, hh, r); };
+    const lighten = (c, f) => { const r = (c >> 16) & 255, gg = (c >> 8) & 255, b = c & 255, m = (v) => Math.round(v + (255 - v) * f); return `rgb(${m(r)},${m(gg)},${m(b)})`; };
+    const icon = (k, cx, cy, sz, col, lw = 2.4) => { if (TM.ICON[k]) TM.paintIcon(g, k, cx, cy, sz, col, lw); };
+    g.clearRect(0, 0, w, h); const bg = g.createLinearGradient(0, 0, 0, h); bg.addColorStop(0, '#2a2420'); bg.addColorStop(1, '#1a1613'); RR(0, 0, w, h, 12); g.fillStyle = bg; g.fill();
+    const lvs = [...new Set([...Array(NZ).keys()].map((i) => LVL(i)))].sort(), rows = lvs.length, pad = 8, rh = (h - pad * (rows + 1)) / rows;
+    // gleich breite Kacheln je Ebene: [Lager], Halle, Minen; die Spielerposition wird stückweise zwischen den Kachelmitten abgebildet
+    let nextGate = -1; for (let i = 1; i < NZ; i++) if (!S.z[i].u) { nextGate = i; break; }
+    const rowY = {}; lvs.forEach((lv, r) => (rowY[lv] = pad + r * (rh + pad)));
+    const items = {}; lvs.forEach((lv) => { const L2 = []; if (lv === 0) { if (LG2.built) L2.push({ k: 'lager', x: -57 }); L2.push({ k: 'halle', x: -27 }); } for (let i = 0; i < NZ; i++) if (LVL(i) === lv) L2.push({ k: 'm', i, x: CX(i) }); items[lv] = L2; });
+    const cols = Math.max(...lvs.map((lv) => items[lv].length)), tw = (w - 20) / cols;
+    lvs.forEach((lv) => { const L2 = items[lv], off = lv === 0 ? 0 : cols - L2.length; L2.forEach((it, k) => { it.a = 10 + (off + k) * tw; it.c = it.a + tw / 2; }); });
+    const mapX = (lv, x) => { const L2 = items[lv]; if (x <= L2[0].x) return L2[0].c; for (let k = 1; k < L2.length; k++) if (x <= L2[k].x) return L2[k - 1].c + ((x - L2[k - 1].x) / (L2[k].x - L2[k - 1].x)) * (L2[k].c - L2[k - 1].c); return L2[L2.length - 1].c; };
+    lvs.forEach((lv) => { const y = rowY[lv];
+      const band = g.createLinearGradient(0, y, 0, y + rh); band.addColorStop(0, 'rgba(255,255,255,.07)'); band.addColorStop(1, 'rgba(255,255,255,.02)'); RR(4, y, w - 8, rh, 10); g.fillStyle = band; g.fill();
+      g.fillStyle = 'rgba(232,220,200,.55)'; g.font = '700 10px Fredoka, sans-serif'; g.textAlign = 'left'; g.fillText('EBENE ' + (lv + 1), 12, y + 13);
+      const ty = y + 19, th = rh - 33, by = y + rh - 7;
+      // Hauptband unter den Kacheln mit Hauptband (Ebene 1 bis in die Halle)
+      let bx0 = 1e9, bx1 = -1e9; for (const it of items[lv]) if (it.k === 'm' && S.z[it.i].u && lvOf(it.i, 'hb') > 0) { bx0 = Math.min(bx0, it.a + 4); bx1 = Math.max(bx1, it.a + tw - 4); }
+      if (lv === 0 && bx1 > bx0) { const hl = items[0].find((it) => it.k === 'halle'); bx0 = Math.min(bx0, hl.a + 4); }
+      if (bx1 > bx0) { g.strokeStyle = '#5a5f66'; g.lineWidth = 4; g.beginPath(); g.moveTo(bx0, by); g.lineTo(bx1, by); g.stroke(); g.strokeStyle = '#ffc107'; g.lineWidth = 1; g.setLineDash([4, 5]); g.beginPath(); g.moveTo(bx0, by); g.lineTo(bx1, by); g.stroke(); g.setLineDash([]); }
+      const tile = (a, fill, top, ic, label, sub, opt = {}) => { const ww = tw - 4, x = a + 2;
+        const gr = g.createLinearGradient(0, ty, 0, ty + th); gr.addColorStop(0, top); gr.addColorStop(1, fill); RR(x, ty, ww, th, 8); g.fillStyle = gr; g.fill();
+        if (opt.dash) { g.setLineDash([4, 3]); g.strokeStyle = '#ffca28'; g.lineWidth = 2; g.stroke(); g.setLineDash([]); } else { g.strokeStyle = 'rgba(255,255,255,.12)'; g.lineWidth = 1; g.stroke(); }
+        const cx = x + ww / 2, fs = Math.max(8, Math.min(12, ww / 5.2)); icon(ic, cx, ty + th * 0.32, Math.min(24, ww * 0.55, th * 0.36), opt.icol || '#fff', 2.2);
+        g.textAlign = 'center'; g.fillStyle = opt.tcol || '#fff'; g.font = `700 ${fs}px Fredoka, sans-serif`; g.fillText(label, cx, ty + th * 0.68, ww - 4);
+        if (sub) { g.font = `600 ${Math.max(7, fs - 2.5)}px Fredoka, sans-serif`; g.fillStyle = opt.scol || 'rgba(255,255,255,.75)'; g.fillText(sub, cx, ty + th * 0.68 + fs + 1, ww - 4); } };
+      for (const it of items[lv]) {
+        if (it.k === 'lager') tile(it.a, '#3e352c', '#5a4c3e', 'box', 'Lager', S.lager.length + ' Kisten');
+        else if (it.k === 'halle') tile(it.a, '#4a3a2c', '#6a5440', 'train', 'Halle', lvOf(0, 'lab') ? 'mit Labor' : 'Bahnhof');
+        else { const i = it.i;
+          if (S.z[i].u) { let n = 0; for (const k in S.z[i].lv) if (S.z[i].lv[k] > 0) n++; tile(it.a, hex(ZN[i].spot), lighten(ZN[i].spot, 0.28), EXI[i], ZN[i].name, n + ' Masch.'); }
+          else { const gi = i === 5 ? 4 : i - 1, gs = slot(gi, 'gate'), cost = gs ? slotCost(gi, gs, 1) : 0, nx = i === nextGate;
+            tile(it.a, '#2c2a28', '#3a3734', 'lock', ZN[i].name, fmt(cost), { dash: nx, icol: nx ? '#ffca28' : '#8a857e', tcol: '#bdb7ae', scol: nx ? '#ffca28' : '#8a857e' }); } } }
+      if (P.lv === lv) { const px = mapX(lv, P.x), py = ty + th + 5, t = (performance.now() / 1000) % 1.2;
+        g.strokeStyle = `rgba(255,235,59,${1 - t / 1.2})`; g.lineWidth = 2; g.beginPath(); g.arc(px, py, 5 + t * 8, 0, 7); g.stroke();
+        g.fillStyle = '#ffeb3b'; g.beginPath(); g.arc(px, py, 5, 0, 7); g.fill(); g.strokeStyle = '#3a2a00'; g.lineWidth = 1.5; g.stroke(); } });
+    // Aufzug zwischen den Ebenen
+    if (LIFT.built && rows > 1) { const lx = mapX(0, 123.4), ya = rowY[0] + rh - 8, yb = rowY[1] + 20; g.strokeStyle = '#90a4ae'; g.lineWidth = 3; g.setLineDash([3, 3]); g.beginPath(); g.moveTo(lx, ya); g.lineTo(lx, yb); g.stroke(); g.setLineDash([]); icon('lift', lx + 10, (ya + yb) / 2, 14, '#cfd8dc', 2); }
   }
   function openPanel(t) { tab = t || tab; uiOpen = true; joy.id = null; $('panel').classList.remove('hidden'); renderPanel(); }
   function closePanel() { uiOpen = false; $('panel').classList.add('hidden'); P.walkedOff = true; }

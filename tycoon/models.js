@@ -172,6 +172,7 @@
 
   // ---------- Icons ----------
   const ICON = {
+    check: 'M5 12.5 L10 17.5 L19 7',
     trophy: 'M7 4 L17 4 L17 9 Q17 14 12 14 Q7 14 7 9 Z M7 6 L4 6 Q4 10 7 10 M17 6 L20 6 Q20 10 17 10 M12 14 L12 18 M8 20 L16 20 L15 18 L9 18 Z',
     pick: 'M4 8.5 Q12 1.5 20 8.5 M12 5 L12 21',
     box: 'M4 8 L12 4 L20 8 L20 16 L12 20 L4 16 Z M4 8 L12 12 L20 8 M12 12 L12 20',
@@ -1037,8 +1038,15 @@
     box(body, 0.06, 0.06, 0.02, BLK, -0.08, 1.13, 0.205); box(body, 0.06, 0.06, 0.02, BLK, 0.08, 1.13, 0.205);
     // Tragegestell
     const fr = grp(body, 0, 0.75, -0.2); for (const sx of [-1, 1]) box(fr, 0.04, 0.7, 0.04, WOOD2, sx * 0.18, 0.05, -0.05); box(fr, 0.42, 0.04, 0.3, WOOD2, 0, -0.28, -0.15); box(fr, 0.4, 0.04, 0.04, WOOD2, 0, 0.35, -0.05);
-    const tool = dyn(grp(aR, 0, -0.38, 0.05), 'tool'); box(tool, 0.05, 0.05, 0.64, 0x8d6e4b, 0, 0, 0.22);
-    { const t = dyn(grp(tool), 'tPick'); box(t, 0.54, 0.07, 0.08, 0x9aa3ab, 0, 0, 0.52); }
+    // Werkzeug-Stiel mit Griffwicklung (Stiel zeigt nach +z, der Kopf sitzt vorn)
+    const tool = dyn(grp(aR, 0, -0.38, 0.05), 'tool'); cyl(tool, 0.03, 0.036, 0.74, 0x8d6e4b, 0, 0, 0.25, 8, Math.PI / 2);
+    for (let k = 0; k < 4; k++) cyl(tool, 0.041, 0.041, 0.035, 0x2b2b2e, 0, 0, -0.02 + k * 0.05, 8, Math.PI / 2);
+    // Spitzhacke: Stahlmanschette, zwei sich verjüngende, leicht gebogene Spitzen
+    { const t = dyn(grp(tool), 'tPick'), MET = 0xa9b2ba, MET2 = 0x7d868e;
+      box(t, 0.1, 0.11, 0.12, MET2, 0, 0, 0.58); box(t, 0.12, 0.03, 0.14, 0x5f676e, 0, 0.065, 0.58);
+      for (const sx of [-1, 1]) { const arm = grp(t, sx * 0.05, 0, 0.58); arm.rotation.z = sx * -0.18;
+        cyl(arm, 0.045, 0.04, 0.16, MET, sx * 0.08, 0, 0, 8, 0, 0, Math.PI / 2);
+        const tip = cyl(arm, 0.038, 0.004, 0.2, MET, sx * 0.25, -0.025, 0, 8, 0, 0, sx * Math.PI / 2 + sx * 0.25); } }
     { const t = dyn(grp(tool), 'tShovel'); box(t, 0.3, 0.03, 0.34, 0x7d878d, 0, 0, 0.66); box(t, 0.3, 0.08, 0.03, 0x7d878d, 0, 0.04, 0.82); }
     { const t = dyn(grp(tool), 'tPan'); cyl(t, 0.26, 0.18, 0.07, 0x5d6168, 0, 0, 0.62, 14); cyl(t, 0.12, 0.12, 0.072, 0xffcf3a, 0, 0.005, 0.62, 10); }
     { const t = dyn(grp(tool), 'tHammer'); box(t, 0.3, 0.16, 0.16, 0x4a4e53, 0, 0, 0.55); }
@@ -1050,8 +1058,20 @@
     const p = m.p; m.ph = (m.ph || 0) + dt * (walk ? 11 : work ? 9 : 2);
     const s = walk ? Math.sin(m.ph) * 0.6 : 0;
     p.legL.rotation.x = s; p.legR.rotation.x = -s; p.armL.rotation.x = carry && !work ? -0.5 : -s * 0.8;
-    p.tool.visible = !!work; p.armR.rotation.x = work ? -1.2 - Math.sin(m.ph) * 1.1 : carry ? -0.5 : s * 0.8;
-    p.body.position.y = walk ? Math.abs(Math.sin(m.ph)) * 0.06 : 0;
+    p.tool.visible = !!work;
+    if (work && !walk) {
+      // ruhiger Hieb: langsam über den Kopf ausholen (60 %), schnell zuschlagen (20 %), kurz zurückfedern (20 %)
+      m.sw = ((m.sw || 0) + dt / 0.46) % 1; const u = m.sw, ease = (x) => x * x * (3 - 2 * x);
+      const UP = -2.75, HIT = -0.55; let a, lean;
+      if (u < 0.6) { const e = ease(u / 0.6); a = HIT + (UP - HIT) * e; lean = -0.08 * e; }
+      else if (u < 0.8) { const e = Math.pow((u - 0.6) / 0.2, 2); a = UP + (HIT - UP) * e; lean = -0.08 + 0.3 * e; }
+      else { const e = ease((u - 0.8) / 0.2); a = HIT - 0.18 * Math.sin(e * Math.PI); lean = 0.22 * (1 - e); }
+      p.armR.rotation.x = a; p.armL.rotation.x = a + 0.12; p.armR.rotation.z = 0.12; p.armL.rotation.z = -0.25;
+      p.tool.rotation.x = 0.35; p.body.rotation.x = lean; p.body.position.y = -Math.max(0, lean) * 0.12;
+    } else {
+      p.armR.rotation.x = carry ? -0.5 : s * 0.8; p.armR.rotation.z = 0; p.armL.rotation.z = 0; p.tool.rotation.x = 0; p.body.rotation.x = 0;
+      p.body.position.y = walk ? Math.abs(Math.sin(m.ph)) * 0.06 : 0;
+    }
   };
 
   // ---------- Aufträge: Auftragsbüro, LKW-Tunnel, LKW, Sortier-Klappe, Ablage, Wendelrutsche ----------
