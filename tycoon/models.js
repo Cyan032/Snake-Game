@@ -932,6 +932,15 @@
     info.r = 0; info.h = 4.6;
     info.anim = (p, st, dt) => { if (p.gear) p.gear.rotation.z -= dt * (st.work ? 3 : 0.2); };
   });
+  // 3.2 Packstation am Ende der Fabrikstraße: Tisch mit halbfertiger Kiste, Klebebandrolle, Lampe
+  MODELS.packer = () => make('packer', (g, info) => {
+    box(g, 1.3, 0.75, 1.1, 0x5d6168, 0, 0.375, 0); box(g, 1.36, 0.06, 1.16, STEEL2, 0, 0.78, 0); warnBand(g, 1.3, 0.08, 0.02, 0, 0.12, 0.56);
+    add(g, B(0.6, 0.48, 0.6), new T3.MeshLambertMaterial({ map: crateTex }), 0.1, 1.05, 0);
+    cyl(g, 0.12, 0.12, 0.08, 0xc8a050, -0.45, 0.86, 0.3, 12, Math.PI / 2); box(g, 0.06, 0.9, 0.06, STEEL, 0.55, 1.2, -0.45); box(g, 0.4, 0.06, 0.06, STEEL, 0.38, 1.64, -0.45);
+    add(g, PL(0.3, 0.12), glow(0x7cff7a, 0x1a3a1a, 'pulse'), 0, 0.5, 0.555);
+    info.r = 0.7;
+  });
+
   // 3.1 Vorarbeiter: Warnweste, gelber Helm, Klemmbrett
   MODELS.foreman = () => make('foreman', (g, info) => {
     const SKIN = 0xf1c27d, VEST = 0xff7a1a, TROU = 0x2f3d55;
@@ -1345,11 +1354,13 @@
       let g2, m2, cap = 400;
       if (kind === 'cash') { g2 = cashGeo(); m2 = cashMat(); cap = 400; }
       else if (kind === 'crate') { g2 = new T3.BoxGeometry(0.6, 0.48, 0.6); m2 = new T3.MeshLambertMaterial({ map: crateTex }); }
+      else if (kind === 'ing') { g2 = new T3.BoxGeometry(0.34, 0.11, 0.16); m2 = new T3.MeshPhongMaterial({ color: 0xffffff, shininess: 70, specular: 0x888888 }); } // 3.2: Barren auf dem Fabrikband
+      else if (kind === 'pkg') { g2 = new T3.BoxGeometry(0.26, 0.2, 0.26); m2 = new T3.MeshLambertMaterial({ color: 0xffffff }); } // 3.2: Produkt-Päckchen
       else if (kind === 'crateB') { g2 = new T3.BoxGeometry(0.6, 0.48, 0.6); m2 = new T3.MeshPhongMaterial({ map: crateTex, color: 0xaebfd0, shininess: 60, specular: 0x667788 }); } // 3.1: Barren-Kiste (Metall)
       else if (kind === 'crateP') { g2 = new T3.BoxGeometry(0.6, 0.48, 0.6); m2 = new T3.MeshLambertMaterial({ map: crateTex, color: 0x7fb2ff }); } // 3.1: Produkt-Kiste (blau verpackt)
       else if (kind === 'clbl') { g2 = new T3.PlaneGeometry(0.34, 0.34); g2.rotateX(-Math.PI / 2); m2 = new T3.MeshLambertMaterial({ color: 0xffffff }); }
       else { const z = +kind.slice(1), Z = zones[z]; g2 = (kind[0] === 'o' ? ITEM_GEO.ore : ITEM_GEO['p' + z])(); const c = kind[0] === 'o' ? Z.oreItem : Z.prodC, e = kind[0] === 'o' ? Z.oreGlow : Z.prodGlow; m2 = new T3.MeshLambertMaterial(e ? { color: c, emissive: e } : { color: c }); }
-      const im = new T3.InstancedMesh(g2, m2, cap); if (kind === 'clbl') im.setColorAt(0, _c.setHex(0xffffff)); im.count = 0; im.frustumCulled = false; im.instanceMatrix.setUsage(T3.DynamicDrawUsage); scene.add(im);
+      const im = new T3.InstancedMesh(g2, m2, cap); if (kind === 'clbl' || kind === 'ing' || kind === 'pkg') im.setColorAt(0, _c.setHex(0xffffff)); im.count = 0; im.frustumCulled = false; im.instanceMatrix.setUsage(T3.DynamicDrawUsage); scene.add(im);
       const r = { im, n: 0, cap }; kinds.set(kind, r); return r;
     };
     this.add = (kind, x, y, z, ry = 0, s = 1, color) => {
