@@ -916,13 +916,13 @@
   });
 
   // 3.1 Veredelung: Werk über dem Hauptband (j 0 Schmelze, 1 Fabrik). Das Band läuft durch den Tunnel in der Mitte.
-  MODELS.proc = (j, L) => make('proc' + j + '_' + L, (g, info) => {
+  MODELS.proc = (j, L, label) => make('proc' + j + '_' + L + (label || ''), (g, info) => {
     const BODY = j ? 0x3d6a8a : 0x8a4a2a, TRIM = j ? 0x2a4a62 : 0x5a2e1a, em = (info.emit = { smoke: [], steam: [], spark: [] });
     for (const sx of [-1, 1]) { box(g, 0.5, 2.5, 1.5, BODY, sx * 1.35, 1.25, 0); box(g, 0.56, 0.2, 1.56, TRIM, sx * 1.35, 0.1, 0); for (let k = 0; k < 3; k++) box(g, 0.04, 2.3, 1.52, TRIM, sx * 1.35 + sx * 0.24, 1.25, -0.5 + k * 0.5); }
     box(g, 3.2, 1.1, 1.5, BODY, 0, 2.05, 0); box(g, 3.3, 0.14, 1.6, STEEL2, 0, 2.66, 0); warnBand(g, 2.2, 0.12, 0.02, 0, 1.44, 0.76);
     const hot = glow(j ? 0x7cc8ff : 0xff8a1a, j ? 0x10283a : 0x4a1a08, 'work');
     add(g, PL(2.1, 0.28), hot, 0, 1.36, 0.755); add(g, PL(2.1, 0.28), hot, 0, 1.36, -0.755, 0, Math.PI, 0);
-    const L2 = labelTex(256, 64, (c, w, h) => { c.fillStyle = '#e8e2d0'; rrect(c, 4, 4, w - 8, h - 8, 10); c.fill(); c.fillStyle = j ? '#2a4a62' : '#7a3418'; c.font = '700 34px Fredoka, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(j ? 'FABRIK' : 'SCHMELZE', w / 2, h / 2 + 2); });
+    const L2 = labelTex(256, 64, (c, w, h) => { c.fillStyle = '#e8e2d0'; rrect(c, 4, 4, w - 8, h - 8, 10); c.fill(); c.fillStyle = j ? '#2a4a62' : '#7a3418'; const tx = (label || (j ? 'Fabrik' : 'Schmelze')).toUpperCase(); let fs = 34; do { c.font = '700 ' + fs + 'px Fredoka, sans-serif'; } while (c.measureText(tx).width > w - 20 && --fs > 14); c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(tx, w / 2, h / 2 + 2); });
     add(g, PL(1.6, 0.4), new T3.MeshLambertMaterial({ map: L2.tex }), 0, 2.1, 0.76);
     if (!j) { cyl(g, 0.26, 0.32, 1.8, 0x5a5a60, 0.9, 3.55, -0.2, 12); cyl(g, 0.36, 0.36, 0.12, STEEL2, 0.9, 4.45, -0.2, 12); em.smoke.push([0.9, 4.55, -0.2]); em.spark.push([0, 0.9, 0.9]);
       if (L >= 3) { cyl(g, 0.2, 0.24, 1.3, 0x5a5a60, -0.9, 3.3, -0.2, 10); em.smoke.push([-0.9, 4.0, -0.2]); } }

@@ -42,6 +42,10 @@
   };
   // Abbau je Mine: jede Mine hat ihre eigene Maschine statt überall Bohrtürmen
   const EXN = ['Bohrturm', 'Schaufelbagger', 'Laugungsbecken', 'Waschrinne', 'Steinbrecher', 'Förderschacht', 'Schrämfräse', 'Kristall-Laser'];
+  // Fabrikstraße je Mine: [Werk 1, Produkt Stufe 2], [Werk 2, Produkt Stufe 3]
+  const FACN = [[['Kokerei', 'Koks'], ['Chemiewerk', 'Teer-Fässer']], [['Stahlwerk', 'Stahlbarren'], ['Walzwerk', 'Stahlträger']], [['Kabelwerk', 'Kabel'], ['Elektrowerk', 'Motoren']],
+    [['Prägerei', 'Goldmünzen'], ['Juwelier', 'Schmuck']], [['Brillantschliff', 'Brillanten'], ['Juwelier', 'Ringe']], [['Silberschmiede', 'Silberbesteck'], ['Spiegelwerk', 'Spiegel']],
+    [['Katalysatorwerk', 'Katalysatoren'], ['Zellenwerk', 'Brennstoffzellen']], [['Reaktorwerk', 'Reaktorkerne'], ['Fusionslabor', 'Fusionszellen']]];
   const EXI = ['drill', 'dig', 'leach', 'pan', 'crush', 'shaft', 'saw', 'laser'];
   const LABBASE = 20000; // Forschungslabor (Kohle-Mine, steht in der Bahnhofshalle)
   const CTRBASE = 40000; // Auftragsbüro mit Sortier-Klappen (Kohle-Mine, steht in der Bahnhofshalle)
@@ -59,7 +63,7 @@
     s.push({ k: 'rb', kind: 'robot', name: 'Wartungs-Roboter', icon: 'robot', base: 800, max: 5, pad: dev ? [1.3, 3.6] : [2.2, 3.6] });
     // 3.1 (vorerst nur im Dev-Modus): Vorarbeiter je Mine, Schmelze und Fabrik in der Halle
     if (dev && i < 5) s.push({ k: 'vf', kind: 'fore', name: 'Vorarbeiter', icon: 'robot', base: 600, max: 5, pad: [5.4, 3.6] });
-    if (dev) s.push({ k: 'f1', kind: 'fac', idx: 0, name: 'Schmelze', icon: 'factory', base: 2500, max: 5, pad: [-3.0, 2.6] }, { k: 'f2', kind: 'fac', idx: 1, name: 'Fabrik', icon: 'factory', base: 10000, max: 5, pad: [-0.6, 2.6] });
+    if (dev) s.push({ k: 'f1', kind: 'fac', idx: 0, name: FACN[i][0][0], icon: 'factory', base: 2500, max: 5, pad: [-3.0, 2.6] }, { k: 'f2', kind: 'fac', idx: 1, name: FACN[i][1][0], icon: 'factory', base: 10000, max: 5, pad: [-0.6, 2.6] });
     s.push({ k: 'hb', kind: 'hb', name: i === 0 ? 'Hauptband + Bahnhof' : 'Hauptband', icon: 'train', base: 2500, max: i === 0 ? 5 : 1, g: i === 0 ? 20 : 3, pad: [-2.6, 6.0] });
     if (i === 4) s.push({ k: 'gate', kind: 'lift', name: 'Aufzug zur Ebene 2', icon: 'lift', max: 1, pad: L.gate });
     else if (i !== 7) s.push({ k: 'gate', kind: 'gate', name: 'Tor: ' + ZN[i + 1].name, icon: 'unlock', max: 1, pad: L.gate, dot: ZN[i + 1].spot });
@@ -246,7 +250,7 @@
     if (key === 'lab') { const [x, z] = W(0, ...L.lab); const e = mEntry(0, 'lab', 'lab', x, z, 0, place(M.lab(l), x, z, P0)); buildLabPad(); return e; }
     if (key === 'ctr') { buildCtr(); return null; }
     if (key === 'sm' || key === 'fab') { buildProc(key === 'fab' ? 1 : 0, l); return null; }
-    if (key === 'f1' || key === 'f2') { const j = key === 'f2' ? 1 : 0, [x, z] = W(i, FX[j], FZ); buildFacLine(i); const e = mEntry(i, key, 'fac', x, z, 1.25, place(M.proc(j, l), x, z, P0)); e.m.g.scale.setScalar(0.85); return e; }
+    if (key === 'f1' || key === 'f2') { const j = key === 'f2' ? 1 : 0, [x, z] = W(i, FX[j], FZ); buildFacLine(i); const e = mEntry(i, key, 'fac', x, z, 1.25, place(M.proc(j, l, FACN[i][j][0]), x, z, P0)); e.m.g.scale.setScalar(0.85); return e; }
     if (key === 'vf') { const [x, z] = W(i, -3.4, -2.6); const m = place(M.foreman(), x, z, P0); return mEntry(i, key, 'fore', x, z, 0.4, m); }
     if (key === 'lager') { buildLager(l); return null; }
     return null;
@@ -1314,13 +1318,13 @@
     r.fac = { a: [], q: [[], []], pk: [0, 0, 0], pkT: 0, b: [], wait: false, pkM: pk, sw: { lev, top, L2, key: '' } }; drawFacSwitch(r);
   }
   // Schalter-Stellung je Mine: 0 Aus (alles direkt zur Rampe), 1 nur Barren, 2 Produkte (Schmelze und Fabrik)
-  const SWX = -7.5, SWZ = 0.0, FMN = ['AUS', 'BARREN', 'PRODUKTE'], FMC = ['#e57373', '#ffcc80', '#7fb2ff'];
+  const SWX = -7.5, SWZ = 0.0, FMN = (i, m) => (m ? FACN[i][m - 1][1] : 'Aus').toUpperCase(), FMC = ['#e57373', '#ffcc80', '#7fb2ff'];
   const fMode = (i) => (S.z[i].fm == null ? 2 : S.z[i].fm);
   function drawFacSwitch(r) {
     const W2 = r.fac && r.fac.sw; if (!W2) return; const m = Math.min(fMode(r.i), lvOf(r.i, 'f2') > 0 ? 2 : 1), key = m + '|' + lvOf(r.i, 'f2'); if (W2.key === key) return; W2.key = key;
     const { g: c, tex } = W2.L2, w = 256, h = 112; c.clearRect(0, 0, w, h); c.fillStyle = '#1d2a22'; TM.rrect(c, 4, 4, w - 8, h - 8, 14); c.fill(); c.lineWidth = 5; c.strokeStyle = FMC[m]; c.stroke();
     c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = 'rgba(232,226,208,.7)'; c.font = '600 22px Fredoka, sans-serif'; c.fillText('Fabrikstraße', w / 2, 30);
-    c.fillStyle = FMC[m]; c.font = '700 38px Fredoka, sans-serif'; c.fillText(FMN[m], w / 2, 74); tex.needsUpdate = true;
+    c.fillStyle = FMC[m]; const tx = FMN(r.i, m); let fs = 38; do { c.font = '700 ' + fs + 'px Fredoka, sans-serif'; } while (c.measureText(tx).width > w - 24 && --fs > 14); c.fillText(tx, w / 2, 74); tex.needsUpdate = true;
     W2.top.material.color.set(FMC[m]);
   }
   // kurz still auf dem Feld stehen: nächste Stellung (ohne Fabrik nur Aus/Barren)
@@ -1328,7 +1332,7 @@
     const r = R[i], F = r.fac; if (!F || !F.sw) return; const [sx, sz] = W(i, SWX, SWZ + 0.15), on = Math.abs(P.x - sx) < 0.6 && Math.abs(P.z - sz - 0.08) < 0.45;
     F.swT = on && !P.walk ? (F.swT || 0) + dt : 0;
     if (on && F.swT > 0.45 && !F.swOn) { F.swOn = true; const n = lvOf(i, 'f2') > 0 ? 3 : 2; S.z[i].fm = (Math.min(fMode(i), n - 1) + 1) % n; sfx('flap');
-      toast('Fabrikstraße: ' + ['Aus – alles geht direkt zur Rampe.', 'Nur Barren – die Schmelze arbeitet, die Fabrik wird übersprungen.', 'Produkte – Schmelze und Fabrik arbeiten.'][S.z[i].fm]); }
+      { const N = FACN[i], m = S.z[i].fm; toast('Fabrikstraße: ' + [`Aus – alles geht direkt zur Rampe.`, `${N[0][1]} – nur ${N[0][0]}, ${N[1][0]} wird übersprungen.`, `${N[1][1]} – ${N[0][0]} und ${N[1][0]} arbeiten.`][m]); } }
     if (!on) F.swOn = false;
   }
   function stepFac(r, zs, dt, f) {
@@ -1342,7 +1346,7 @@
     F.a = F.a.filter((b) => !b.gone);
     // Werke: verarbeiten und setzen den Stapel eine Stufe höher hinter sich aufs Band
     for (let j = 0; j < 2; j++) { const e = r.mach[j ? 'f2' : 'f1'], q = F.q[j]; if (e) e.work = q.length > 0 && !e.broken;
-      if (q.length && e && !e.broken) { q[0].t += dt * f; if (q[0].t >= q[0].need) { const it = q.shift(); F.a.push({ x: FX[j] + 1.0, n: it.n, t: j + 1 }); cntAdd('proc' + j); } } }
+      if (q.length && e && !e.broken) { q[0].t += dt * f; if (q[0].t >= q[0].need) { const it = q.shift(); F.a.push({ x: FX[j] + 1.0, n: it.n, t: j + 1 }); cntAdd('proc' + j); if (r.lv === P.lv && Math.abs(r.cx - P.x) < 22) addFloat(FACN[i][j][1], r.cx + FX[j] + 1.0, 1.7, r.cz + FZ, j ? '#9fd0ff' : '#ffcc80'); } } }
     // Packstation: je Stufe sammeln, ab 40 Stück (oder nach 6 s) eine Kiste packen
     for (const b of F.a) if (b.x >= FA1) { F.pk[b.t] += b.n; b.gone = true; } F.a = F.a.filter((b) => !b.gone);
     F.pkT += dt; { const e = r.mach.pk; if (e) e.work = F.pk[0] + F.pk[1] + F.pk[2] > 0 || F.pkT < 1.2; } for (let t = 0; t < 3; t++) if (F.pk[t] >= 40 || (F.pk[t] > 0 && F.pkT > 6)) { const n = Math.min(80, F.pk[t]); F.pk[t] -= n; F.pkT = 0; F.b.push({ z: FZ + 0.6, c: { n, p: i, a: 0, t, ft: 1 } }); if (r.lv === P.lv && Math.abs(r.cx - P.x) < 25) sfxAt('thunk', r.cx + FA1, r.cz + FZ, 0.5); }
