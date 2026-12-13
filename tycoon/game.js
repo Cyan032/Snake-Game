@@ -13,7 +13,7 @@
   // Dev-Modus (nur Konto Cyan032, vom Server bestätigt): eigener lokaler Spielstand, keine Cloud, keine Rangliste, keine XP
   let devOk = false, devInf = false, devPow = false, dev = false; try { dev = sessionStorage.getItem('tycoon2.dev') === '1'; } catch (e) {}
   const xp = (n) => { if (!dev && window.Arcadia && Arcadia.xp) Arcadia.xp(n, 'Erz-Tycoon'); };
-  const KEY = { local: 'tycoon2.local', save: 'tycoon2.save', dev: 'tycoon2.dev', rec: 'tycoon3.rec' };
+  const KEY = { local: 'tycoon2.local', save: 'tycoon2.save', dev: 'tycoon2.dev', rec: 'tycoon3n.rec' }; // seit der Aktien-Bremse (13.12.) neuer Schlüssel, damit alte zu hohe Werte nicht wieder hochgeladen werden
 
   // ---------- Minen ----------
   const ZN = [
@@ -2431,11 +2431,15 @@
       if ((z.lv[k] | 0) >= mx && z.paid[sl.k] > 0) { fix += z.paid[sl.k]; delete z.paid[sl.k]; } } });
     if (fix > 0) { base.money += fix; pendingToast = 'Fehler behoben – ' + fmt(fix) + ' zurückerstattet'; }
     { let back = 0; base.z.forEach((z, i) => { const l = z.lv.sp | 0; for (let n = 1; n <= l; n++) back += 700 * ZN[i].F * Math.pow(3, n - 1); back += z.paid.sp || 0; delete z.lv.sp; delete z.paid.sp; delete z.sp; });
-      if (!base.aktBal && base.aktien > 10) { const ol = 1 + (0.1 + 0.01 * ((base.res.r || {}).w_akt | 0)) * base.aktien; pendingToast = 'Der Aktien-Bonus wurde neu ausbalanciert: jetzt ' + xf(1 + 2 * (1 + 0.1 * ((base.res.r || {}).w_akt | 0)) * Math.log2(1 + base.aktien / 10)) + ' statt ' + xf(ol) + '.'; } base.aktBal = 1;
+      if (!base.aktBal && base.aktien > 10) { const w = (base.res.r || {}).w_akt | 0, ol = 1 + (0.1 + 0.01 * w) * base.aktien, nw = 1 + 2 * (1 + 0.1 * w) * Math.log2(1 + base.aktien / 10), f = Math.min(1, nw / ol);
+        // Rekord im gleichen Verhältnis kürzen wie die Bestenliste auf dem Server
+        if (f < 1) base.recF = f;
+        pendingToast = 'Der Aktien-Bonus wurde neu ausbalanciert: jetzt ' + xf(nw) + ' statt ' + xf(ol) + (f < 1 ? '. Dein Rekord wurde im gleichen Verhältnis angepasst.' : '.'); } base.aktBal = 1;
       if (back > 0) { base.money += back; pendingToast = 'Die Sondergebäude wurden entfernt – ' + fmt(back) + ' zurückerstattet.'; } }
     { // Fehler vom 13.12.: In der Kohle-Mine tauchte kurz ein Feld „2. Ofen“ auf (lag auf dem Kraftwerk) – entfernen und erstatten
       const z = base.z[0], l = z.lv.o2 | 0; let back = z.paid.o2 || 0; for (let n = 1; n <= l; n++) back += Math.round(900 * ZN[0].F * Math.pow(3, n - 1));
       if (l || z.paid.o2) { delete z.lv.o2; delete z.paid.o2; base.money += back; pendingToast = 'Fehler behoben: Der 2. Ofen in der Kohle-Mine war ein Versehen – ' + fmt(back) + ' zurückerstattet.'; } }
+    if (!dev && get(KEY.rec, null) === null) { const w = (base.res.r || {}).w_akt | 0, A = base.aktien | 0, f = A > 0 ? Math.min(1, (1 + 2 * (1 + 0.1 * w) * Math.log2(1 + A / 10)) / (1 + (0.1 + 0.01 * w) * A)) : 1; put(KEY.rec, Math.floor((+get('tycoon3.rec', 0) || 0) * f)); }
     if (!(base.z[0].lv.ctr > 0)) base.ctr.cur = null;
     // 3.0: Zähler, Erfolge, Tagesaufgaben, Verlauf (alte Stände bekommen ihre schon erreichten Erfolge still nachgetragen)
     base.cnt = sv.cnt && typeof sv.cnt === 'object' ? sv.cnt : {}; base.ach = sv.ach && typeof sv.ach === 'object' ? sv.ach : {};
@@ -2446,6 +2450,7 @@
       if (v.fk && ok(v.fk.x) && ok(v.fk.z)) out.fk = { x: +v.fk.x, z: +v.fk.z, ang: ok(v.fk.ang) ? +v.fk.ang : 0, load: (Array.isArray(v.fk.load) ? v.fk.load : []).filter((c) => c && Number.isInteger(c.p) && c.p >= 0 && c.p < NZ && c.n > 0).slice(0, 4).map((c) => ({ p: c.p, n: +c.n, a: +c.a || 0, t: [0, 1, 2].includes(c.t) ? c.t : 0 })) };
       base.veh = out; }
     base.recBase = Number.isFinite(sv.recBase) ? sv.recBase : +sv.life || 0; // alte Stände: Rekord zählt ab jetzt
+    if (base.recF) { const rec = Math.max(0, base.life - base.recBase); base.recBase = base.life - rec * base.recF; delete base.recF; } // Aktien-Bremse: Rekord kürzen
     { const used = new Set(); base.lager = (Array.isArray(sv.lager) ? sv.lager : []).filter((c) => c && Number.isInteger(c.p) && c.p >= 0 && c.p < NZ && c.n > 0).slice(0, TM.LAGERSLOTS.length).map((c) => ({ p: c.p, n: +c.n, a: Math.max(0, Math.min(+c.n, +c.a || 0)), s: Number.isInteger(c.s) && c.s >= 0 && c.s < TM.LAGERSLOTS.length && !used.has(c.s) ? (used.add(c.s), c.s) : -1 }));
       for (const c of base.lager) if (c.s < 0) { let k = 0; while (used.has(k)) k++; c.s = k; used.add(k); } }
     return base;

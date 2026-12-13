@@ -53,7 +53,7 @@
   function localBest() {
     const out = {};
     const sn = +get('snake.rec.rekord', 0); if (sn > 0) out.snake = sn; // nur der Snake-Spielmodus „Rekord“
-    for (const g of ['flug', 'dino', 'block', 'fruit', 'stack', 'up', 'vier', 'ttt', 'zombie2', 'zcoop2', 'tycoon3']) { const v = +get(g + '.rec', 0); if (v > 0) out[g] = v; }
+    for (const g of ['flug', 'dino', 'block', 'fruit', 'stack', 'up', 'vier', 'ttt', 'zombie2', 'zcoop2', 'tycoon3']) { const v = +get((g === 'tycoon3' ? 'tycoon3n' : g) + '.rec', 0); if (v > 0) out[g] = v; }
     const sol = +get('sol.rec', 0); if (sol > 0) out.sol = Math.round(sol * 10) / 10;
     return out;
   }
@@ -105,6 +105,7 @@
     // Neue faire Rekorde hochladen (nur was besser ist als das zuletzt Gesendete)
     async sync(force) {
       const best = localBest(), sent = get('arcadia.sent', {}), todo = {};
+      if (!get('arcadia.aktnerf', 0)) { delete sent.tycoon3; put('arcadia.sent', sent); put('arcadia.aktnerf', 1); } // Erz-Tycoon-Rekord wurde mit der Aktien-Bremse gekürzt
       for (const b in best) {
         const v = best[b], s = sent[b];
         if (s === undefined || (LOW[b] ? v < s : v > s)) todo[b] = v;
