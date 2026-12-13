@@ -141,7 +141,7 @@
 
   // ---------- Spielstand ----------
   const fresh = (keep) => ({
-    v: 2, aktBal: keep ? 1 : 0, _t: Date.now(), money: keep && keep.perk ? [0, 2e4, 5e5, 1e7][keep.perk.start | 0] || 0 : 0, gw: keep && keep.gw ? Object.assign({}, keep.gw, keep.gw.own ? {} : { v: 0, r: 0, next: 180 }) : null, perk: keep && keep.perk ? keep.perk : {}, ruhm: keep ? keep.ruhm | 0 : 0, life: keep ? keep.life : 0, aktien: keep ? keep.aktien : 0, ipo: keep ? (keep.ipo || 0) + 1 : 0,
+    v: 2, aktBal: keep ? 1 : 0, upd3: 1, _t: Date.now(), money: keep && keep.perk ? [0, 2e4, 5e5, 1e7][keep.perk.start | 0] || 0 : 0, gw: keep && keep.gw ? Object.assign({}, keep.gw, keep.gw.own ? {} : { v: 0, r: 0, next: 180 }) : null, perk: keep && keep.perk ? keep.perk : {}, ruhm: keep ? keep.ruhm | 0 : 0, life: keep ? keep.life : 0, aktien: keep ? keep.aktien : 0, ipo: keep ? (keep.ipo || 0) + (keep.reset ? 0 : 1) : 0,
     up: { off: keep ? keep.up.off || 0 : 0 }, tut: keep ? 9 : 0, tips: keep ? keep.tips || 0 : 0, pos: [L.spawn[0], L.spawn[1]], plv: 0, rate: 0, bag: {}, res: keep && keep.res ? keep.res : { r: {}, cur: null }, ach: keep && keep.ach ? keep.ach : {}, q: keep && keep.q ? keep.q : null, cnt: keep && keep.cnt ? keep.cnt : {}, achInit: keep ? keep.achInit : 1, hist: [], recBase: keep ? keep.recBase || 0 : 0, ctr: { offers: [], cur: null, done: 0, offT: 0, rt: {} }, lager: [],
     z: ZN.map((zn, i) => ({ u: i === 0 ? 1 : 0, lv: { o1: 1 }, paid: {}, hop: [0, 0, 0, 0, 0, 0], inA: 0, inP: 0, outA: 0, outP: 0, dk: {}, dkA: 0, cash: 0, bunk: 0 })),
   });
@@ -2382,7 +2382,7 @@
     on('dvOff', () => { closePanel(); const r = S.rate; S.rate = Math.max(S.rate, 20); offline(Date.now() - 3 * 3600e3, true); S.rate = r; });
     on('dvReset', () => { if (!confirm('Test-Spielstand löschen?')) return; reloading = true; try { localStorage.removeItem(KEY.dev); } catch (e) {} location.reload(); });
   }
-  function doIpo() { const keep = { gw: S.gw, perk: S.perk, ruhm: (S.ruhm | 0) + (dev ? 1 + Math.floor(Math.sqrt(Math.max(0, aktTotal() - S.aktien))) : 0), life: S.life, aktien: Math.max(S.aktien, aktTotal()), up: S.up, ipo: S.ipo, tips: S.tips, res: S.res, recBase: S.recBase, ach: S.ach, q: S.q, cnt: S.cnt, achInit: S.achInit }; xp(60); S = fresh(keep); P.lv = 0; P.x = L.spawn[0]; P.z = L.spawn[1]; for (const r of R) { r.belt = []; r.rut = []; r.lore.load = {}; r.lore.cr = []; r.dq = []; for (const k in r.mach) if (r.mach[k].a) r.mach[k].a.n = 0; } CR[0] = []; CR[1] = []; CR[2] = []; LIFT.q = []; LIFT.up = []; FLYC.length = 0; MAIL.length = 0; CTR.rack[0] = []; CTR.rack[1] = []; CTR.carry.length = 0; CTR.slide.length = 0; for (const f of LG2.fl) f.load = null; for (const k in PAYP) PAYP[k].acc = 0; saveLocal(); saveCloud(); reloading = true; location.reload(); }
+  function doIpo(reset) { const keep = { reset, gw: S.gw, perk: S.perk, ruhm: (S.ruhm | 0) + (dev && !reset ? 1 + Math.floor(Math.sqrt(Math.max(0, aktTotal() - S.aktien))) : 0), life: S.life, aktien: reset ? S.aktien : Math.max(S.aktien, aktTotal()), up: S.up, ipo: S.ipo, tips: S.tips, res: S.res, recBase: S.recBase, ach: S.ach, q: S.q, cnt: S.cnt, achInit: S.achInit }; if (!reset) xp(60); S = fresh(keep); P.lv = 0; P.x = L.spawn[0]; P.z = L.spawn[1]; for (const r of R) { r.belt = []; r.rut = []; r.lore.load = {}; r.lore.cr = []; r.dq = []; for (const k in r.mach) if (r.mach[k].a) r.mach[k].a.n = 0; } CR[0] = []; CR[1] = []; CR[2] = []; LIFT.q = []; LIFT.up = []; FLYC.length = 0; MAIL.length = 0; CTR.rack[0] = []; CTR.rack[1] = []; CTR.carry.length = 0; CTR.slide.length = 0; for (const f of LG2.fl) f.load = null; for (const k in PAYP) PAYP[k].acc = 0; saveLocal(); saveCloud(); reloading = true; location.reload(); }
 
   // ---------- Speichern ----------
   function snapshot() {
@@ -2450,10 +2450,22 @@
       if (v.fk && ok(v.fk.x) && ok(v.fk.z)) out.fk = { x: +v.fk.x, z: +v.fk.z, ang: ok(v.fk.ang) ? +v.fk.ang : 0, load: (Array.isArray(v.fk.load) ? v.fk.load : []).filter((c) => c && Number.isInteger(c.p) && c.p >= 0 && c.p < NZ && c.n > 0).slice(0, 4).map((c) => ({ p: c.p, n: +c.n, a: +c.a || 0, t: [0, 1, 2].includes(c.t) ? c.t : 0 })) };
       base.veh = out; }
     base.recBase = Number.isFinite(sv.recBase) ? sv.recBase : +sv.life || 0; // alte Stände: Rekord zählt ab jetzt
+    UPDH = !sv.upd3 && (+sv.life || 0) > 0; base.upd3 = 1;
     if (base.recF) { const rec = Math.max(0, base.life - base.recBase); base.recBase = base.life - rec * base.recF; delete base.recF; } // Aktien-Bremse: Rekord kürzen
     { const used = new Set(); base.lager = (Array.isArray(sv.lager) ? sv.lager : []).filter((c) => c && Number.isInteger(c.p) && c.p >= 0 && c.p < NZ && c.n > 0).slice(0, TM.LAGERSLOTS.length).map((c) => ({ p: c.p, n: +c.n, a: Math.max(0, Math.min(+c.n, +c.a || 0)), s: Number.isInteger(c.s) && c.s >= 0 && c.s < TM.LAGERSLOTS.length && !used.has(c.s) ? (used.add(c.s), c.s) : -1 }));
       for (const c of base.lager) if (c.s < 0) { let k = 0; while (used.has(k)) k++; c.s = k; used.add(k); } }
     return base;
+  }
+  // Einmaliger Hinweis nach dem großen Update: Neustart empfohlen (Aktien, Forschung und Erfolge bleiben)
+  let UPDH = false;
+  function updHint() {
+    $('dbody').innerHTML = `<div style="display:grid;place-items:center"><span class="ico" style="width:48px;height:48px;color:#43a047">${svgI('trophy', 2)}</span></div><h2 style="text-align:center;margin:4px 0">Großes Update!</h2>
+      <p style="text-align:center;margin:6px 0">Der Erz-Tycoon hat viele Neuerungen: Minen-Aufgaben, neue Erfolge, Ziele, Ereignisse und einen neu ausbalancierten Aktien-Bonus.</p>
+      <p class="note" style="text-align:center"><b>Reset empfohlen</b>, um das komplette Update von Anfang an zu sehen. Geld, Minen und Maschinen fangen neu an – <b>Aktien (${S.aktien}), Forschung und Erfolge bleiben</b>. Neue Aktien gibt es dabei nicht.</p>
+      <button class="wide" id="updReset" type="button">Neu starten (empfohlen)</button><button class="wide" id="updKeep" type="button" style="margin-top:8px;background:#eef1e8;color:var(--ink)">Weiterspielen</button>`;
+    $('dlg').classList.remove('hidden'); uiOpen = true;
+    $('updKeep').onclick = () => { $('dlg').classList.add('hidden'); uiOpen = false; saveLocal(); };
+    $('updReset').onclick = () => { if (!confirm('Wirklich neu starten? Geld, Minen und Maschinen sind dann weg, Aktien, Forschung und Erfolge bleiben.')) return; doIpo(true); };
   }
   function offline(prevT, force) {
     if (dev && !force) return;
@@ -2547,6 +2559,7 @@
     cloudT += dt; if (cloudT > 120) { cloudT = 0; saveCloud(); }
     music(dt); stepLoops();
     stepResearch();
+    if (UPDH && !uiOpen && !booting) { UPDH = false; updHint(); }
     if (pendingToast && !uiOpen) { toast(pendingToast); toastT = 7; pendingToast = null; }
     if (toastT > 0 && (toastT -= dt) <= 0) $('toast').style.opacity = 0;
     if (!NORENDER) render(dt, now);
