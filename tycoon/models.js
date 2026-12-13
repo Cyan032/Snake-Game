@@ -1117,8 +1117,13 @@
     { const t = dyn(grp(tool), 'tChisel'); cyl(t, 0.04, 0.0, 0.25, 0xd0d4d8, 0, 0, 0.6, 6, Math.PI / 2); add(t, S(0.06, 8, 6), glow(0xff5ad8, 0x4a1040, 'pulse'), 0, 0, 0.45); }
     info.r = 0.35; info.shadow = true;
   });
-  TM.animMiner = (m, walk, work, dt, carry) => {
+  TM.animMiner = (m, walk, work, dt, carry, seat) => {
     const p = m.p; m.ph = (m.ph || 0) + dt * (walk ? 11 : work ? 9 : 2);
+    if (seat) { // sitzend im Fahrzeug: Beine angewinkelt, Hände am Lenkrad, Lenken bewegt die Arme, leichtes Rütteln beim Fahren
+      const st = seat.steer || 0, sp = seat.speed || 0, rb = sp > 0.2 ? Math.sin(m.ph * 3) * 0.015 * Math.min(1, sp / 5) : 0;
+      p.legL.rotation.x = -1.45; p.legR.rotation.x = -1.45; p.armL.rotation.x = -1.05 + st * 0.35; p.armR.rotation.x = -1.05 - st * 0.35; p.armL.rotation.z = -0.15; p.armR.rotation.z = 0.15;
+      p.tool.visible = false; p.tool.rotation.x = 0; p.body.rotation.x = 0.08 + Math.min(0.12, sp * 0.015); p.body.rotation.z = -st * 0.12; p.body.position.y = rb; return; }
+    p.body.rotation.z = 0;
     const s = walk ? Math.sin(m.ph) * 0.6 : 0;
     p.legL.rotation.x = s; p.legR.rotation.x = -s; p.armL.rotation.x = carry && !work ? -0.5 : -s * 0.8;
     p.tool.visible = !!work;

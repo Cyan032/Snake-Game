@@ -1468,7 +1468,9 @@
     if (d.k === 'tr') { // Auftrags-LKW selbst ausliefern: nur die Spur entlang, hoch = Gas Richtung Tunnel
       const tr = CTR.tr; d.el += dt; tr.v = Math.max(0, Math.min(9, tr.v + (mz < -0.2 ? 5 : mz > 0.2 ? -9 : -1.5) * dt)); tr.x -= tr.v * dt; CTR.gateT = 1;
       P.x = CT.lane + 0.4; P.z = tr.x - 4.6; P.ang = Math.PI; P.walk = false;
-      if (tr.x < CT.tx - 0.6) { const bon = Math.round((CTR.lastPay || 0) * 0.3 * Math.max(0, 1 - d.el / 12)); tr.st = 'none'; tr.v = 0; tr.ld = []; P.ride = null; P.x = CT.lane; P.z = CT.park + 1.2;
+      if (tr.x < CT.tx - 0.6 && !d.done) { d.done = true; d.bon = Math.round((CTR.lastPay || 0) * 0.3 * Math.max(0, 1 - d.el / 12)); }
+      if (d.done) { tr.v = Math.max(tr.v, 4); d.tun = (d.tun || 0) + dt; if (d.tun < 1.4) return; } // der LKW verschwindet im Tunnel, die Figur bleibt kurz unsichtbar
+      if (d.done) { const bon = d.bon; tr.st = 'none'; tr.v = 0; tr.ld = []; P.ride = null; P.x = CT.lane; P.z = CT.park + 1.2; P.hideT = 0.5;
         if (bon > 0) { sendMail('ctr', bon); sold(bon, false); toast('Selbst ausgeliefert in ' + d.el.toFixed(1) + ' s – Schnelle Lieferung +' + fmt(bon) + '!'); } else toast('Ausgeliefert – für einen Bonus schneller fahren (unter 12 s).'); toastT = 4.5; }
       return;
     }
@@ -2294,9 +2296,13 @@
     for (const r of R) if (r.gateM && r.gateOpen) { r.gateA = Math.min(1, r.gateA + dt * 1.2); const g = r.gateM.g; g.position.y = -r.gateA * 2.4; g.rotation.x = r.gateA * 0.5; g.visible = r.gateA < 1; }
     for (const gm of [bahnGate, liftGate, LG2.gate]) if (gm && gm.open) { gm.a = Math.min(1, (gm.a || 0) + dt * 1.2); gm.g.position.y = -gm.a * 2.4; gm.g.visible = gm.a < 1; }
     // Spieler
-    P.m.g.position.set(P.x, P.ride ? 0.5 : 0, P.z); P.m.g.rotation.y += (((P.ang - P.m.g.rotation.y + Math.PI * 3) % (Math.PI * 2)) - Math.PI) * Math.min(1, dt * 14);
+    { const rd = P.ride, seatY = !rd ? 0 : { dr: 0.32, fk: 0.22, bo: 0.5, tr: 0 }[rd.k] ?? 0.3; P.m.g.position.set(P.x, seatY, P.z);
+      P.m.g.visible = !(rd && rd.k === 'tr') && !(P.hideT > 0); if (P.hideT > 0) { P.hideT -= dt; if (P.hideT <= 0) { for (let q = 0; q < 8; q++) dust(P.x + rr(0.5), 0.4, P.z + rr(0.5), 1, 0xd8d0c0); sfx('drop'); } } } P.m.g.rotation.y += (((P.ang - P.m.g.rotation.y + Math.PI * 3) % (Math.PI * 2)) - Math.PI) * Math.min(1, dt * 14);
     { const tz = Math.max(0, zoneOfP()), tk = ['tPick', 'tShovel', 'tPick', 'tPan', 'tHammer', 'tPick', 'tJack', 'tChisel'][tz]; for (const n of ['tPick', 'tShovel', 'tPan', 'tHammer', 'tJack', 'tChisel']) if (P.m.p[n]) P.m.p[n].visible = n === tk; }
-    TM.animMiner(P.m, P.walk, P.work, dt, bagCount() > 0 || CTR.carry.length > 0); TM.animate(P.m, dt, now);
+    { const rd = P.ride, seat = rd ? { steer: rd.steer || 0, speed: Math.abs(rd.v || 0) + (rd.m && rd.m.st.move ? 4 : 0) } : null;
+      if (rd) { const da = ((((P.ang - (rd.lastA ?? P.ang)) + Math.PI * 3) % (Math.PI * 2)) - Math.PI); rd.steer = (rd.steer || 0) * 0.85 + Math.max(-1, Math.min(1, da / Math.max(1e-3, dt) * 0.25)) * 0.15; rd.lastA = P.ang; }
+      TM.animMiner(P.m, P.walk && !rd, P.work && !rd, dt, !rd && (bagCount() > 0 || CTR.carry.length > 0), seat); }
+    TM.animate(P.m, dt, now);
     { let h = 0; const a = P.m.g.rotation.y, bx = P.x - Math.sin(a) * 0.45, bz = P.z - Math.cos(a) * 0.45, sway = P.walk ? Math.sin(P.m.ph || 0) * 0.02 : 0;
       for (const c of CTR.carry) { drawCrate(c, bx + sway * h * 4, 0.62 + h + 0.17, bz, 0.7, a); h += 0.35; }
       for (let j = NZ - 1; j >= 0; j--) for (const t of ['o', 'p']) { const k = t + j, n = Math.min(S.bag[k] || 0, 40 - Math.round(h / 0.2)); for (let q = 0; q < n; q++) { const ih = TM.itemH(k); items.add(k, bx + sway * h * 4, 0.62 + h, bz, a); h += ih; } } }
@@ -2475,6 +2481,6 @@
   applyQ(true);
   if (GALLERY) { gallery(); return; }
   initWorld();
-  if (DBG) window.__t = { get S() { return S; }, P, R, CR, BAHN, LIFT, PW, TRAIN, HOCH, FLYC, RESV, MAIL, NET, KASSE, PAYP, pathOf, rs, RN, openResearch, rStart, CTR, CT, ctrAccept, ctrCancel, genOffer, needOf, openContract, stepCtr, flapTake, EV, evStart, evEnd, evDrop, stepEvents, priceM, LG2, MKT, PR, PRX, mTaskProg, dbg: { slotCost, slotReady, SLOTS, SEQ, CX, CZ, LVL, L, UPS, upCost, GATE, ZN, priceM, spd, cap, U, maxed }, hbSpeed, maxed, get TS() { return TS; }, set TS(v) { TS = v; }, beltOff: TM.beltOffset, saveLocal, saveCloud, give: (n) => { S.money += n; }, set tut(v) { S.tut = v; }, buy: (i, k) => buy(i, slot(i, k)), slot, ipo: doIpo, aktTotal, setLevel, breakDown, camT, lvOf, renderer, scene, get Q() { return Q; }, get simT() { return simT; } };
+  if (DBG) window.__t = { get S() { return S; }, P, R, CR, BAHN, LIFT, PW, TRAIN, HOCH, FLYC, RESV, MAIL, NET, KASSE, PAYP, pathOf, rs, RN, openResearch, rStart, CTR, CT, ctrAccept, ctrCancel, genOffer, needOf, openContract, stepCtr, flapTake, EV, evStart, evEnd, evDrop, stepEvents, priceM, LG2, MKT, PR, PRX, mTaskProg, VEH, dbg: { slotCost, slotReady, SLOTS, SEQ, CX, CZ, LVL, L, UPS, upCost, GATE, ZN, priceM, spd, cap, U, maxed }, hbSpeed, maxed, get TS() { return TS; }, set TS(v) { TS = v; }, beltOff: TM.beltOffset, saveLocal, saveCloud, give: (n) => { S.money += n; }, set tut(v) { S.tut = v; }, buy: (i, k) => buy(i, slot(i, k)), slot, ipo: doIpo, aktTotal, setLevel, breakDown, camT, lvOf, renderer, scene, get Q() { return Q; }, get simT() { return simT; } };
   requestAnimationFrame(frame);
 })();
