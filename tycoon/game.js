@@ -26,9 +26,24 @@
     { name: 'Platin', ore: 'Platinerz', prod: 'Platinbarren', mach: 'Elektrolyse', val: 1.1e6, F: 2.6e6, oreC: 0x4a4644, spot: 0xb7d0e0, shine: 1, prodC: 0xe5e4e2, prodGlow: 0x22303c, floor: 0x3d3633, lore: 0x4a5a7a },
     { name: 'Magma', ore: 'Magmakristall', prod: 'Energiekerne', mach: 'Kristall-Presse', val: 7e6, F: 3e7, oreC: 0x3a2a28, spot: 0xff3ad0, shine: 1, prodC: 0xff5ad8, prodGlow: 0x7a1a60, floor: 0x3a2522, lore: 0x7a2a3a },
   ];
+  // 3.3 (nur Dev): Tiefen-Ebenen unter Ebene 2, je 3 Minen, wechselnde Themen; Werte steigen weiter um ×6,3 je Mine
+  const DEEP = dev ? 4 : 0, THEMES = [
+    { n: 'Eishöhle', rc: [0x6f8796, 0x82a0b0, 0x5d7380, 0x9bb8c6], fl: 0x9fb6c2, ground: 0x6a7f8a, hemi: 0xd6ecff, hg: 0x1a2a34, lamp: 0x9fd8ff },
+    { n: 'Kristallgrotte', rc: [0x3a2a4a, 0x4a3460, 0x2e2240, 0x553a6e], fl: 0x3a2e48, ground: 0x231a2e, hemi: 0xe6c8ff, hg: 0x22102e, lamp: 0xd08aff },
+    { n: 'Untergrundsee', rc: [0x2a3a40, 0x334650, 0x223036, 0x3c5058], fl: 0x2a3a3e, ground: 0x15232a, hemi: 0xbfe8e6, hg: 0x0a1c22, lamp: 0x6adfd0 },
+    { n: 'Glutkern', rc: [0x3a1e18, 0x4a2418, 0x2e1610, 0x552a1a], fl: 0x3a2018, ground: 0x200e0a, hemi: 0xffb08a, hg: 0x2a0a06, lamp: 0xff6a2a }];
+  { const DN = [['Uran', 'Uranerz', 'Brennstäbe', 'Anreicherung', 0x5a6a3a, 0x9cff3a], ['Titan', 'Titanerz', 'Titanbleche', 'Titanwalzwerk', 0x6a6a72, 0xc8d0dc], ['Lithium', 'Lithiumsalz', 'Akkus', 'Salzsiederei', 0x8a8a90, 0xf0f0ff],
+      ['Kobalt', 'Kobalterz', 'Kobaltbarren', 'Kobalthütte', 0x3a4a7a, 0x3a6aff], ['Wolfram', 'Wolframerz', 'Wolframdraht', 'Sinterofen', 0x4a4a50, 0xaab0b8], ['Iridium', 'Iridiumerz', 'Iridiumbarren', 'Plasmaofen', 0x50505a, 0xe8f0ff],
+      ['Palladium', 'Palladiumerz', 'Palladiumbarren', 'Raffinerie', 0x5a5550, 0xd8d4cc], ['Rhodium', 'Rhodiumerz', 'Rhodiumbarren', 'Galvanik', 0x6a5a5a, 0xf2e6e0], ['Osmium', 'Osmiumerz', 'Osmiumkugeln', 'Hochdruckpresse', 0x3a4048, 0x7ab0ff],
+      ['Neodym', 'Neodymerz', 'Magnete', 'Magnetwerk', 0x4a3a3a, 0xff7a7a], ['Tantal', 'Tantalerz', 'Kondensatoren', 'Chipwerk', 0x3a3a3a, 0x9a9aff], ['Vanadium', 'Vanadiumerz', 'Speicherzellen', 'Zellfabrik', 0x3a4a3a, 0x7affc8]];
+    for (let k = 0; k < DEEP * 3; k++) { const d = DN[k % DN.length], last = ZN[ZN.length - 1], th = THEMES[Math.floor(k / 3) % THEMES.length], zb = 1 + (k % 7);
+      ZN.push({ name: d[0], ore: d[1], prod: d[2], mach: d[3], val: Math.round(last.val * 6.3), F: Math.round(last.F * 11.5), oreC: d[4], spot: d[5], shine: 1, prodC: d[5], prodGlow: new T3.Color(d[5]).multiplyScalar(0.3).getHex(), floor: th.fl, lore: d[4], zb, deep: 1 }); } }
   ZN.forEach((z) => { z.oreItem = z.spot; z.oreGlow = z.shine ? new T3.Color(z.spot).multiplyScalar(0.45).getHex() : 0; });
-  const NZ = ZN.length, ZW = 26, LZ = [0, 70];
-  const LVL = (i) => (i < 5 ? 0 : 1), CX = (i) => i * ZW, CZ = (i) => LZ[LVL(i)];
+  const NZ = ZN.length, ZW = 26, NLV = 2 + DEEP, LZ = Array.from({ length: NLV }, (_, k) => k * 70);
+  const ZB = (i) => (i < 8 ? i : ZN[i].zb); // Bauart (Modelle) der Mine
+  const lvFirst = (lv) => (lv === 0 ? 0 : 5 + (lv - 1) * 3), lvLast = (lv) => (lv === 0 ? 4 : lvFirst(lv) + 2);
+  const themeOf = (lv) => (lv >= 2 ? THEMES[(lv - 2) % THEMES.length] : null);
+  const LVL = (i) => (i < 5 ? 0 : 1 + Math.floor((i - 5) / 3)), CX = (i) => (i < 8 ? i : 5 + ((i - 5) % 3)) * ZW, CZ = (i) => LZ[LVL(i)];
   // Minen-Aufgabe: so viele Produkte der Mine müssen verkauft sein, bevor ihr Tor (bzw. Aufzug) gekauft werden kann – nach jedem Börsengang neu
   // Minen-Aufgaben: alle müssen erfüllt sein, bevor Tor bzw. Aufzug der Mine kaufbar ist (Zähler gelten je Durchgang)
   const MTASKS = [
@@ -39,6 +54,7 @@
     [['sold', 1600], ['mach', 13], ['lv:o1', 4], ['has:rb', 1], ['fix', 3]],
     [['sold', 2400], ['mach', 15], ['lv:o1', 5], ['lv:o2', 3]],
     [['sold', 3500], ['mach', 17], ['lv:o1', 5], ['lv:rb', 3], ['fix', 5]]];
+  for (let i = MTASKS.length; i < NZ - 1; i++) MTASKS.push([['sold', Math.round(4000 * Math.pow(1.35, i - 7))], ['mach', 17], ['lv:o1', 5], ['lv:o2', 4], ['fix', 5]]);
   const mSold = (i) => S.z[i].sold || 0;
   function mTaskProg(i) {
     if (i >= MTASKS.length) return []; const z = S.z[i];
@@ -65,13 +81,14 @@
   const FACN = [[['Kokerei', 'Koks'], ['Chemiewerk', 'Teer-Fässer']], [['Stahlwerk', 'Stahlbarren'], ['Walzwerk', 'Stahlträger']], [['Kabelwerk', 'Kabel'], ['Elektrowerk', 'Motoren']],
     [['Prägerei', 'Goldmünzen'], ['Juwelier', 'Schmuck']], [['Brillantschliff', 'Brillanten'], ['Juwelier', 'Ringe']], [['Silberschmiede', 'Silberbesteck'], ['Spiegelwerk', 'Spiegel']],
     [['Katalysatorwerk', 'Katalysatoren'], ['Zellenwerk', 'Brennstoffzellen']], [['Reaktorwerk', 'Reaktorkerne'], ['Fusionslabor', 'Fusionszellen']]];
+  for (let i = FACN.length; i < NZ; i++) FACN.push([['Raffinerie', 'Rein-' + ZN[i].prod], ['Fertigung', ZN[i].prod + '-Module']]);
   const EXI = ['drill', 'dig', 'leach', 'pan', 'crush', 'shaft', 'saw', 'laser'];
   const LABBASE = 20000; // Forschungslabor (Kohle-Mine, steht in der Bahnhofshalle)
   const CTRBASE = 40000; // Auftragsbüro mit Sortier-Klappen (Kohle-Mine, steht in der Bahnhofshalle)
   // Kauf-Felder: ein Feld pro Maschine (erst bauen, dann Stufe 2–5)
   function slotsOf(i) {
     const s = [];
-    L.rock.forEach((x, k) => s.push({ k: 'd' + k, kind: 'drill', idx: k, name: EXN[i] + ' ' + (k + 1), icon: EXI[i], base: 50 * Math.pow(1.45, k), max: 5, pad: [x, -3.5] }));
+    L.rock.forEach((x, k) => s.push({ k: 'd' + k, kind: 'drill', idx: k, name: EXN[ZB(i)] + ' ' + (k + 1), icon: EXI[ZB(i)], base: 50 * Math.pow(1.45, k), max: 5, pad: [x, -3.5] }));
     s.push({ k: 'eb', kind: 'eb', name: 'Erzband', icon: 'belt', base: 120, max: 1, pad: [2.25, -1.0] });
     L.armX.forEach((x, k) => s.push({ k: 'a' + k, kind: 'arm', idx: k, name: 'Greifarm ' + (k + 1), icon: 'arm', base: 150 * Math.pow(1.6, k), max: 5, pad: [x, -1.0] }));
     s.push({ k: 'o1', kind: 'oven', idx: 0, name: ZN[i].mach, icon: 'factory', base: 150, max: 5, pad: [-5.6, -1.0] });
@@ -86,15 +103,15 @@
     // 3.1 (vorerst nur im Dev-Modus): Vorarbeiter je Mine, Schmelze und Fabrik in der Halle
     if (dev && i < 5) s.push({ k: 'vf', kind: 'fore', name: 'Vorarbeiter', icon: 'robot', base: 600, max: 5, pad: [5.4, 3.6] });
     if (dev) s.push({ k: 'f1', kind: 'fac', idx: 0, name: FACN[i][0][0], icon: 'factory', base: 2500, max: 5, pad: [-3.0, 2.6] }, { k: 'f2', kind: 'fac', idx: 1, name: FACN[i][1][0], icon: 'factory', base: 10000, max: 5, pad: [-0.6, 2.6] });
-    s.push({ k: 'hb', kind: 'hb', name: i === 0 ? 'Hauptband + Bahnhof' : 'Hauptband', icon: 'train', base: 2500, max: i === 0 ? 5 : 1, g: i === 0 ? 20 : 3, pad: [-2.6, 6.0] });
-    if (i === 4) s.push({ k: 'gate', kind: 'lift', name: 'Aufzug zur Ebene 2', icon: 'lift', max: 1, pad: L.gate });
-    else if (i !== 7) s.push({ k: 'gate', kind: 'gate', name: 'Tor: ' + ZN[i + 1].name, icon: 'unlock', max: 1, pad: L.gate, dot: ZN[i + 1].spot });
+    if (i < 8) s.push({ k: 'hb', kind: 'hb', name: i === 0 ? 'Hauptband + Bahnhof' : 'Hauptband', icon: 'train', base: 2500, max: i === 0 ? 5 : 1, g: i === 0 ? 20 : 3, pad: [-2.6, 6.0] });
+    if (i === lvLast(LVL(i))) { if (LVL(i) + 1 < NLV) s.push({ k: 'gate', kind: 'lift', name: 'Aufzug zur Ebene ' + (LVL(i) + 2), icon: 'lift', max: 1, pad: L.gate }); }
+    else s.push({ k: 'gate', kind: 'gate', name: 'Tor: ' + ZN[i + 1].name, icon: 'unlock', max: 1, pad: L.gate, dot: ZN[i + 1].spot });
     return s;
   }
   const SLOTS = ZN.map((z, i) => slotsOf(i));
   const slot = (i, k) => SLOTS[i].find((s) => s.k === k);
   const SEQ = ['d0', 'eb', 'a0', 'oa', 'kw', 'rp', 'd1', 'rb', 'd2', 'a1', 'o2', 'd3', 'hb', 'd4', 'a2', 'd5', 'vf', 'f1', 'f2', 'vb']; // vf, f1, f2, vb gibt es nur im Dev-Modus
-  const slotCost = (i, sl, nx) => (sl.kind === 'gate' || sl.kind === 'lift' ? Math.round(GATE[i] * (1 - 0.08 * rs('w_gate'))) : Math.round(sl.base * ZN[i].F * Math.pow(sl.g || 3, nx - 1) * (1 - 0.05 * rs('w_cost'))));
+  const slotCost = (i, sl, nx) => (sl.kind === 'gate' || sl.kind === 'lift' ? Math.round((GATE[i] ?? GATE[6] * Math.pow(12, i - 6)) * (1 - 0.08 * rs('w_gate'))) : Math.round(sl.base * ZN[i].F * Math.pow(sl.g || 3, nx - 1) * (1 - 0.05 * rs('w_cost'))));
   // schon voll ausgebaut (bzw. Tor/Aufzug schon gekauft)?
   const maxed = (i, sl) => (sl.kind === 'gate' || sl.kind === 'lift' ? (S.z[i].lv.gate | 0) > 0 : (S.z[i].lv[sl.k] | 0) >= sl.max);
   // Werte der Maschinen je Stufe (Forschungs-Boni über rs(), siehe Forschungslabor)
@@ -134,7 +151,7 @@
   const aktTotal = () => Math.floor(Math.sqrt(S.life / 2e6));
   const fmt = (n) => {
     n = Math.floor(n); if (n < 1000) return String(n);
-    const u = ['K', 'Mio', 'Mrd', 'Bio', 'Brd', 'Trio', 'Trd']; let i = -1; while (n >= 1000 && i < u.length - 1) { n /= 1000; i++; }
+    const u = ['K', 'Mio', 'Mrd', 'Bio', 'Brd', 'Trio', 'Trd', 'Quad', 'Qrd', 'Quin', 'Qird', 'Sext', 'Sxd', 'Sept', 'Spd', 'Okt', 'Ord', 'Non', 'Nrd', 'Dez']; let i = -1; while (n >= 1000 && i < u.length - 1) { n /= 1000; i++; }
     return (n < 10 ? n.toFixed(2) : n < 100 ? n.toFixed(1) : Math.floor(n)).toString().replace('.', ',') + ' ' + u[i];
   };
   const bagCount = () => Object.values(S.bag).reduce((a, b) => a + b, 0);
@@ -153,7 +170,7 @@
   Object.assign(sun.shadow.camera, { left: -19, right: 19, top: 19, bottom: -19, near: 1, far: 70 }); scene.add(sun, sun.target);
   const headLamp = new T3.PointLight(0xffc27a, 1.15, 15, 1.4); scene.add(headLamp);
   const zoneLamps = [0, 1].map(() => { const l = new T3.PointLight(0xffd29a, 0, 26, 1.3); scene.add(l); return l; });
-  const LG = [new T3.Group(), new T3.Group()]; LG.forEach((g) => scene.add(g));
+  const LG = Array.from({ length: NLV }, () => new T3.Group()); LG.forEach((g) => scene.add(g));
   const items = new TM.Items(scene, ZN), PS = new TM.Particles(scene, 900, false), PA = new TM.Particles(scene, 700, true);
   const v3 = new T3.Vector3();
 
@@ -188,7 +205,7 @@
   }
   function buildCave(lv) {
     let seed = 11 + lv * 7; const rnd = () => ((seed = (seed * 9301 + 49297) % 233280) / 233280);
-    const z0 = LZ[lv], items2 = [], RC = lv ? [0x2a2626, 0x332c2a, 0x231f1e, 0x2e2725] : [0x3a332d, 0x433a32, 0x4a4038, 0x362f2a];
+    const th = themeOf(lv), z0 = LZ[lv], items2 = [], RC = th ? th.rc : lv ? [0x2a2626, 0x332c2a, 0x231f1e, 0x2e2725] : [0x3a332d, 0x433a32, 0x4a4038, 0x362f2a];
     const x0 = lv ? 101.5 : -41, x1 = lv ? 198 : 131;
     const rock = (x, z, h, w, hide) => items2.push([hide ? '' : 'r', x, h * 0.45, z, w * (0.8 + rnd() * 0.5), h, w * (0.8 + rnd() * 0.5), rnd() * 6, RC[Math.floor(rnd() * 4)]]);
     const wallX = (a, b, z, hMin, hMax, step = 1.5, skip, holes = []) => { for (let x = a; x <= b; x += step * (0.8 + rnd() * 0.4)) { if (skip && skip(x)) continue; rock(x, z + (rnd() - 0.5) * 0.8, hMin + rnd() * (hMax - hMin), 1.1 + rnd() * 0.6, holes.some(([h0, h1]) => x > h0 && x < h1)); } };
@@ -211,16 +228,23 @@
     LG[lv].add(mergeRocks(items2, rnd));
     const st = grp(LG[lv]);
     // Boden und Schienen
-    const gr = new T3.Mesh(new T3.PlaneGeometry(x1 - x0 + 30, 60, Math.round((x1 - x0 + 30) / 2.5), 24), lam(lv ? 0x1c1716 : 0x231e1a)); gr.rotation.x = -Math.PI / 2; gr.position.set((x0 + x1) / 2, -0.02, z0); gr.receiveShadow = true; LG[lv].add(gr);
+    const gr = new T3.Mesh(new T3.PlaneGeometry(x1 - x0 + 30, 60, Math.round((x1 - x0 + 30) / 2.5), 24), lam(th ? th.ground : lv ? 0x1c1716 : 0x231e1a)); gr.rotation.x = -Math.PI / 2; gr.position.set((x0 + x1) / 2, -0.02, z0); gr.receiveShadow = true; LG[lv].add(gr);
     for (const rz of [9.25, 10.15]) box(st, x1 - x0 + 12, 0.1, 0.12, 0x9aa0a8, (x0 + x1) / 2, 0.13, z0 + rz);
     // Stützbalken an der Rückwand, Laternen
-    const lampM = new T3.MeshBasicMaterial({ color: lv ? 0xff8a3a : 0xffc46b });
+    const lampM = new T3.MeshBasicMaterial({ color: th ? th.lamp : lv ? 0xff8a3a : 0xffc46b });
     for (let x = x0 + 4; x < x1 - 2; x += 8.5) { for (const dx of [-1.4, 1.4]) box(st, 0.28, 3.2, 0.28, 0x5d3f25, x + dx, 1.6, z0 - 10.55); box(st, 3.3, 0.3, 0.34, 0x5d3f25, x, 3.2, z0 - 10.55); add(st, TM.geo('lampS', () => new T3.SphereGeometry(0.16, 8, 6)), lampM, x, 2.95, z0 - 10.3); }
     // Holzrahmen an den Durchgängen
     for (const bx of borders) { const zc = bx === -13 ? 3.75 : 0, hw = bx === -13 ? 3.6 : 2.5; for (const z of [zc - hw, zc + hw]) box(st, 0.35, 2.8, 0.35, 0x6b4a2c, bx, 1.4, z0 + z); box(st, 0.4, 0.35, hw * 2 + 0.4, 0x5d3f25, bx, 2.9, z0 + zc); box(st, 0.4, 0.3, 1.6, 0x5d3f25, bx, 1.2, z0 + 8.2); }
     TM.bake(st, false);
+    // Themen-Deko der Tiefen-Ebenen: Eiszapfen und Eisblöcke, leuchtende Kristalle, Wasserflächen
+    if (th && th.n !== 'Glutkern') { const dg = grp(LG[lv]), x0b = 104, x1b = 195;
+      const glowM = new T3.MeshLambertMaterial({ color: th.lamp, emissive: th.lamp, emissiveIntensity: 0.7 });
+      for (let k = 0; k < 40; k++) { const x = x0b + rnd() * (x1b - x0b), z = z0 + (rnd() < 0.6 ? -10.2 + rnd() * 1.4 : 10.4 + rnd() * 0.8), h = 0.5 + rnd() * 1.6;
+        if (th.n === 'Eishöhle') TM.add(dg, TM.geo('iceC', () => new T3.ConeGeometry(0.25, 1, 6)), lam(0xdff4ff, { transparent: true, opacity: 0.85 }), x, h / 2, z).scale.set(1 + rnd(), h, 1 + rnd());
+        else if (th.n === 'Kristallgrotte') { const m = TM.add(dg, TM.geo('crysG', () => new T3.OctahedronGeometry(0.35, 0)), glowM, x, h * 0.4, z); m.scale.set(0.6, h, 0.6); m.rotation.z = (rnd() - 0.5) * 0.6; }
+        else if (k % 4 === 0) { const w = TM.add(dg, TM.geo('watP', () => new T3.CircleGeometry(1, 16)), new T3.MeshPhongMaterial({ color: 0x2a6a7a, transparent: true, opacity: 0.75, shininess: 120 }), x, 0.02, z0 - 9.2 + rnd() * 1.2, -Math.PI / 2); w.scale.set(1.5 + rnd() * 2, 1 + rnd(), 1); } } }
     // Ebene 2: glühende Lavarisse
-    if (lv) {
+    if (lv === 1 || (th && th.n === 'Glutkern')) {
       const lt = labelTex(256, 256, (c, w, h) => { c.clearRect(0, 0, w, h); let s2 = 5; const r2 = () => ((s2 = (s2 * 9301 + 49297) % 233280) / 233280); c.lineCap = 'round';
         for (let k = 0; k < 6; k++) { let x = r2() * w, y = r2() * h; const pts = [[x, y]]; for (let j = 0; j < 7; j++) { x += (r2() - 0.5) * 70; y += (r2() - 0.5) * 70; pts.push([x, y]); }
           for (const [lw, col] of [[14, 'rgba(255,80,20,.25)'], [6, 'rgba(255,120,30,.8)'], [2, 'rgba(255,220,120,1)']]) { c.lineWidth = lw; c.strokeStyle = col; c.beginPath(); pts.forEach(([a, b], q) => (q ? c.lineTo(a, b) : c.moveTo(a, b))); c.stroke(); } } });
@@ -258,9 +282,9 @@
   function setMachine(i, key) {
     const r = R[i], zs = S.z[i], P0 = r.grp, l = lvOf(i, key), old = r.mach[key];
     if (old && old.m) P0.remove(old.m.g);
-    if (key[0] === 'd') { const k = +key[1], { x, z } = rockAt(i, k); const m = place(M.extract(i, l, ZN[i].oreC, ZN[i].spot), x, z, P0); const e = mEntry(i, key, 'drill', x, z, 1.0, m); if (!e.hop) e.hop = place(M.hopper(), x, z + (L.hopZ - L.rockZ), P0); r.rocks[k].drill = true; return e; }
+    if (key[0] === 'd') { const k = +key[1], { x, z } = rockAt(i, k); const m = place(M.extract(ZB(i), l, ZN[i].oreC, ZN[i].spot, i), x, z, P0); const e = mEntry(i, key, 'drill', x, z, 1.0, m); if (!e.hop) e.hop = place(M.hopper(), x, z + (L.hopZ - L.rockZ), P0); r.rocks[k].drill = true; return e; }
     if (key[0] === 'a') { const k = +key[1], [x, z] = W(i, L.armX[k], L.armZ); const e = mEntry(i, key, 'arm', x, z, 0.45, place(M.arm(l, 'ore'), x, z, P0)); if (!e.a) e.a = { ph: 'idle', t: 0, n: 0, aa: 0 }; poseRest(e); return e; }
-    if (key === 'o1' || key === 'o2') { const [x, z] = W(i, ...L[key]); return mEntry(i, key, 'oven', x, z, 1.75, place(M.oven(i, l), x, z, P0)); }
+    if (key === 'o1' || key === 'o2') { const [x, z] = W(i, ...L[key]); return mEntry(i, key, 'oven', x, z, 1.75, place(M.oven(ZB(i), l), x, z, P0)); }
     if (key === 'kw') { const [x, z] = W(i, ...L.o2); const e = mEntry(i, key, 'kw', x, z, 1.9, place(M.kraftwerk(l), x, z, P0)); buildWeiche(i); return e; }
     if (key === 'oa') { const [x, z] = W(i, ...L.oarm); const e = mEntry(i, key, 'oarm', x, z, 0.45, place(M.arm(l, 'out'), x, z, P0)); if (!e.a) e.a = { ph: 'idle', t: 0, n: 0, aa: 0 }; poseRest(e);
       if (!r.rutM) { const [rx, rz] = W(i, L.rutX, L.rutZ0); r.rutM = M.rutsche(L.rutZ1 - L.rutZ0); r.rutM.position.set(rx, 0, rz); P0.add(r.rutM); } return e; }
@@ -314,7 +338,7 @@
     const stat = (m, lx, lz) => { const [x, z] = W(i, lx, lz); return place(m, x, z, P0); };
     stat(M.trichter(), ...L.trich); stat(M.palette(), ...L.pal); stat(M.dock(), ...L.dock); stat(M.kasse(), ...L.kasse);
     buildDockBridge(i);
-    if (i > 0) place(M.decor(i, zn.oreC, zn.spot), r.cx, r.cz, P0); // eigener Charakter je Mine
+    if (i > 0) place(M.decor(ZB(i), zn.oreC, zn.spot, i), r.cx, r.cz, P0); // eigener Charakter je Mine
     const sg = (t, ic, lx, lz) => { const [x, z] = W(i, lx, lz); TM.signPost(t, ic, x, z, P0); };
     sg(zn.ore, 'box', L.trich[0] + 1.25, L.trich[1] - 1.0); sg('Abholen', 'box', L.pal[0] + 0.4, L.pal[1] - 1.25); sg('Verkauf', 'cash', L.dock[0] + 1.9, L.dock[1] - 0.6); sg('Kasse', 'cash', L.kasse[0] + 1.6, L.kasse[1] - 0.95);
     // Lore
@@ -327,7 +351,7 @@
     const nb = nextBorder(i); if (nb && !lvOf(i, 'gate')) { r.gateM = M.gate(); r.gateM.g.position.set(nb.x, 0, nb.z); LG[r.lv].add(r.gateM.g); }
   }
   // Grenze rechts der Mine i (Tor bzw. Aufzug-Tunnel)
-  const nextBorder = (i) => (i === 7 ? null : { x: CX(i) + 13, z: CZ(i) });
+  const nextBorder = (i) => (i === lvLast(LVL(i)) && i !== 4 ? null : { x: CX(i) + 13, z: CZ(i) });
   function unlockZone(j) { S.z[j].u = 1; buildZone(j); }
 
   // ---------- Bahnhof und Aufzug ----------
@@ -369,7 +393,7 @@
     const zs = S.z[i], out = []; if (!zs.u || S.tut < 5) return out;
     let shown = 0;
     for (const k of SEQ) { const sl = slot(i, k); if (!sl || lvOf(i, k) > 0) continue; if (!slotReady(i, sl)) continue; if (shown < 2) { out.push(sl); shown++; } }
-    const g = slot(i, 'gate'); if (g && !lvOf(i, 'gate') && (g.kind === 'gate' || lvOf(4, 'gate') === 0)) out.push(g);
+    const g = slot(i, 'gate'); if (g && !lvOf(i, 'gate')) out.push(g);
     // Forschungslabor in der Bahnhofshalle: Bau-Feld sobald der Bahnhof steht, Stufen-Feld wenn man in der Halle ist
     if (i === 0 && BAHN.built) for (const k of dev ? ['lab', 'ctr', 'lager', 'vd', 'vs'] : ['lab', 'ctr', 'lager']) { const sl = slot(0, k), l = lvOf(0, k); if (!l || (S.tut >= 6 && P.lv === 0 && P.x < -12.5 && l < sl.max)) out.push(sl); }
     if (S.tut >= 6 && zoneOfP() === i) for (const sl of SLOTS[i]) { const l = lvOf(i, sl.k); if (l > 0 && l < sl.max) { const [x, z] = W(i, ...sl.pad); if (Math.hypot(x - P.x, z - P.z) < 8.5 || R[i].pads[sl.k]) out.push(sl); } }
@@ -428,7 +452,8 @@
     if (maxed(i, sl)) { if (zs.paid[sl.k] > 0) S.money += zs.paid[sl.k]; delete zs.paid[sl.k]; return; }
     delete zs.paid[sl.k]; sfx('buy'); cntAdd('buy');
     if (sl.kind === 'gate') { zs.lv.gate = 1; unlockZone(i + 1); openGate(i); toast(ZN[i + 1].name + '-Mine freigeschaltet!'); xp(20 + 15 * i); sfx('unlock'); if (i + 1 === 4) toast('Diamant-Mine offen – im Menü wartet jetzt der Börsengang.'); }
-    else if (sl.kind === 'lift') { zs.lv.gate = 1; openGate(i); buildLiftHalls(); unlockZone(5); toast('Aufzug gebaut! Fahr hinunter zur Silber-Mine auf Ebene 2.'); xp(80); sfx('unlock'); }
+    else if (sl.kind === 'lift' && i === 4) { zs.lv.gate = 1; openGate(i); buildLiftHalls(); unlockZone(5); toast('Aufzug gebaut! Fahr hinunter zur Silber-Mine auf Ebene 2.'); xp(80); sfx('unlock'); }
+    else if (sl.kind === 'lift') { const lv = LVL(i); zs.lv.gate = 1; buildDeepLift(lv); unlockZone(i + 1); const th = themeOf(lv + 1); toast('Aufzug gebaut! Unten wartet Ebene ' + (lv + 2) + (th ? ' – ' + th.n : '') + ' mit der ' + ZN[i + 1].name + '-Mine.'); xp(100); sfx('unlock'); }
     else {
       zs.lv[sl.k] = lvOf(i, sl.k) + 1; setMachine(i, sl.k); const l = lvOf(i, sl.k);
       toast(l > 1 ? sl.name + ' auf Stufe ' + l + ' ausgebaut' : sl.name + ' gebaut');
@@ -460,13 +485,13 @@
   cv.addEventListener('wheel', (e) => { e.preventDefault(); zoom = Math.max(0.6, Math.min(1.8, zoom * (e.deltaY > 0 ? 1.08 : 0.93))); }, { passive: false });
 
   // Mine unter dem Spieler (-1 = Halle)
-  const zoneAt = (lv, x) => { if (lv === 0) { if (x < -13 || x > 117) return -1; return Math.max(0, Math.min(4, Math.round(x / ZW))); } if (x < 117) return -1; return Math.max(5, Math.min(7, Math.round(x / ZW))); };
+  const zoneAt = (lv, x) => { if (lv === 0) { if (x < -13 || x > 117) return -1; return Math.max(0, Math.min(4, Math.round(x / ZW))); } if (x < 117 || lv >= NLV) return -1; const f = lvFirst(lv); return f + Math.max(0, Math.min(2, Math.round(x / ZW) - 5)); };
   const zoneOfP = () => zoneAt(P.lv, P.x);
   // Laufbereich: Grenzen mit Durchgängen
   function borders(lv) {
     if (lv === 0) return [
       { x: -42.3, open: LG2.built, z0: 2.9, z1: 6.1 }, { x: -13, open: BAHN.built, z0: 1.0, z1: 6.5 }, { x: 13, open: S.z[1].u, z0: -1.5, z1: 1.5 }, { x: 39, open: S.z[2].u, z0: -1.5, z1: 1.5 }, { x: 65, open: S.z[3].u, z0: -1.5, z1: 1.5 }, { x: 91, open: S.z[4].u, z0: -1.5, z1: 1.5 }, { x: 117, open: LIFT.built, z0: -1.5, z1: 1.5 }];
-    return [{ x: 117, open: true, z0: 68.5, z1: 71.5 }, { x: 143, open: S.z[6].u, z0: 68.5, z1: 71.5 }, { x: 169, open: S.z[7].u, z0: 68.5, z1: 71.5 }];
+    const f = lvFirst(lv), z = LZ[lv]; return [{ x: 117, open: true, z0: z - 1.5, z1: z + 1.5 }, { x: 143, open: S.z[f + 1].u, z0: z - 1.5, z1: z + 1.5 }, { x: 169, open: S.z[f + 2].u, z0: z - 1.5, z1: z + 1.5 }];
   }
   function obstacles(lv, x) {
     const out = []; const zi = zoneAt(lv, x);
@@ -492,7 +517,7 @@
   // begehbarer Bereich in x auf einer Ebene
   function xBounds(lv) {
     if (lv === 0) { let mz2 = 0; while (mz2 < 4 && S.z[mz2 + 1].u) mz2++; return [LG2.built ? -68.2 : BAHN.built ? -40.2 : -12.4, LIFT.built ? 130.2 : mz2 * ZW + 12.4]; }
-    let mz2 = 5; while (mz2 < 7 && S.z[mz2 + 1].u) mz2++; return [101.9, mz2 * ZW + 12.4];
+    const f = lvFirst(lv); let mz2 = f; while (mz2 < f + 2 && S.z[mz2 + 1].u) mz2++; return [101.9, CX(mz2) + 12.4];
   }
   function stepPlayer(dt) {
     let mx = 0, mz = 0;
@@ -570,14 +595,25 @@
     if (R[0].labPad) return; const [px, pz] = W(0, ...L.labPad), g = grp(R[0].grp);
     box(g, 1.6, 0.04, 1.2, 0x1f4a47, px, 0.02, pz); box(g, 1.3, 0.045, 0.9, 0x2a6b66, px, 0.025, pz); TM.signPost('Labor', 'flask', px - 1.55, pz - 0.35, g); R[0].labPad = g;
   }
+  // Aufzüge: Ebene 1↔2 wie bisher; ab Ebene 2 hat jede Ebene rechts einen Aufzug nach unten (3.3, Dev) und links den Ausgang nach oben
+  const DL = []; // DL[lv] = Aufzug von Ebene lv nach lv+1 gebaut (lv ≥ 1)
+  const upC = (lv) => (lv === 1 ? CAGE[1] : { x: 109.2, z: LZ[lv] + 4.6 }), downC = (lv) => (lv === 0 ? CAGE[0] : { x: CX(lvLast(lv)) + 11.4, z: LZ[lv] + 4.6 });
+  function cagesOf(lv) { const out = []; if (lv === 0) { if (LIFT.built) out.push({ c: CAGE[0], to: 1 }); } else { out.push({ c: upC(lv), to: lv - 1 }); if (DL[lv]) out.push({ c: downC(lv), to: lv + 1 }); } return out; }
   function stepCage(dt) {
     if (!LIFT.built) return;
-    if (LIFT.ride) { const rd = LIFT.ride; rd.t += dt; if (rd.t >= 0.6 && !rd.done) { rd.done = true; P.lv = rd.to; const c = CAGE[rd.to]; P.x = c.x; P.z = c.z + 0.6; camT.set(P.x, 0, P.z); setLevel(P.lv); P.cageLock = true; } if (rd.t >= 1.3) LIFT.ride = null; return; }
-    const c = CAGE[P.lv], d = Math.hypot(P.x - c.x, P.z - (c.z + 0.6));
-    if (d > 1.2) { P.cageLock = false; P.cageT = 0; return; }
+    if (LIFT.ride) { const rd = LIFT.ride; rd.t += dt; if (rd.t >= 0.6 && !rd.done) { rd.done = true; const from = P.lv; P.lv = rd.to; const c = rd.to > from ? upC(rd.to) : downC(rd.to); P.x = c.x; P.z = c.z + 0.6; camT.set(P.x, 0, P.z); setLevel(P.lv); P.cageLock = true; } if (rd.t >= 1.3) LIFT.ride = null; return; }
+    let near = null; for (const q of cagesOf(P.lv)) if (Math.hypot(P.x - q.c.x, P.z - (q.c.z + 0.6)) <= 1.2) near = q;
+    if (!near) { P.cageLock = false; P.cageT = 0; return; }
     if (P.cageLock) return;
-    P.cageT += dt; if (P.cageT > 0.7) { P.cageT = 0; LIFT.ride = { t: 0, to: 1 - P.lv }; sfx('lift'); }
+    P.cageT += dt; if (P.cageT > 0.7) { P.cageT = 0; LIFT.ride = { t: 0, to: near.to }; sfx('lift'); }
   }
+  function buildDeepLift(lv) { // Aufzug von Ebene lv nach lv+1
+    if (DL[lv]) return; DL[lv] = true; ensureLevel(lv + 1);
+    const a = M.elevator(), d = downC(lv); a.g.position.set(d.x, 0, d.z - 0.6); LG[lv].add(a.g); TM.signPost('Aufzug ↓', 'lift', d.x - 2.6, d.z + 1.0, LG[lv]);
+    const b = M.elevator(), u = upC(lv + 1); b.g.position.set(u.x, 0, u.z - 0.6); LG[lv + 1].add(b.g); TM.signPost('Aufzug ↑', 'lift', u.x - 3.2, u.z + 1.0, LG[lv + 1]);
+  }
+  const CAVEB = new Set([0, 1]);
+  function ensureLevel(lv) { if (lv < NLV && !CAVEB.has(lv)) { CAVEB.add(lv); buildCave(lv); } }
 
   // ---------- Geld ----------
   const flyCash = [];
@@ -645,7 +681,7 @@
   function repaired(e) { if (e.i != null && S.z[e.i]) S.z[e.i].fx = (S.z[e.i].fx || 0) + 1; e.broken = false; e.fix = 0; if (e.m) e.m.st.broken = false; sfxAt('clank', e.x, e.z); addFloat('Repariert', e.x, 2.4, e.z, '#9fe8a0'); }
   // Abbau-Art je Mine: Bagger und Förderschacht liefern in Ladungen, Laugung läuft langsam an, Waschrinnen brauchen das Wasserrad,
   // Steinbrecher finden manchmal Edelsteine, Fräsen verschleißen (Walze wechseln = Reparatur), Laser überhitzen und kühlen kurz ab
-  const EXB = [1, 4, 1, 1, 1, 6, 1, 1];
+  const EXB = [1, 4, 1, 1, 1, 6, 1, 1]; while (EXB.length < NZ) EXB.push(1);
   function exF(i, e, dt) {
     e.run = (e.run || 0) + dt;
     switch (i) {
@@ -887,7 +923,7 @@
   function buildNet() {
     if (booting) return;
     const xs0 = [], xs1 = [];
-    for (let i = 0; i < NZ; i++) if (S.z[i].u && lvOf(i, 'rp')) (LVL(i) ? xs1 : xs0).push(CX(i) + L.tube[0]);
+    for (let i = 0; i < 8; i++) if (S.z[i].u && lvOf(i, 'rp')) (LVL(i) ? xs1 : xs0).push(CX(i) + L.tube[0]);
     if (BAHN.built) xs0.push(STX); if (HOCH.built) xs0.push(SHX); if (CTR.built) xs0.push(CT.rx); if (xs1.length) xs0.push(EX0);
     if (!xs0.length) return;
     xs0.push(BX);
@@ -929,7 +965,7 @@
     return _mp;
   }
   // Geldpaket losschicken (1–4 Bündel je nach Betrag); gebucht wird erst beim Kassierer
-  function sendMail(key, v) { if (!(v > 0)) return; if (key === 'station') { DESK.last = 0; DESK.pile = Math.min(6, DESK.pile + 2); } MAIL.push({ key, v, d: 0, n: Math.max(1, Math.min(4, Math.round(Math.log10(v + 1) * 0.7))) }); }
+  function sendMail(key, v) { if (!(v > 0)) return; if (key[0] === 'k' && +key.slice(1) >= 8) { S.money += v; PAYP.buero.acc += v; return; } if (key === 'station') { DESK.last = 0; DESK.pile = Math.min(6, DESK.pile + 2); } MAIL.push({ key, v, d: 0, n: Math.max(1, Math.min(4, Math.round(Math.log10(v + 1) * 0.7))) }); }
   function stepMail(dt) {
     for (let k = MAIL.length - 1; k >= 0; k--) { const m = MAIL[k]; m.d += MAILV * (1 + 0.25 * rs('l_rp')) * dt; if (m.d >= pathOf(m.key).len + (m.n - 1) * 0.42) { MAIL.splice(k, 1); S.money += m.v; PAYP.buero.acc += m.v; KASSE.last = 0; KASSE.pile = Math.min(8, KASSE.pile + m.n); } }
   }
@@ -1013,7 +1049,7 @@
   // Angebot: 1–3 Waren (wertvollere öfter), Menge = Produktion von etwa 75 / 150 / 240 s (2–6 / 3–10 / 4–14 Kisten);
   // Eil-Bonus, wenn schneller geliefert wird als erwartet (Erwartung × 1,9 + 4 s je Kiste + 60 s)
   function genOffer(sz) {
-    const av = []; for (let p = 0; p < NZ; p++) { const q = S.ctr.rt[p]; if (q && q.g > 0.02 && q.n > 0 && (LVL(p) === 0 || HOCH.built)) av.push(p); }
+    const av = []; for (let p = 0; p < NZ; p++) { const q = S.ctr.rt[p]; if (q && q.g > 0.02 && q.n > 0 && (LVL(p) === 0 || (LVL(p) === 1 && HOCH.built))) av.push(p); }
     if (!av.length) return null;
     let m = Math.min(sz + 1, av.length); const pick = [];
     if (av.length > 1 && S.ctr.offers.some((o) => o.items.every((q) => q.p === 0))) av.splice(av.indexOf(0), av.includes(0) ? 1 : 0);
@@ -1908,7 +1944,7 @@
       for (const k in r.mach) { const e = r.mach[k]; if (!e.work || e.broken) continue; const d = Math.hypot(e.x - P.x, e.z - P.z), a = Math.max(0, 1 - d / 16); if (e.kind === 'drill') dr += a * a; else if (e.kind === 'kw' || e.kind === 'oven') rum += a * a * (e.kind === 'kw' ? 1 : 0.4); }
       if (lvOf(i, 'eb') || lvOf(i, 'hb')) hum += Math.max(0, 1 - Math.abs(r.cx - P.x) / 20) * 0.6; }
     const t = AC.currentTime;
-    { const zi = Math.max(0, zoneOfP()); loops.drill.fl.frequency.setTargetAtTime([1100, 260, 2600, 1900, 180, 520, 1500, 3200][zi], t, 0.3); }
+    { const zi = Math.max(0, zoneOfP()); loops.drill.fl.frequency.setTargetAtTime([1100, 260, 2600, 1900, 180, 520, 1500, 3200][ZB(zi)] || 900, t, 0.3); }
     loops.drill.g.gain.setTargetAtTime(Math.min(1, dr) * loops.drill.base * (0.8 + Math.random() * 0.4), t, 0.08);
     loops.rumble.g.gain.setTargetAtTime(Math.min(1, rum) * loops.rumble.base, t, 0.2);
     loops.hum.g.gain.setTargetAtTime(Math.min(1, hum) * loops.hum.base, t, 0.2);
@@ -2023,7 +2059,7 @@
     const lighten = (c, f) => { const r = (c >> 16) & 255, gg = (c >> 8) & 255, b = c & 255, m = (v) => Math.round(v + (255 - v) * f); return `rgb(${m(r)},${m(gg)},${m(b)})`; };
     const icon = (k, cx, cy, sz, col, lw = 2.4) => { if (TM.ICON[k]) TM.paintIcon(g, k, cx, cy, sz, col, lw); };
     g.clearRect(0, 0, w, h); const bg = g.createLinearGradient(0, 0, 0, h); bg.addColorStop(0, '#2a2420'); bg.addColorStop(1, '#1a1613'); RR(0, 0, w, h, 12); g.fillStyle = bg; g.fill();
-    const lvs = [...new Set([...Array(NZ).keys()].map((i) => LVL(i)))].sort(), rows = lvs.length, pad = 8, rh = (h - pad * (rows + 1)) / rows;
+    const topLv = Math.min(NLV - 1, Math.max(1, ...[...Array(NZ).keys()].filter((i) => S.z[i].u).map((i) => LVL(i) + 1))), lvs = [...new Set([...Array(NZ).keys()].map((i) => LVL(i)))].filter((l) => l <= topLv).sort((a, b) => a - b), rows = lvs.length, pad = 8, rh = (h - pad * (rows + 1)) / rows;
     // gleich breite Kacheln je Ebene: [Lager], Halle, Minen; die Spielerposition wird stückweise zwischen den Kachelmitten abgebildet
     let nextGate = -1; for (let i = 1; i < NZ; i++) if (!S.z[i].u) { nextGate = i; break; }
     const rowY = {}; lvs.forEach((lv, r) => (rowY[lv] = pad + r * (rh + pad)));
@@ -2134,7 +2170,7 @@
     $('dvToggle').onclick = () => { saveLocal(); try { sessionStorage.setItem('tycoon2.dev', dev ? '0' : '1'); } catch (e) {} reloading = true; location.reload(); };
     on('dv1', () => (S.money += 1e3)); on('dv2', () => (S.money += 1e6)); on('dv3', () => (S.money += 1e9)); on('dvInf', () => (devInf = !devInf));
     for (const t of [1, 3, 10]) on('dvT' + t, () => (TS = t));
-    const allGates = () => { for (let j = 0; j < 7; j++) if (S.z[j].u && !lvOf(j, 'gate')) buy(j, slot(j, 'gate')); };
+    const allGates = () => { for (let j = 0; j < NZ - 1; j++) { const g = slot(j, 'gate'); if (S.z[j].u && g && !lvOf(j, 'gate')) buy(j, g); } };
     ZN.forEach((z, i) => on('dvP' + i, () => { if (!S.z[i].u) allGates(); P.lv = LVL(i); P.x = CX(i) + L.spawn[0]; P.z = CZ(i) + L.spawn[1]; camT.set(P.x, 0, P.z); setLevel(P.lv); closePanel(); }));
     on('dvGates', allGates);
     on('dvTut', () => { S.tut = 9; S.tips = ~0; toast('Tutorial übersprungen.'); renderPanel(); });
@@ -2241,9 +2277,9 @@
 
   // ---------- Ebene wechseln ----------
   function setLevel(lv) {
-    LG[0].visible = lv === 0; LG[1].visible = lv === 1;
-    hemi.color.setHex(lv ? 0xffc9a8 : 0xffe6c4); hemi.groundColor.setHex(lv ? 0x2a1210 : 0x2a2018); headLamp.color.setHex(lv ? 0xffb06a : 0xffc27a);
-    for (const l of zoneLamps) l.color.setHex(lv ? 0xff8a4a : 0xffd29a);
+    ensureLevel(lv); LG.forEach((g, k) => (g.visible = k === lv)); const th = themeOf(lv);
+    hemi.color.setHex(th ? th.hemi : lv ? 0xffc9a8 : 0xffe6c4); hemi.groundColor.setHex(th ? th.hg : lv ? 0x2a1210 : 0x2a2018); headLamp.color.setHex(th ? th.lamp : lv ? 0xffb06a : 0xffc27a);
+    for (const l of zoneLamps) l.color.setHex(th ? th.lamp : lv ? 0xff8a4a : 0xffd29a);
   }
 
   // ---------- Start ----------
@@ -2259,7 +2295,8 @@
     loaded = load();
     if (loaded) { S = loaded; P.lv = S.plv | 0; P.x = S.pos[0]; P.z = S.pos[1]; }
     if (lvOf(4, 'gate')) buildLiftHalls();
-    for (let i = 0; i < NZ; i++) { if (S.z[i].u) buildZone(i); else R[i].lock = lockDecal(i); }
+    for (let lv = 1; lv < NLV - 1; lv++) if (lvOf(lvLast(lv), 'gate')) buildDeepLift(lv);
+    for (let i = 0; i < NZ; i++) { if (S.z[i].u) { ensureLevel(LVL(i)); buildZone(i); } else R[i].lock = lockDecal(i); }
     for (let i = 0; i < NZ; i++) if (S.z[i].u && lvOf(i, 'hb')) buildHB(i);
     booting = false; buildNet();
     if (BAHN.built) bahnGate.open = true; if (LIFT.built) liftGate.open = true;
@@ -2337,7 +2374,7 @@
     // Spieler
     { const rd = P.ride, seatY = !rd ? 0 : { dr: 0.32, fk: 0.22, bo: 0.5, tr: 0 }[rd.k] ?? 0.3; P.m.g.position.set(P.x, seatY, P.z);
       P.m.g.visible = !(rd && rd.k === 'tr') && !(P.hideT > 0); if (P.hideT > 0) { P.hideT -= dt; if (P.hideT <= 0) { for (let q = 0; q < 8; q++) dust(P.x + rr(0.5), 0.4, P.z + rr(0.5), 1, 0xd8d0c0); sfx('drop'); } } } P.m.g.rotation.y += (((P.ang - P.m.g.rotation.y + Math.PI * 3) % (Math.PI * 2)) - Math.PI) * Math.min(1, dt * 14);
-    { const tz = Math.max(0, zoneOfP()), tk = ['tPick', 'tShovel', 'tPick', 'tPan', 'tHammer', 'tPick', 'tJack', 'tChisel'][tz]; for (const n of ['tPick', 'tShovel', 'tPan', 'tHammer', 'tJack', 'tChisel']) if (P.m.p[n]) P.m.p[n].visible = n === tk; }
+    { const tz = Math.max(0, zoneOfP()), tk = ['tPick', 'tShovel', 'tPick', 'tPan', 'tHammer', 'tPick', 'tJack', 'tChisel'][ZB(tz)] || 'tPick'; for (const n of ['tPick', 'tShovel', 'tPan', 'tHammer', 'tJack', 'tChisel']) if (P.m.p[n]) P.m.p[n].visible = n === tk; }
     { const rd = P.ride, seat = rd ? { steer: rd.steer || 0, speed: Math.abs(rd.v || 0) + (rd.m && rd.m.st.move ? 4 : 0) } : null;
       if (rd) { const da = ((((P.ang - (rd.lastA ?? P.ang)) + Math.PI * 3) % (Math.PI * 2)) - Math.PI); rd.steer = (rd.steer || 0) * 0.85 + Math.max(-1, Math.min(1, da / Math.max(1e-3, dt) * 0.25)) * 0.15; rd.lastA = P.ang; }
       TM.animMiner(P.m, P.walk && !rd, P.work && !rd, dt, !rd && (bagCount() > 0 || CTR.carry.length > 0), seat); }
@@ -2379,7 +2416,7 @@
       else { const n = loreStack(lo); for (let q = 0; q < Math.min(n, 18); q++) { const p = Object.keys(lo.load)[0] || 'p' + r.i; items.add(p, lo.x + ((q % 6) - 2.5) * 0.36, 0.75 + Math.floor(q / 6) * 0.17, lz + (q % 2 ? 0.25 : -0.25), q); } }
     }
     // Kisten auf dem Hauptband, beim Kippen aus der Lore, auf Hochband und Kisten-Aufzug
-    for (const c of CR[P.lv]) { if (Math.abs(c.x - camT.x) > 34) continue; const s = crateS(c); drawCrate(c, c.x, 0.5 + 0.24 * s, LZ[P.lv] + L.hbZ, s); }
+    if (P.lv <= 1) for (const c of CR[P.lv]) { if (Math.abs(c.x - camT.x) > 34) continue; const s = crateS(c); drawCrate(c, c.x, 0.5 + 0.24 * s, LZ[P.lv] + L.hbZ, s); }
     for (const fc of FLYC) { if (fc.lv !== P.lv) continue; const t = Math.min(1, fc.t), s = 0.9 + (crateS(fc.c) - 0.9) * t, z0 = LZ[fc.lv] + L.loreZ, z1 = LZ[fc.lv] + L.hbZ, y0 = 0.49 + 0.216, y1 = 0.5 + 0.24 * s;
       drawCrate(fc.c, fc.x, y0 + (y1 - y0) * t + Math.sin(Math.PI * t) * 1.0, z0 + (z1 - z0) * t, s); }
     if (HOCH.built && P.lv === 0) {
@@ -2428,7 +2465,7 @@
     camT.lerp(v3.set(P.x, 0, P.z), Math.min(1, dt * 6));
     const za = zoom * (vw < vh ? 1.45 : 1); camera.position.set(camT.x, 15.5 * za, camT.z + 11.5 * za); camera.lookAt(camT.x, 0, camT.z - 0.5);
     headLamp.position.set(P.x, 3.2, P.z + 0.6);
-    { const cand = []; for (let i = 0; i < NZ; i++) if (LVL(i) === P.lv) cand.push(i); cand.sort((a, b) => Math.abs(CX(a) - camT.x) - Math.abs(CX(b) - camT.x)); zoneLamps.forEach((l, k) => { if (k === 1 && P.lv === 0 && camT.x < -40) { l.position.set(-57, 5, -2); l.intensity = 1; l.color.setHex(0xfff0d8); return; } const i = cand[k]; if (i == null) { l.intensity = 0; return; } l.position.set(CX(i) + 1, 5, CZ(i) - 2.5); l.intensity = S.z[i].u ? 1 : 0.12; l.color.setHex([0xffd29a, 0xffc08a, 0xb8ffd8, 0xffdc70, 0xb0e4ff, 0xe8eeff, 0xf4f6ff, 0xff7a5a][i]); }); }
+    { const cand = []; for (let i = 0; i < NZ; i++) if (LVL(i) === P.lv) cand.push(i); cand.sort((a, b) => Math.abs(CX(a) - camT.x) - Math.abs(CX(b) - camT.x)); zoneLamps.forEach((l, k) => { if (k === 1 && P.lv === 0 && camT.x < -40) { l.position.set(-57, 5, -2); l.intensity = 1; l.color.setHex(0xfff0d8); return; } const i = cand[k]; if (i == null) { l.intensity = 0; return; } l.position.set(CX(i) + 1, 5, CZ(i) - 2.5); l.intensity = S.z[i].u ? 1 : 0.12; l.color.setHex([0xffd29a, 0xffc08a, 0xb8ffd8, 0xffdc70, 0xb0e4ff, 0xe8eeff, 0xf4f6ff, 0xff7a5a][i] ?? (themeOf(LVL(i)) || {}).lamp ?? 0xffe0c0); }); }
     sun.position.set(camT.x + 9, 22, camT.z + 7); sun.target.position.set(camT.x, 0, camT.z);
     renderer.render(scene, camera);
     drawOverlay(dt);

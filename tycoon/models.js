@@ -225,7 +225,7 @@
   const ACC = [0xe0a020, 0xe0782a, 0x3f86b8, 0x3e9a5a, GOLD]; // Akzentfarbe je Stufe
 
   // Erzfelsen mit Erzadern
-  MODELS.rock = (zi, oreC, spot, shine) => make('rock' + zi, (g, info) => {
+  MODELS.rock = (zi, oreC, spot, shine) => make('rock' + zi + '_' + oreC, (g, info) => {
     let s = zi * 31 + 7; const rnd = () => ((s = (s * 9301 + 49297) % 233280) / 233280);
     add(g, geo('rockD', () => new T3.DodecahedronGeometry(0.72, 0)), oreC, 0, 0.42, 0, 0.3, 0.5, 0).scale.set(1, 0.85, 1);
     add(g, geo('rockD2', () => new T3.DodecahedronGeometry(0.42, 0)), oreC, 0.45, 0.25, 0.3, 0.8, 0.2, 0.4);
@@ -307,7 +307,7 @@
     const cm = shine ? lam(spot, { emissive: spot, emissiveIntensity: 0.5 }) : lam(spot);
     for (let k = 0; k < n; k++) { const a = rnd() * 6.28, d = rnd() * r; add(p, geo('crysO', () => new T3.OctahedronGeometry(0.12, 0)), cm, x + Math.cos(a) * d, 0.2 + rnd() * 0.25, z + Math.sin(a) * d * 0.6, rnd() * 3, rnd() * 3, rnd() * 3).scale.set(0.8, 1.3, 0.8); }
   };
-  MODELS.extract = (zi, L, oreC, spot) => (zi === 0 ? MODELS.drill(L) : make('ex' + zi + '_' + L, (g, info) => {
+  MODELS.extract = (zi, L, oreC, spot, key) => (zi === 0 ? MODELS.drill(L) : make('ex' + (key ?? zi) + '_' + L, (g, info) => {
     const acc = ACC[L - 1], shine = zi >= 3, em = (info.emit = {}); info.r = 1.0;
     if (zi === 1) { // Schaufelbagger: gräbt hinten in der Erzhalde, schwenkt und kippt in den Bunker
       heap(g, oreC, spot, 0, -0.85, 9, 0.75, 11);
@@ -431,7 +431,7 @@
   }));
 
   // Deko je Mine (lokal zur Minenmitte): gibt jeder Mine ihren eigenen Charakter
-  MODELS.decor = (zi, oreC, spot) => make('decor' + zi, (g, info) => {
+  MODELS.decor = (zi, oreC, spot, key) => make('decor' + (key ?? zi), (g, info) => {
     const A = [4.7, 6.5], B2 = [11.7, 5.6], cm = lam(spot, { emissive: spot, emissiveIntensity: 0.6 });
     const barrel = (x, z, c) => { cyl(g, 0.26, 0.26, 0.62, c, x, 0.31, z, 12); for (const y of [0.12, 0.5]) cyl(g, 0.275, 0.275, 0.04, STEEL2, x, y, z, 12); };
     const cart = (x, z) => { box(g, 1.0, 0.45, 0.6, 0x6b4a2c, x, 0.42, z); for (const sx of [-0.32, 0.32]) for (const sz of [-0.3, 0.3]) cyl(g, 0.12, 0.12, 0.06, STEEL2, x + sx, 0.15, z + sz, 8, Math.PI / 2); heap(g, oreC, spot, x, z, 4, 0.3, zi * 7 + 3); };
@@ -1364,7 +1364,7 @@
 
   // Sicherung: Stufen-Modelle gibt es nur für Stufe 1–5
   { const LV5 = (L) => Math.max(1, Math.min(5, L | 0 || 1)), d = MODELS.drill, a = MODELS.arm, o = MODELS.oven, k = MODELS.kraftwerk, r = MODELS.robot, so = MODELS.sorter;
-    MODELS.drill = (L) => d(LV5(L)); MODELS.arm = (L, kind) => a(LV5(L), kind); MODELS.oven = (zi, L) => o(zi, LV5(L)); MODELS.kraftwerk = (L) => k(LV5(L)); MODELS.robot = (L) => r(LV5(L)); MODELS.sorter = (L, e) => so(LV5(L), e); const ex = MODELS.extract; MODELS.extract = (zi, L, o, s2) => ex(zi, LV5(L), o, s2); }
+    MODELS.drill = (L) => d(LV5(L)); MODELS.arm = (L, kind) => a(LV5(L), kind); MODELS.oven = (zi, L) => o(zi, LV5(L)); MODELS.kraftwerk = (L) => k(LV5(L)); MODELS.robot = (L) => r(LV5(L)); MODELS.sorter = (L, e) => so(LV5(L), e); const ex = MODELS.extract; MODELS.extract = (zi, L, o, s2, key) => ex(zi, LV5(L), o, s2, key); }
 
   // Holzschild auf einem Pfosten (Icon + Text)
   TM.signPost = (text, icon, x, z, parent) => {
@@ -1418,7 +1418,7 @@
       else if (kind === 'crateB') { g2 = new T3.BoxGeometry(0.6, 0.48, 0.6); m2 = new T3.MeshPhongMaterial({ map: crateTex, color: 0xaebfd0, shininess: 60, specular: 0x667788 }); } // 3.1: Barren-Kiste (Metall)
       else if (kind === 'crateP') { g2 = new T3.BoxGeometry(0.6, 0.48, 0.6); m2 = new T3.MeshLambertMaterial({ map: crateTex, color: 0x7fb2ff }); } // 3.1: Produkt-Kiste (blau verpackt)
       else if (kind === 'clbl') { g2 = new T3.PlaneGeometry(0.34, 0.34); g2.rotateX(-Math.PI / 2); m2 = new T3.MeshLambertMaterial({ color: 0xffffff }); }
-      else { const z = +kind.slice(1), Z = zones[z]; g2 = (kind[0] === 'o' ? ITEM_GEO.ore : ITEM_GEO['p' + z])(); const c = kind[0] === 'o' ? Z.oreItem : Z.prodC, e = kind[0] === 'o' ? Z.oreGlow : Z.prodGlow; m2 = new T3.MeshLambertMaterial(e ? { color: c, emissive: e } : { color: c }); }
+      else { const z = +kind.slice(1), Z = zones[z]; g2 = (kind[0] === 'o' ? ITEM_GEO.ore : ITEM_GEO['p' + (Z.zb ?? z)])(); const c = kind[0] === 'o' ? Z.oreItem : Z.prodC, e = kind[0] === 'o' ? Z.oreGlow : Z.prodGlow; m2 = new T3.MeshLambertMaterial(e ? { color: c, emissive: e } : { color: c }); }
       const im = new T3.InstancedMesh(g2, m2, cap); if (kind === 'clbl' || kind === 'ing' || kind === 'pkg') im.setColorAt(0, _c.setHex(0xffffff)); im.count = 0; im.frustumCulled = false; im.instanceMatrix.setUsage(T3.DynamicDrawUsage); scene.add(im);
       const r = { im, n: 0, cap }; kinds.set(kind, r); return r;
     };
