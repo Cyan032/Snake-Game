@@ -2040,7 +2040,7 @@
     if (dev) b.innerHTML += `<p class="note"><b>Geld</b></p>${row(sm('dv1', '+1 K') + sm('dv2', '+1 Mio') + sm('dv3', '+1 Mrd') + sm('dvInf', 'Unendlich: ' + (devInf ? 'an' : 'aus'), devInf))}
       <p class="note"><b>Tempo</b></p>${row([1, 3, 10].map((t) => sm('dvT' + t, '×' + t, TS === t)).join(''))}
       <p class="note"><b>Teleport</b></p>${row(ZN.map((z, i) => sm('dvP' + i, z.name, false)).join(''))}
-      ${btn('dvGates', 'Alle Minen + Aufzug freischalten')}${btn('dvAll', 'Alles kaufen (Stufe 1)')}${btn('dvMax', 'Alle Maschinen Stufe 5')}
+      ${btn('dvTut', 'Tutorial überspringen')}${btn('dvGates', 'Alle Minen + Aufzug freischalten')}${btn('dvAll', 'Alles kaufen (Stufe 1)')}${btn('dvMax', 'Alle Maschinen Stufe 5')}
       ${row(sm('dvPow', 'Strom unendlich: ' + (devPow ? 'an' : 'aus'), devPow) + sm('dvBrk', 'Panne auslösen') + sm('dvFix', 'Alles reparieren'))}
       ${row(sm('dvRes', 'Forschung fertig') + sm('dvResAll', 'Alles erforscht'))}
       ${row(sm('dvCtr', 'Auftrag sofort') + sm('dvCtrFull', 'LKW sofort voll') + sm('dvLager', 'Lager füllen'))}
@@ -2054,6 +2054,7 @@
     const allGates = () => { for (let j = 0; j < 7; j++) if (S.z[j].u && !lvOf(j, 'gate')) buy(j, slot(j, 'gate')); };
     ZN.forEach((z, i) => on('dvP' + i, () => { if (!S.z[i].u) allGates(); P.lv = LVL(i); P.x = CX(i) + L.spawn[0]; P.z = CZ(i) + L.spawn[1]; camT.set(P.x, 0, P.z); setLevel(P.lv); closePanel(); }));
     on('dvGates', allGates);
+    on('dvTut', () => { S.tut = 9; S.tips = ~0; toast('Tutorial übersprungen.'); renderPanel(); });
     on('dvAll', () => { for (let i = 0; i < NZ; i++) if (S.z[i].u) for (const k of SEQ) { const sl = slot(i, k); if (sl && !lvOf(i, k) && slotReady(i, sl)) buy(i, sl); } S.tut = 9; });
     on('dvMax', () => { for (let i = 0; i < NZ; i++) if (S.z[i].u) for (const sl of SLOTS[i]) { if (sl.kind === 'gate' || sl.kind === 'lift') continue; while (lvOf(i, sl.k) < sl.max && slotReady(i, sl)) { S.z[i].lv[sl.k] = lvOf(i, sl.k) + 1; setMachine(i, sl.k); } } S.tut = 9; });
     on('dvPow', () => (devPow = !devPow));
@@ -2170,6 +2171,7 @@
     if (S.ctr.cur && CTR.built) Object.assign(CTR.tr, { st: 'park', x: CT.park, door: 1, ld: S.ctr.cur.ld });
     camT.set(P.x, 0, P.z); setLevel(P.lv);
     if (loaded) offline(loaded._t);
+    if (dev && S.tut < 9) S.tut = 9; // Dev-Modus: Tutorial immer übersprungen
     else if (!dev && (get('tycoon.local', null) || get('tycoon.save', null)) && !get('tycoon2.hello', 0)) {
       put('tycoon2.hello', 1);
       $('dbody').innerHTML = `<div style="display:grid;place-items:center"><span class="ico" style="width:48px;height:48px;color:#e0782a">${svgI('drill', 2)}</span></div><h2 style="text-align:center;margin:4px 0">Erz-Tycoon 2.0</h2>
