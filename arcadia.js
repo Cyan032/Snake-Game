@@ -6,19 +6,33 @@
   const get = (k, d) => { try { const v = LS.getItem(k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } };
   const put = (k, v) => { try { LS.setItem(k, JSON.stringify(v)); } catch (e) {} };
   // TEMPORÄR: Hinweis „Wartungsarbeiten“ – einmal pro Browser-Sitzung, zum Entfernen MAINT auf false setzen
-  const MAINT = true;
-  if (MAINT && location.pathname.startsWith('/tycoon')) { // nur Erz-Tycoon, reine Info – spielen geht ganz normal
+  // TEMPORÄR: Erz-Tycoon wegen Wartungsarbeiten komplett geschlossen. Nur das Dev-Konto (Cyan032) kann weiter.
+  // Wieder öffnen: MAINT_FULL auf false setzen (dann erscheint nur noch der kurze Info-Hinweis, solange MAINT true ist).
+  const MAINT = true, MAINT_FULL = true;
+  if (MAINT && location.pathname.startsWith('/tycoon')) {
     let seen = false; try { seen = sessionStorage.getItem('arcadia.maint') === '1'; } catch (e) {}
-    if (!seen) {
+    const isDevAcc = String(get('arcadia.name', '')).toLowerCase() === 'cyan032';
+    if (MAINT_FULL || !seen) {
+      // solange der Bildschirm offen ist, kommen keine Tasten beim Spiel an
+      addEventListener('keydown', (e) => { if (document.getElementById('arc-maint')) e.stopImmediatePropagation(); }, true);
+      addEventListener('keyup', (e) => { if (document.getElementById('arc-maint')) e.stopImmediatePropagation(); }, true);
       const show = () => {
         const d = document.createElement('div'); d.id = 'arc-maint';
-        d.style.cssText = 'position:fixed;inset:0;z-index:2147483647;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(8,3,20,.82);backdrop-filter:blur(4px);font-family:Fredoka,system-ui,sans-serif';
+        d.style.cssText = 'position:fixed;inset:0;z-index:2147483647;display:flex;align-items:center;justify-content:center;padding:16px;background:' + (MAINT_FULL ? 'rgba(8,3,20,.97)' : 'rgba(8,3,20,.82)') + ';backdrop-filter:blur(6px);font-family:Fredoka,system-ui,sans-serif';
+        const btn = (id, txt, bg, col) => '<button type="button" id="' + id + '" style="width:100%;margin-top:10px;font:700 18px Fredoka,system-ui,sans-serif;border:0;border-radius:14px;padding:13px;background:' + bg + ';color:' + col + ';cursor:pointer">' + txt + '</button>';
         d.innerHTML = '<div style="max-width:420px;width:100%;background:#1a0b3a;color:#fff;border:2px solid #ffb300;border-radius:20px;padding:26px 22px;text-align:center;box-shadow:0 20px 60px rgba(0,0,0,.6)">'
-          + '<svg viewBox="0 0 64 48" width="64" height="48" aria-hidden="true"><rect x="10" y="30" width="5" height="16" fill="#9aa0a6"/><rect x="49" y="30" width="5" height="16" fill="#9aa0a6"/><rect x="4" y="14" width="56" height="16" rx="3" fill="#ffca28"/><path d="M12 14 L4 26 M24 14 L14 30 M36 14 L26 30 M48 14 L38 30 M60 14 L50 30" stroke="#1a0b3a" stroke-width="5"/><circle cx="12" cy="8" r="5" fill="#ff7043"/><circle cx="52" cy="8" r="5" fill="#ff7043"/></svg><h2 style="margin:10px 0 8px;font-size:26px;color:#ffca28">Wartungsarbeiten</h2>'
-          + '<p style="margin:0 0 10px;font-size:17px;line-height:1.45;color:#eee">Wir bauen gerade am Erz-Tycoon. Du kannst ganz normal weiterspielen.</p>'
-          + '<p style="margin:0 0 20px;font-size:16px;line-height:1.45;color:#ffab91"><b>Achtung:</b> Dein Fortschritt und deine Rekorde können in dieser Zeit gelöscht werden.</p>'
-          + '<button type="button" style="width:100%;font:700 18px Fredoka,system-ui,sans-serif;border:0;border-radius:14px;padding:13px;background:#ffb300;color:#1a0b3a;cursor:pointer">Verstanden</button></div>';
-        d.querySelector('button').onclick = () => { try { sessionStorage.setItem('arcadia.maint', '1'); } catch (e) {} d.remove(); };
+          + '<svg viewBox="0 0 64 48" width="64" height="48" aria-hidden="true"><rect x="10" y="30" width="5" height="16" fill="#9aa0a6"/><rect x="49" y="30" width="5" height="16" fill="#9aa0a6"/><rect x="4" y="14" width="56" height="16" rx="3" fill="#ffca28"/><path d="M12 14 L4 26 M24 14 L14 30 M36 14 L26 30 M48 14 L38 30 M60 14 L50 30" stroke="#1a0b3a" stroke-width="5"/><circle cx="12" cy="8" r="5" fill="#ff7043"/><circle cx="52" cy="8" r="5" fill="#ff7043"/></svg>'
+          + '<h2 style="margin:10px 0 8px;font-size:26px;color:#ffca28">Wartungsarbeiten</h2>'
+          + (MAINT_FULL
+            ? '<p style="margin:0 0 6px;font-size:17px;line-height:1.45;color:#eee">Der Erz-Tycoon ist gerade geschlossen, weil wir ein großes Update einbauen.</p><p style="margin:0 0 14px;font-size:16px;line-height:1.45;color:#ffcc80">Morgen geht es weiter. Die anderen Spiele kannst du ganz normal spielen.</p>'
+              + btn('arc-mback', 'Zurück zu Arcadia', '#ffb300', '#1a0b3a') + (isDevAcc ? btn('arc-mdev', 'Als Dev trotzdem öffnen', '#3a2a6a', '#fff') : '')
+            : '<p style="margin:0 0 10px;font-size:17px;line-height:1.45;color:#eee">Wir bauen gerade am Erz-Tycoon. Du kannst ganz normal weiterspielen.</p><p style="margin:0 0 14px;font-size:16px;line-height:1.45;color:#ffab91"><b>Achtung:</b> Dein Fortschritt und deine Rekorde können in dieser Zeit gelöscht werden.</p>'
+              + btn('arc-mok', 'Verstanden', '#ffb300', '#1a0b3a'))
+          + '</div>';
+        const on = (id, f) => { const el = d.querySelector('#' + id); if (el) el.onclick = f; };
+        on('arc-mback', () => { location.href = '/'; });
+        on('arc-mdev', () => d.remove());
+        on('arc-mok', () => { try { sessionStorage.setItem('arcadia.maint', '1'); } catch (e) {} d.remove(); });
         document.body.appendChild(d);
       };
       if (document.body) show(); else addEventListener('DOMContentLoaded', show);
