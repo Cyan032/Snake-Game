@@ -500,7 +500,7 @@
       if (keys.KeyW || keys.ArrowUp) mz -= 1; if (keys.KeyS || keys.ArrowDown) mz += 1; if (keys.KeyA || keys.ArrowLeft) mx -= 1; if (keys.KeyD || keys.ArrowRight) mx += 1;
       if (joy.id !== null) { const dx = joy.x - joy.x0, dy = joy.y - joy.y0, d = Math.hypot(dx, dy); if (d > 8) { const k = Math.min(1, d / 55); mx = (dx / d) * k; mz = (dy / d) * k; } }
     }
-    if (P.ride) { stepRide(dt, mx, mz); return; }
+    if (P.ride) { stepRide(dt, mx, mz); vehUI(); return; }
     vehBoardStep(dt);
     const ml = Math.hypot(mx, mz); P.walk = ml > 0.05;
     if (P.walk) {
@@ -1431,17 +1431,27 @@
     if (VEH.fk) return; const m = M.forklift(); m.g.traverse((o) => { if (o.material && o.material.color && o.material.color.getHex() === 0xe0a020) { o.material = o.material.clone(); o.material.color.setHex(0xff6a1a); } });
     const sv = S.veh && S.veh.fk; m.g.position.set(sv ? sv.x : -46, 0, sv ? sv.z : 3.4); LG[0].add(m.g); VEH.fk = { k: 'fk', m, x: sv ? sv.x : -46, z: sv ? sv.z : 3.4, lv: 0, ang: sv ? sv.ang : Math.PI / 2, t: 0, b: 0, load: sv ? sv.load : [] };
   }
+  // Einsteigen: neben einem Fahrzeug erscheint der Knopf „Einsteigen“ (oder Taste E)
+  const VNAME = { dr: 'Draisine', bo: 'Bohr-Fahrzeug', fk: 'Gabelstapler', tr: 'LKW' };
   function vehBoardStep(dt) {
-    if (VEH.cool > 0) { VEH.cool -= dt; if (P.walk) VEH.cool = Math.min(VEH.cool, 0.2); return; } // nach dem Aussteigen nicht sofort wieder einsteigen
-    const f = VEH.fk; if (f && P.lv === 0) { const on = Math.hypot(P.x - f.x, P.z - f.z) < 1.5; f.b = on && !P.walk ? f.b + dt : 0;
-      if (f.b > 0.45) { f.b = 0; f.t = 0; P.ride = f; P.walk = false; toast('Gabelstapler: an Minen-Rampen oder Auftrags-Ablagen anhalten = laden, im Lager oder hinter dem Auftrags-LKW anhalten = abladen.'); toastT = 5; sfx('unlock'); return; } }
-    // LKW: nach erledigtem Auftrag wartet er kurz an der Rampe – an die Fahrerkabine stellen und selbst ausliefern
-    const tr = CTR.tr; if (dev && CTR.built && tr.st === 'out' && tr.ph === 1 && (tr.wait || 0) < 8 && P.lv === 0) { const cx = CT.lane + 1.5, cz = tr.x - 4.6, on = Math.abs(P.x - cx) < 0.9 && Math.abs(P.z - cz) < 0.9;
-      VEH.trB = on && !P.walk ? (VEH.trB || 0) + dt : 0; if (VEH.trB > 0.45) { VEH.trB = 0; P.ride = { k: 'tr', el: 0 }; tr.wait = 99; toast('LKW: Pfeil hoch = Gas, runter = Bremse. Unter 12 s gibt es einen Eil-Bonus!'); toastT = 4; sfx('truck'); return; } }
-    const b = VEH.bo; if (b && P.lv === b.lv) { const on = Math.hypot(P.x - b.x, P.z - b.z) < 1.7; b.t = on && !P.walk ? b.t + dt : 0;
-      if (b.t > 0.45) { b.t = 0; P.ride = b; P.walk = false; toast('Bohr-Fahrzeug: frei fahren. Vor einem Tor anhalten, dessen Minen-Aufgaben erfüllt sind, dann bohrt es sich durch (20 % billiger).'); toastT = 4.5; sfx('unlock'); return; } }
-    const d = VEH.dr; if (!d || P.lv !== 0) return; const on = Math.abs(P.x - d.x) < 1.0 && P.z > 6.3;
-    d.t = on && !P.walk ? d.t + dt : 0; if (d.t > 0.45) { d.t = 0; P.ride = d; P.walk = false; toast('Draisine: links/rechts fahren, E oder „Aussteigen“ zum Verlassen.'); toastT = 3.5; sfx('unlock'); }
+    VEH.near = null; if (VEH.cool > 0) { VEH.cool -= dt; if (P.walk) VEH.cool = Math.min(VEH.cool, 0.2); }
+    const tr = CTR.tr, cand = [];
+    const f = VEH.fk; if (f && P.lv === 0) cand.push([Math.hypot(P.x - f.x, P.z - f.z), 1.8, f]);
+    if (dev && CTR.built && tr.st === 'out' && tr.ph === 1 && (tr.wait || 0) < 8 && P.lv === 0) cand.push([Math.hypot(P.x - (CT.lane + 1.5), P.z - (tr.x - 4.6)), 1.6, { k: 'tr', el: 0 }]);
+    const b = VEH.bo; if (b && P.lv === b.lv) cand.push([Math.hypot(P.x - b.x, P.z - b.z), 2.0, b]);
+    const d = VEH.dr; if (d && P.lv === 0 && P.z > 6.0) cand.push([Math.abs(P.x - d.x), 1.6, d]);
+    for (const [dd, r, v] of cand) if (dd < r && (!VEH.near || dd < VEH.near.dd)) VEH.near = { dd, v };
+    if (VEH.near && keys.KeyE && !(VEH.cool > 0)) { keys.KeyE = false; board(VEH.near.v); }
+    vehUI();
+  }
+  function vehUI() {
+    const bb = $('boardBtn'), show = !P.ride && !!VEH.near && !uiOpen; if (bb) { bb.classList.toggle('hidden', !show); if (show) { const t = 'Einsteigen: ' + VNAME[VEH.near.v.k]; if (bb.textContent !== t) bb.textContent = t; } }
+    const rb = $('rideBtn'); if (rb) rb.classList.toggle('hidden', !P.ride || P.ride.k === 'tr');
+  }
+  function board(v) {
+    if (!v || P.ride) return; VEH.near = null; P.walk = false; P.ride = v; v.t = 0;
+    if (v.k === 'tr') { CTR.tr.wait = 99; toast('LKW: Pfeil hoch = Gas, runter = Bremse. Unter 12 s gibt es einen Eil-Bonus!'); toastT = 4; sfx('truck'); return; }
+    toast({ fk: 'Gabelstapler: an Minen-Rampen oder Auftrags-Ablagen anhalten = laden, im Lager oder hinter dem Auftrags-LKW anhalten = abladen.', bo: 'Bohr-Fahrzeug: frei fahren. Vor einem Tor anhalten, dessen Minen-Aufgaben erfüllt sind, dann bohrt es sich durch (20 % billiger).', dr: 'Draisine: links/rechts fahren.' }[v.k] + ' Aussteigen mit E oder dem Knopf.'); toastT = 4.5; sfx('unlock');
   }
   // frei fahren wie die Figur (Grenzen, Tor-Lücken, Hindernisse); Vorderseite = ang (Modell zeigt nach +x bei ang 0)
   function freeDrive(d, dt, mx, mz, top, brd, rad, off = -Math.PI / 2) {
@@ -2054,6 +2064,7 @@
   $('powChip').onclick = () => { audioOn(); openPanel('strom'); };
   $('goalChip').onclick = () => { audioOn(); openPanel('goal'); };
   $('rideBtn').onclick = () => leaveRide();
+  $('boardBtn').onclick = () => { if (VEH.near) board(VEH.near.v); };
   $('pclose').onclick = closePanel;
   $('panel').addEventListener('pointerdown', (e) => { if (e.target === $('panel')) closePanel(); });
   $('ptabs').onclick = (e) => { const b = e.target.closest('button'); if (b) { tab = b.dataset.t; renderPanel(); } };
