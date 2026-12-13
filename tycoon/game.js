@@ -247,7 +247,7 @@
         if (th.n === 'Eishöhle') TM.add(dg, TM.geo('iceC', () => new T3.ConeGeometry(0.25, 1, 6)), lam(0xdff4ff, { transparent: true, opacity: 0.85 }), x, h / 2, z).scale.set(1 + rnd(), h, 1 + rnd());
         else if (th.n === 'Kristallgrotte') { const m = TM.add(dg, TM.geo('crysG', () => new T3.OctahedronGeometry(0.35, 0)), glowM, x, h * 0.4, z); m.scale.set(0.6, h, 0.6); m.rotation.z = (rnd() - 0.5) * 0.6; }
         else if (k % 4 === 0) { const w = TM.add(dg, TM.geo('watP', () => new T3.CircleGeometry(1, 16)), new T3.MeshPhongMaterial({ color: 0x2a6a7a, transparent: true, opacity: 0.75, shininess: 120 }), x, 0.02, z0 - 9.2 + rnd() * 1.2, -Math.PI / 2); w.scale.set(1.5 + rnd() * 2, 1 + rnd(), 1); } } }
-    if (lv >= 2) buildDeepHub(lv);
+    if (lv >= 2 || (lv === 1 && dev)) buildDeepHub(lv);
     // Ebene 2: glühende Lavarisse
     if (lv === 1 || (th && th.n === 'Glutkern')) {
       const lt = labelTex(256, 256, (c, w, h) => { c.clearRect(0, 0, w, h); let s2 = 5; const r2 = () => ((s2 = (s2 * 9301 + 49297) % 233280) / 233280); c.lineCap = 'round';
@@ -387,11 +387,11 @@
   function buildLiftHalls() {
     if (LIFT.built) return; LIFT.built = true;
     LIFT.m0 = M.elevator(); LIFT.m0.g.position.set(123.4, 0, 4.0); LG[0].add(LIFT.m0.g);
-    LIFT.m1 = M.elevator(); LIFT.m1.g.position.set(109.2, 0, 74.0); LG[1].add(LIFT.m1.g);
-    TM.signPost('Aufzug', 'lift', 120.2, 5.6, LG[0]); TM.signPost('Aufzug', 'lift', 106.0, 75.6, LG[1]);
+    LIFT.m1 = M.elevator(); LIFT.m1.g.position.set(CAGE[1].x, 0, CAGE[1].z - 0.6); LG[1].add(LIFT.m1.g);
+    TM.signPost('Aufzug', 'lift', 120.2, 5.6, LG[0]); TM.signPost('Aufzug', 'lift', CAGE[1].x - 3.2, CAGE[1].z + 1.0, LG[1]);
     if (liftGate) liftGate.open = true;
   }
-  const CAGE = [{ x: 123.4, z: 4.6, lv: 0 }, { x: 109.2, z: 74.6, lv: 1 }];
+  const CAGE = [{ x: 123.4, z: 4.6, lv: 0 }, dev ? { x: 112.5, z: 66.5, lv: 1 } : { x: 109.2, z: 74.6, lv: 1 }]; // Dev: vorn links auf Ebene 2 liegt der große Schacht
 
   // ---------- Kauf-Felder ----------
   function padWanted(i) {
@@ -840,7 +840,7 @@
         else if (lv === 0 && PR.on) { let tk = false; for (let j = 0; j < 2 && !tk; j++) if (ox > PRX[j] && c.x <= PRX[j] && procTake(j, c)) tk = true; if (tk) { list.splice(k, 1); k--; } }
       }
       const end = lv === 2 ? HSELL : HBEND[lv];
-      while (list.length && list[0].x <= end) { const c = list.shift(); if (lv === 1) LIFT.q.push({ c, t: 0 }); else sellCrate(c, lv === 0 ? 'crane' : 'shaft'); }
+      while (list.length && list[0].x <= end) { const c = list.shift(); if (lv === 1 && DH[1]) DH[1].belt.push({ x: DHEND + 2.9, c }); else if (lv === 1) LIFT.q.push({ c, t: 0 }); else sellCrate(c, lv === 0 ? 'crane' : 'shaft'); }
     }
     // Lastenaufzug (Ebene 2 → Ebene 1), dann der Kisten-Aufzug hinauf aufs Hochband
     for (const q of LIFT.q) q.t += dt;
@@ -1580,7 +1580,7 @@
     // Riesen-Wendelrutsche (Einlauf vorn, Richtung Band), Kisten-Aufzug am Bandende, Sammelband
     const sp = M.spiral(DHY0, DHY1, DHR, DHT); sp.g.position.set(DHX, 0, cz); sp.g.rotation.y = Math.PI; g.add(sp.g);
     const lift = M.crateLift(DHY0 - 0.2); lift.g.position.set(DHX, 0, z0 + L.hbZ); g.add(lift.g);
-    const bm = M.belt(195 - DHEND, true); bm.position.set(DHEND, 0, z0 + L.hbZ); g.add(bm);
+    const bm = M.belt(lv === 1 ? 3.1 : 195 - DHEND, true); bm.position.set(DHEND, 0, z0 + L.hbZ); g.add(bm);
     TM.signPost('Großer Schacht', 'box', DHX - 3.3, cz - 2.2, g);
     DH[lv] = { belt: [], up: [], sp: [], lift };
   }
