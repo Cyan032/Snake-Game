@@ -141,7 +141,7 @@
 
   // ---------- Spielstand ----------
   const fresh = (keep) => ({
-    v: 2, _t: Date.now(), money: keep && keep.perk ? [0, 2e4, 5e5, 1e7][keep.perk.start | 0] || 0 : 0, gw: keep && keep.gw ? Object.assign({}, keep.gw, keep.gw.own ? {} : { v: 0, r: 0, next: 180 }) : null, perk: keep && keep.perk ? keep.perk : {}, ruhm: keep ? keep.ruhm | 0 : 0, life: keep ? keep.life : 0, aktien: keep ? keep.aktien : 0, ipo: keep ? (keep.ipo || 0) + 1 : 0,
+    v: 2, aktBal: keep ? 1 : 0, _t: Date.now(), money: keep && keep.perk ? [0, 2e4, 5e5, 1e7][keep.perk.start | 0] || 0 : 0, gw: keep && keep.gw ? Object.assign({}, keep.gw, keep.gw.own ? {} : { v: 0, r: 0, next: 180 }) : null, perk: keep && keep.perk ? keep.perk : {}, ruhm: keep ? keep.ruhm | 0 : 0, life: keep ? keep.life : 0, aktien: keep ? keep.aktien : 0, ipo: keep ? (keep.ipo || 0) + 1 : 0,
     up: { off: keep ? keep.up.off || 0 : 0 }, tut: keep ? 9 : 0, tips: keep ? keep.tips || 0 : 0, pos: [L.spawn[0], L.spawn[1]], plv: 0, rate: 0, bag: {}, res: keep && keep.res ? keep.res : { r: {}, cur: null }, ach: keep && keep.ach ? keep.ach : {}, q: keep && keep.q ? keep.q : null, cnt: keep && keep.cnt ? keep.cnt : {}, achInit: keep ? keep.achInit : 1, hist: [], recBase: keep ? keep.recBase || 0 : 0, ctr: { offers: [], cur: null, done: 0, offT: 0, rt: {} }, lager: [],
     z: ZN.map((zn, i) => ({ u: i === 0 ? 1 : 0, lv: { o1: 1 }, paid: {}, hop: [0, 0, 0, 0, 0, 0], inA: 0, inP: 0, outA: 0, outP: 0, dk: {}, dkA: 0, cash: 0, bunk: 0 })),
   });
@@ -152,7 +152,9 @@
   const mineT = () => 0.42 / (1 + 0.15 * U('mine')) / (1 + 0.1 * rs('b_pick'));
   // 3.4 (Dev): Granitwerk AG drückt zeitweise die Preise (GWD = Restzeit), aufgekauft gibt es +15 %; Ruhm-Bonus aus dem Prestige-Laden
   let GWD = 0; const pk = (k) => (dev && S.perk ? S.perk[k] | 0 : 0), gwM = () => (GWD > 0 ? 0.88 : 1) * (dev && S.gw && S.gw.own ? 1.15 : 1) * (1 + 0.05 * pk('inc'));
-  const priceM = () => gwM() * (1 + 0.1 * U('price')) * (1 + (0.1 + 0.01 * rs('w_akt')) * S.aktien) * (1 + 0.05 * rs('w_price')) * goldM();
+  // Aktien-Bonus (seit 13.12. logarithmisch gebremst, vorher +10 % je Aktie ohne Grenze)
+  const aktM = (a = S.aktien) => 1 + 2 * (1 + 0.1 * rs('w_akt')) * Math.log2(1 + Math.max(0, a) / 10), xf = (v) => '×' + v.toFixed(v < 10 ? 2 : 1).replace('.', ',');
+  const priceM = () => gwM() * (1 + 0.1 * U('price')) * aktM() * (1 + 0.05 * rs('w_price')) * goldM();
   const upCost = (u) => Math.round(u.base * Math.pow(u.g, U(u.k)));
   const aktTotal = () => Math.floor(Math.sqrt(S.life / 2e6));
   const fmt = (n) => {
@@ -1905,7 +1907,7 @@
     b_drill: (r) => `Abbau-Maschinen +${6 * r} % schneller`, b_hop: (r) => `Bunker fassen +${5 * r} Erz`, b_arm: (r) => `Greifarme +${6 * r} % schneller`, b_grip: (r) => `Greifarme tragen +${10 * r} % mehr`, b_pick: (r) => `Abbauen von Hand +${10 * r} % schneller`,
     v_oven: (r) => `Öfen +${6 * r} % schneller`, v_pal: (r) => `Paletten fassen +${50 * r} Waren`, v_kw: (r) => `Kraftwerk +${10 * r} % Leistung`, v_coal: (r) => `Kraftwerk braucht ${8 * r} % weniger Kohle`,
     l_eb: (r) => `Erzbänder +${10 * r} % schneller`, l_bag: (r) => `Rucksack +${4 * r} Teile`, l_hb: (r) => `Haupt- und Hochband +${6 * r} % schneller`, l_lore: (r) => `Lorenzug +${15 * r} % schneller`, l_rp: (r) => `Rohrpost +${25 * r} % schneller`,
-    w_price: (r) => `Verkaufspreis +${5 * r} %`, w_cost: (r) => `Maschinen ${5 * r} % billiger`, w_off: (r) => `Offline-Einnahmen ${50 + 5 * r} % statt 50 %`, w_gate: (r) => `Tore und Aufzug ${8 * r} % billiger`, w_akt: (r) => `Jede Aktie +${10 + r} % statt +10 %`,
+    w_price: (r) => `Verkaufspreis +${5 * r} %`, w_cost: (r) => `Maschinen ${5 * r} % billiger`, w_off: (r) => `Offline-Einnahmen ${50 + 5 * r} % statt 50 %`, w_gate: (r) => `Tore und Aufzug ${8 * r} % billiger`, w_akt: (r) => `Aktien-Bonus +${10 * r} % stärker`,
     t_mtbf: (r) => `Pannen ${15 * r} % seltener`, t_rb: (r) => `Wartungs-Roboter +${15 * r} % schneller`, t_fix: (r) => `Reparieren von Hand ${20 * r} % schneller`, t_gen: (r) => `Notstrom +${10 * r} kW`,
   };
   const rs = (id) => Math.max(0, Math.min(RMAX, (S.res && S.res.r && S.res.r[id]) | 0));
@@ -2316,7 +2318,7 @@
       const zones = S.z.filter((z) => z.u).length, rm = S.rate * 60;
       let mach = 0; for (const z of S.z) for (const k in z.lv) if (z.lv[k] > 0) mach++;
       body.innerHTML = `<table class="st"><tr><td>Geld</td><td>${fmt(S.money)}</td></tr><tr><td>Verdient insgesamt</td><td>${fmt(S.life)}</td></tr><tr><td>Minen offen</td><td>${zones} / ${NZ}</td></tr><tr><td>Maschinen</td><td>${mach}</td></tr>
-        <tr><td>Automatische Einnahmen</td><td>${fmt(rm)} / min</td></tr><tr><td>Offline-Einnahmen</td><td>bis ${OFFH[U('off')]} h (50 %)</td></tr><tr><td>Aktien</td><td>${S.aktien} (+${S.aktien * 10} %)</td></tr><tr><td>Börsengänge</td><td>${S.ipo || 0}</td></tr>
+        <tr><td>Automatische Einnahmen</td><td>${fmt(rm)} / min</td></tr><tr><td>Offline-Einnahmen</td><td>bis ${OFFH[U('off')]} h (50 %)</td></tr><tr><td>Aktien</td><td>${S.aktien} (${xf(aktM())})</td></tr><tr><td>Börsengänge</td><td>${S.ipo || 0}</td></tr>
         <tr><td>Forschung</td><td>${rDone()} / ${Object.keys(RN).length * RMAX} Stufen</td></tr>${CTR.built ? `<tr><td>Aufträge erledigt</td><td>${S.ctr.done | 0}</td></tr>` : ''}${lvOf(0, 'lager') ? `<tr><td>Lager (${LG2.fl.length} Stapler)</td><td>${S.lager.length} / ${lagerCap()} Kisten · ${S.lgSell ? 'Verkaufen' : 'Lagern'}</td></tr><tr><td>Erzbörse</td><td>×${MKT.v.toFixed(2).replace('.', ',')}</td></tr>` : ''}<tr><td>Verkaufspreis</td><td>×${priceM().toFixed(2).replace('.', ',')}</td></tr>${lvOf(0, 'hb') ? `<tr><td>Hauptband Stufe ${hbLv()}</td><td>×${String(HBMUL[hbLv() - 1]).replace('.', ',')} Tempo · +${Math.round((hbBonus() - 1) * 100)} %</td></tr>` : ''}</table>
         <p class="note">Automatische Einnahmen entstehen, wenn Bohrtürme, Greifarme und Öfen zusammen eine ganze Kette ohne dich schaffen. Nur die zählen für die Offline-Einnahmen.</p>`;
     } else if (tab === 'opt') {
@@ -2329,7 +2331,7 @@
       $('musBtn').onclick = () => { put('tycoon.mus', get('tycoon.mus', 1) ? 0 : 1); renderPanel(); }; $('sndBtn2').onclick = () => { $('sndBtn').onclick(); renderPanel(); };
     } else {
       const tot = aktTotal(), gain = Math.max(0, tot - S.aktien), open = S.z[4].u;
-      body.innerHTML = `<div class="big"><span class="ico" style="width:32px;height:32px;color:var(--green);vertical-align:-4px">${svgI('chart', 2.6)}</span> ${S.aktien} Aktien</div><p class="note" style="text-align:center">Jede Aktie gibt dauerhaft +10 % auf alle Verkäufe.</p>
+      body.innerHTML = `<div class="big"><span class="ico" style="width:32px;height:32px;color:var(--green);vertical-align:-4px">${svgI('chart', 2.6)}</span> ${S.aktien} Aktien</div><p class="note" style="text-align:center">Aktien-Bonus jetzt: <b>${xf(aktM())}</b> auf alle Verkäufe – nach dem Börsengang ${xf(aktM(Math.max(S.aktien, tot)))}. Mehr Aktien helfen immer, aber jede bringt etwas weniger.</p>
         <table class="st"><tr><td>Verdient insgesamt</td><td>${fmt(S.life)}</td></tr><tr><td>Neue Aktien beim Börsengang</td><td>+${gain}</td></tr><tr><td>Nächste Aktie bei</td><td>${fmt(2e6 * Math.pow(tot + 1, 2))}</td></tr></table>
         <p class="note">Beim Börsengang fängst du von vorne an: Geld, Minen, Maschinen und Upgrades sind weg (die Nachtschicht bleibt). Dafür bekommst du die neuen Aktien und alles bringt mehr Geld. ${open ? '' : '<b>Erst möglich, wenn die Diamant-Mine offen ist.</b>'}</p>
         <button class="wide" id="ipoBtn" type="button" ${open && gain >= 1 ? '' : 'disabled'}>Börsengang (+${gain} Aktien${dev ? ', +' + (1 + Math.floor(Math.sqrt(gain))) + ' Ruhm' : ''})</button>${perkHtml()}`;
@@ -2429,6 +2431,7 @@
       if ((z.lv[k] | 0) >= mx && z.paid[sl.k] > 0) { fix += z.paid[sl.k]; delete z.paid[sl.k]; } } });
     if (fix > 0) { base.money += fix; pendingToast = 'Fehler behoben – ' + fmt(fix) + ' zurückerstattet'; }
     { let back = 0; base.z.forEach((z, i) => { const l = z.lv.sp | 0; for (let n = 1; n <= l; n++) back += 700 * ZN[i].F * Math.pow(3, n - 1); back += z.paid.sp || 0; delete z.lv.sp; delete z.paid.sp; delete z.sp; });
+      if (!base.aktBal && base.aktien > 10) { const ol = 1 + (0.1 + 0.01 * ((base.res.r || {}).w_akt | 0)) * base.aktien; pendingToast = 'Der Aktien-Bonus wurde neu ausbalanciert: jetzt ' + xf(1 + 2 * (1 + 0.1 * ((base.res.r || {}).w_akt | 0)) * Math.log2(1 + base.aktien / 10)) + ' statt ' + xf(ol) + '.'; } base.aktBal = 1;
       if (back > 0) { base.money += back; pendingToast = 'Die Sondergebäude wurden entfernt – ' + fmt(back) + ' zurückerstattet.'; } }
     { // Fehler vom 13.12.: In der Kohle-Mine tauchte kurz ein Feld „2. Ofen“ auf (lag auf dem Kraftwerk) – entfernen und erstatten
       const z = base.z[0], l = z.lv.o2 | 0; let back = z.paid.o2 || 0; for (let n = 1; n <= l; n++) back += Math.round(900 * ZN[0].F * Math.pow(3, n - 1));
