@@ -247,6 +247,7 @@
         if (th.n === 'Eishöhle') TM.add(dg, TM.geo('iceC', () => new T3.ConeGeometry(0.25, 1, 6)), lam(0xdff4ff, { transparent: true, opacity: 0.85 }), x, h / 2, z).scale.set(1 + rnd(), h, 1 + rnd());
         else if (th.n === 'Kristallgrotte') { const m = TM.add(dg, TM.geo('crysG', () => new T3.OctahedronGeometry(0.35, 0)), glowM, x, h * 0.4, z); m.scale.set(0.6, h, 0.6); m.rotation.z = (rnd() - 0.5) * 0.6; }
         else if (k % 4 === 0) { const w = TM.add(dg, TM.geo('watP', () => new T3.CircleGeometry(1, 16)), new T3.MeshPhongMaterial({ color: 0x2a6a7a, transparent: true, opacity: 0.75, shininess: 120 }), x, 0.02, z0 - 9.2 + rnd() * 1.2, -Math.PI / 2); w.scale.set(1.5 + rnd() * 2, 1 + rnd(), 1); } } }
+    if (lv >= 2) buildDeepHub(lv);
     // Ebene 2: glühende Lavarisse
     if (lv === 1 || (th && th.n === 'Glutkern')) {
       const lt = labelTex(256, 256, (c, w, h) => { c.clearRect(0, 0, w, h); let s2 = 5; const r2 = () => ((s2 = (s2 * 9301 + 49297) % 233280) / 233280); c.lineCap = 'round';
@@ -601,7 +602,7 @@
   }
   // Aufzüge: Ebene 1↔2 wie bisher; ab Ebene 2 hat jede Ebene rechts einen Aufzug nach unten (3.3, Dev) und links den Ausgang nach oben
   const DL = []; // DL[lv] = Aufzug von Ebene lv nach lv+1 gebaut (lv ≥ 1)
-  const upC = (lv) => (lv === 1 ? CAGE[1] : { x: 109.2, z: LZ[lv] + 4.6 }), downC = (lv) => (lv === 0 ? CAGE[0] : { x: CX(lvLast(lv)) + 11.4, z: LZ[lv] + 4.6 });
+  const upC = (lv) => (lv === 1 ? CAGE[1] : { x: 112.5, z: LZ[lv] - 3.5 }), downC = (lv) => (lv === 0 ? CAGE[0] : { x: CX(lvLast(lv)) + 11.4, z: LZ[lv] + 4.6 });
   function cagesOf(lv) { const out = []; if (lv === 0) { if (LIFT.built) out.push({ c: CAGE[0], to: 1 }); } else { out.push({ c: upC(lv), to: lv - 1 }); if (DL[lv]) out.push({ c: downC(lv), to: lv + 1 }); } return out; }
   function stepCage(dt) {
     if (!LIFT.built) return;
@@ -1396,7 +1397,7 @@
     const r = R[i]; if (r.fac) return; const P0 = r.grp, [ax, az] = W(i, FA0, FZ), [bx, bz] = W(i, FBX, FZ + 0.6);
     // Bänder gedreht, damit die Laufrichtung der Gummimatte zur Ware passt (A nach rechts, B nach vorn zum Hauptband)
     const ma = M.belt(FA1 - FA0, false); ma.position.set(r.cx + FA1, 0, az); ma.rotation.y = Math.PI; P0.add(ma);
-    if (i < 8) { const mb = M.belt(FBZ1 - FZ - 0.6, false); mb.position.set(bx, 0, r.cz + FBZ1); mb.rotation.y = Math.PI / 2; P0.add(mb); }
+    { const mb = M.belt(FBZ1 - FZ - 0.6, false); mb.position.set(bx, 0, r.cz + FBZ1); mb.rotation.y = Math.PI / 2; P0.add(mb); }
     const pk = M.packer(); const [px, pz] = W(i, FBX, FZ); pk.g.position.set(px, 0, pz); P0.add(pk.g); mEntry(i, 'pk', 'pk', px, pz, 1.1, pk).work = false;
     // Schalter an der Weiche: Hebel und Schild, davor ein Feld zum Umschalten
     const [sx, sz] = W(i, SWX, SWZ), sw = new T3.Group(); sw.position.set(sx, 0, sz); sw.scale.setScalar(1.5); P0.add(sw);
@@ -1439,10 +1440,10 @@
       if (q.length && e && !e.broken) { q[0].t += dt * f; if (q[0].t >= q[0].need) { const it = q.shift(); F.a.push({ x: FX[j] + 1.0, n: it.n, t: j + 1 }); cntAdd('proc' + j); if (r.lv === P.lv && Math.abs(r.cx - P.x) < 22) addFloat(FACN[i][j][1], r.cx + FX[j] + 1.0, 1.7, r.cz + FZ, j ? '#9fd0ff' : '#ffcc80'); } } }
     // Packstation: je Stufe sammeln, ab 40 Stück (oder nach 6 s) eine Kiste packen
     for (const b of F.a) if (b.x >= FA1) { F.pk[b.t] += b.n; b.gone = true; } F.a = F.a.filter((b) => !b.gone);
-    F.pkT += dt; { const e = r.mach.pk; if (e) e.work = F.pk[0] + F.pk[1] + F.pk[2] > 0 || F.pkT < 1.2; } for (let t = 0; t < 3; t++) if (F.pk[t] >= 40 || (F.pk[t] > 0 && F.pkT > 6)) { const n = Math.min(80, F.pk[t]); F.pk[t] -= n; F.pkT = 0; if (i >= 8) { const k = (t === 1 ? 'b' : t === 2 ? 'q' : 'p') + i; zs.dk[k] = (zs.dk[k] || 0) + n; if (t === 0) zs.dkA += n; } else F.b.push({ z: FZ + 0.6, c: { n, p: i, a: n, t, ft: 1 } }); if (r.lv === P.lv && Math.abs(r.cx - P.x) < 25) sfxAt('thunk', r.cx + FA1, r.cz + FZ, 0.5); }
+    F.pkT += dt; { const e = r.mach.pk; if (e) e.work = F.pk[0] + F.pk[1] + F.pk[2] > 0 || F.pkT < 1.2; } for (let t = 0; t < 3; t++) if (F.pk[t] >= 40 || (F.pk[t] > 0 && F.pkT > 6)) { const n = Math.min(80, F.pk[t]); F.pk[t] -= n; F.pkT = 0; if (i >= 8 && !DH[r.lv]) { const k = (t === 1 ? 'b' : t === 2 ? 'q' : 'p') + i; zs.dk[k] = (zs.dk[k] || 0) + n; if (t === 0) zs.dkA += n; } else F.b.push({ z: FZ + 0.6, c: { n, p: i, a: n, t, ft: 1 } }); if (r.lv === P.lv && Math.abs(r.cx - P.x) < 25) sfxAt('thunk', r.cx + FA1, r.cz + FZ, 0.5); }
     // Band B: Kisten fahren zum Hauptband und reihen sich im Reißverschluss ein
     F.wait = false; for (let k = 0; k < F.b.length; k++) { const it = F.b[k], lim = k ? F.b[k - 1].z - 0.75 : FBZ1; it.z = Math.min(it.z + v, lim); }
-    if (F.b.length && F.b[0].z >= FBZ1 - 1e-6) { const x = r.cx + FBX; if (beltFree(r.lv, x)) { const c = F.b.shift().c; c.x = x; CR[r.lv].push(c); } else F.wait = true; }
+    if (F.b.length && F.b[0].z >= FBZ1 - 1e-6) { const x = r.cx + FBX; if (i >= 8) { if (dhFree(r.lv, x)) DH[r.lv].belt.push({ x, c: F.b.shift().c }); } else if (beltFree(r.lv, x)) { const c = F.b.shift().c; c.x = x; CR[r.lv].push(c); } else F.wait = true; }
   }
   function renderFac(r) {
     const F = r.fac; if (!F) return; drawFacSwitch(r); F.sw.lev.rotation.z += ([0.65, 0, -0.65][Math.min(fMode(r.i), lvOf(r.i, 'f2') > 0 ? 2 : 1)] - F.sw.lev.rotation.z) * 0.2; const i = r.i, kinds = ['p' + i, 'ing', 'pkg'], col = [null, ZN[i].prodC, 0x5b8fe0];
@@ -1562,6 +1563,47 @@
     if (bo && P.ride === bo && bo.drill > 0) { const hx = bo.x, hz = bo.z; drawBar3d(hx, hz, bo.drill); }
     if (CTR.tunCap) { const inT = P.ride && P.ride.k === 'tr' && CTR.tr.x < CT.tx + 3.5; CTR.tunA = Math.max(0, Math.min(1, (CTR.tunA ?? 1) + (inT ? -dt * 3 : dt * 2))); CTR.tunCap.visible = CTR.tunA > 0.05; CTR.tunCap.scale.y = 0.15 + 0.85 * CTR.tunA; }
     const b = $('rideBtn'); if (b) b.classList.toggle('hidden', !P.ride);
+  }
+
+  // ---------- 3.3 Großer Schacht (Dev): ein Schacht durch alle Tiefen-Ebenen ----------
+  // Je Ebene: Sammelband vorn (z +8) von allen Fabrikstraßen nach links → Kisten-Aufzug → Riesen-Wendelrutsche hinab ins Schachtloch → verkauft
+  const DH = {}, DHX = 107.5, DHZ = 5.2, DHR = 1.9, DHY0 = 4.6, DHY1 = -1.6, DHT = 2.5, DHEND = 108.5, DHV = 2.2;
+  function buildDeepHub(lv) {
+    if (DH[lv]) return; const z0 = LZ[lv], g = LG[lv], cz = z0 + DHZ;
+    // Schachtloch: dunkle Scheibe mit Verlauf, Warnring, Felskranz
+    const ht = labelTex(256, 256, (c, w, h) => { const gr = c.createRadialGradient(w / 2, h / 2, 10, w / 2, h / 2, w / 2); gr.addColorStop(0, '#000'); gr.addColorStop(0.75, '#050404'); gr.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = gr; c.fillRect(0, 0, w, h); });
+    add(g, TM.geo('dhHole', () => new T3.CircleGeometry(2.7, 32)), new T3.MeshBasicMaterial({ map: ht.tex, transparent: true, depthWrite: false }), DHX, 0.015, cz, -Math.PI / 2);
+    add(g, TM.geo('dhRing', () => new T3.RingGeometry(2.45, 2.7, 40)), TM.warnM(), DHX, 0.02, cz, -Math.PI / 2);
+    let seed = 91 + lv; const rnd = () => ((seed = (seed * 9301 + 49297) % 233280) / 233280), it = [], RC = (themeOf(lv) || { rc: [0x3a332d, 0x433a32, 0x4a4038, 0x362f2a] }).rc;
+    for (let k = 0; k < 18; k++) { const a = (k / 18) * Math.PI * 2, r = 2.95 + rnd() * 0.3; if (Math.abs(Math.sin(a) - 1) < 0.25) continue; it.push(['r', DHX + Math.cos(a) * r, 0.2, cz + Math.sin(a) * r, 0.45 + rnd() * 0.3, 0.5 + rnd() * 0.4, 0.45 + rnd() * 0.3, rnd() * 6, RC[k % 4]]); }
+    g.add(mergeRocks(it, rnd));
+    // Riesen-Wendelrutsche (Einlauf vorn, Richtung Band), Kisten-Aufzug am Bandende, Sammelband
+    const sp = M.spiral(DHY0, DHY1, DHR, DHT); sp.g.position.set(DHX, 0, cz); sp.g.rotation.y = Math.PI; g.add(sp.g);
+    const lift = M.crateLift(DHY0 - 0.2); lift.g.position.set(DHX, 0, z0 + L.hbZ); g.add(lift.g);
+    const bm = M.belt(195 - DHEND, true); bm.position.set(DHEND, 0, z0 + L.hbZ); g.add(bm);
+    TM.signPost('Großer Schacht', 'box', DHX - 3.3, cz - 2.2, g);
+    DH[lv] = { belt: [], up: [], sp: [], lift };
+  }
+  const dhFree = (lv, x) => DH[lv] && DH[lv].belt.every((q) => Math.abs(q.x - x) > 0.8);
+  function stepDeepHubs(dt, f) {
+    for (const lv in DH) { const H = DH[lv], v = DHV * f * dt;
+      H.belt.sort((a, b) => a.x - b.x); for (let k = 0; k < H.belt.length; k++) { const q = H.belt[k], lim = k ? H.belt[k - 1].x + 0.8 : DHEND; q.x = Math.max(lim, q.x - v); }
+      if (H.belt.length && H.belt[0].x <= DHEND + 1e-6 && (!H.up.length || H.up[H.up.length - 1].y > 1.15)) { H.up.push({ c: H.belt.shift().c, y: 0.5 }); }
+      for (let k = 0; k < H.up.length; k++) { const q = H.up[k], lim = k ? H.up[k - 1].y - 0.65 : DHY0; q.y = Math.min(lim, q.y + 3.2 * f * dt); }
+      if (H.up.length && H.up[0].y >= DHY0 - 1e-6 && (!H.sp.length || H.sp[H.sp.length - 1].t > 0.045)) H.sp.push({ c: H.up.shift().c, t: 0 });
+      for (let k = H.sp.length - 1; k >= 0; k--) { const q = H.sp[k]; q.t += dt * f / 4; if (q.t >= 1) { H.sp.splice(k, 1); deepSell(q.c, +lv); } }
+      H.lift.st.work = H.up.length > 0; }
+  }
+  function deepSell(c, lv) {
+    const val = crateVal(c); sold(val, true); S.money += val; cntAdd('crates'); cntAdd('cr' + c.p); cntAdd('v' + c.p, val); S.z[c.p].sold = (S.z[c.p].sold || 0) + c.n;
+    if (P.lv === lv) { addFloat('+' + fmt(val), DHX, 1.2, LZ[lv] + DHZ, '#ffe082'); sfxAt('thunk', DHX, LZ[lv] + DHZ, 0.4); }
+  }
+  function renderDeepHubs(dt, now) {
+    const H = DH[P.lv]; if (!H) return; const z0 = LZ[P.lv], cz = z0 + DHZ;
+    for (const q of H.belt) drawCrate(q.c, q.x, 0.62, z0 + L.hbZ, 0.8);
+    for (const q of H.up) drawCrate(q.c, DHX, q.y + 0.25, z0 + L.hbZ, 0.8);
+    for (const q of H.sp) { const a = q.t * DHT * Math.PI * 2, y = DHY0 + (DHY1 - DHY0) * q.t + 0.32; if (y < 0.1) continue; drawCrate(q.c, DHX - Math.sin(a) * DHR, y, cz + Math.cos(a) * DHR, 0.7, -a); }
+    TM.animate(H.lift, dt, now);
   }
   function stepLager(dt) {
     const l = lvOf(0, 'lager'); if (!l || !LG2.m) return;
@@ -2342,6 +2384,7 @@
       stepGoals(dt);
       stepProc(dt, f);
       stepForemen(dt);
+      stepDeepHubs(dt, f);
       stepEvents(dt);
       simT += dt;
     }
@@ -2441,6 +2484,7 @@
     renderLager(dt, now);
     renderProc(dt, now);
     renderForemen();
+    renderDeepHubs(dt, now);
     renderVeh(dt, now);
     { const e = EV.cur; if (e && e.m && e.lv === P.lv) { const m = e.m; if (e.k === 'gas') m.st.work = e.done || e.fix > 0; else if (e.k === 'inv') { m.st.work = e.done; if (!e.done) m.g.rotation.y += ((((Math.atan2(P.x - e.x, P.z - e.z) - m.g.rotation.y + Math.PI * 3) % (Math.PI * 2)) - Math.PI) * Math.min(1, dt * 5)); } TM.animate(m, dt, now); } }
     // Geldpakete im Rohrpost-Netz
@@ -2561,6 +2605,6 @@
   applyQ(true);
   if (GALLERY) { gallery(); return; }
   initWorld();
-  if (DBG) window.__t = { get S() { return S; }, P, R, CR, BAHN, LIFT, PW, TRAIN, HOCH, FLYC, RESV, MAIL, NET, KASSE, PAYP, pathOf, rs, RN, openResearch, rStart, CTR, CT, ctrAccept, ctrCancel, genOffer, needOf, openContract, stepCtr, flapTake, EV, evStart, evEnd, evDrop, stepEvents, priceM, LG2, MKT, PR, PRX, mTaskProg, VEH, dbg: { slotCost, slotReady, SLOTS, SEQ, CX, CZ, LVL, L, UPS, upCost, GATE, ZN, priceM, spd, cap, U, maxed }, hbSpeed, maxed, get TS() { return TS; }, set TS(v) { TS = v; }, beltOff: TM.beltOffset, saveLocal, saveCloud, give: (n) => { S.money += n; }, set tut(v) { S.tut = v; }, buy: (i, k) => buy(i, slot(i, k)), slot, ipo: doIpo, aktTotal, setLevel, breakDown, camT, lvOf, renderer, scene, get Q() { return Q; }, get simT() { return simT; } };
+  if (DBG) window.__t = { get S() { return S; }, P, R, CR, BAHN, LIFT, PW, TRAIN, HOCH, FLYC, RESV, MAIL, NET, KASSE, PAYP, pathOf, rs, RN, openResearch, rStart, CTR, CT, ctrAccept, ctrCancel, genOffer, needOf, openContract, stepCtr, flapTake, EV, evStart, evEnd, evDrop, stepEvents, priceM, LG2, MKT, PR, PRX, mTaskProg, VEH, DH, dbg: { slotCost, slotReady, SLOTS, SEQ, CX, CZ, LVL, L, UPS, upCost, GATE, ZN, priceM, spd, cap, U, maxed }, hbSpeed, maxed, get TS() { return TS; }, set TS(v) { TS = v; }, beltOff: TM.beltOffset, saveLocal, saveCloud, give: (n) => { S.money += n; }, set tut(v) { S.tut = v; }, buy: (i, k) => buy(i, slot(i, k)), slot, ipo: doIpo, aktTotal, setLevel, breakDown, camT, lvOf, renderer, scene, get Q() { return Q; }, get simT() { return simT; } };
   requestAnimationFrame(frame);
 })();
