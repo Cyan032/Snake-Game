@@ -28,7 +28,7 @@
   ];
   // 3.3 (nur Dev): Tiefen-Ebenen unter Ebene 2, je 3 Minen, wechselnde Themen; Werte steigen weiter um ×6,3 je Mine
   const DEEP = dev ? 4 : 0, THEMES = [
-    { n: 'Eishöhle', rc: [0x6f8796, 0x82a0b0, 0x5d7380, 0x9bb8c6], fl: 0x9fb6c2, ground: 0x6a7f8a, hemi: 0xd6ecff, hg: 0x1a2a34, lamp: 0x9fd8ff },
+    { n: 'Eishöhle', rc: [0x6f8796, 0x82a0b0, 0x5d7380, 0x9bb8c6], fl: 0x3e5664, ground: 0x2a3c46, hemi: 0xc8dcec, hg: 0x14222a, lamp: 0x8fc8ee },
     { n: 'Kristallgrotte', rc: [0x3a2a4a, 0x4a3460, 0x2e2240, 0x553a6e], fl: 0x3a2e48, ground: 0x231a2e, hemi: 0xe6c8ff, hg: 0x22102e, lamp: 0xd08aff },
     { n: 'Untergrundsee', rc: [0x2a3a40, 0x334650, 0x223036, 0x3c5058], fl: 0x2a3a3e, ground: 0x15232a, hemi: 0xbfe8e6, hg: 0x0a1c22, lamp: 0x6adfd0 },
     { n: 'Glutkern', rc: [0x3a1e18, 0x4a2418, 0x2e1610, 0x552a1a], fl: 0x3a2018, ground: 0x200e0a, hemi: 0xffb08a, hg: 0x2a0a06, lamp: 0xff6a2a }];
