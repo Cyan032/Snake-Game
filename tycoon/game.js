@@ -967,8 +967,9 @@
     for (let z = z0 - 0.5; z > z1; z -= 2.5) { box(g, 4.9, 0.35, 0.35, 0x5d3f25, x, 3.25, z); for (const sx of [-1, 1]) box(g, 0.35, 3.2, 0.35, 0x5d3f25, x + sx * 2.2, 1.6, z); }
     box(g, 4.2, 3.2, 0.3, 0x111111, x, 1.6, z1 - 0.1); TM.bake(g); CTR.tunIn = g;
     let seed = 41; const rnd = () => ((seed = (seed * 9301 + 49297) % 233280) / 233280), it = [], RC = [0x3a332d, 0x433a32, 0x4a4038, 0x362f2a];
-    for (let z = z0 - 0.8; z > z1 - 1.5; z -= 1.3) for (let dx = -3.6; dx <= 3.6; dx += 1.5) { const h = 4.4 + rnd() * 1.8 - Math.abs(dx) * 0.15, w = 1.6 + rnd() * 0.5; it.push(['r', x + dx + (rnd() - 0.5) * 0.4, h * 0.45, z + (rnd() - 0.5) * 0.5, w, h * 0.6, w, rnd() * 6, RC[Math.floor(rnd() * 4)]]); }
-    CTR.tunCap = mergeRocks(it, rnd); LG[0].add(CTR.tunCap);
+    // Felsen nur oberhalb des Tunneldachs (y > 3,4), damit nichts in die Einfahrt hängt; flache Felsplatte als Decke darunter
+    for (let z = z0 - 1.6; z > z1 - 1.0; z -= 1.3) for (let dx = -3.4; dx <= 3.4; dx += 1.4) { const h = 1.2 + rnd() * 1.4 - Math.abs(dx) * 0.08, w = 1.3 + rnd() * 0.4; it.push(['r', x + dx + (rnd() - 0.5) * 0.4, 3.7 + h * 0.4, z + (rnd() - 0.5) * 0.4, w, h, Math.min(w, 1.1), rnd() * 6, RC[Math.floor(rnd() * 4)]]); }
+    CTR.tunCap = mergeRocks(it, rnd); box(CTR.tunCap, 5.4, 0.4, len - 0.4, 0x2a2420, x, 3.55, zc - 0.2); LG[0].add(CTR.tunCap);
   }
   function buildCtr() {
     if (!CTR.built) {
