@@ -81,7 +81,11 @@
   const FACN = [[['Kokerei', 'Koks'], ['Chemiewerk', 'Teer-Fässer']], [['Stahlwerk', 'Stahlbarren'], ['Walzwerk', 'Stahlträger']], [['Kabelwerk', 'Kabel'], ['Elektrowerk', 'Motoren']],
     [['Prägerei', 'Goldmünzen'], ['Juwelier', 'Schmuck']], [['Brillantschliff', 'Brillanten'], ['Juwelier', 'Ringe']], [['Silberschmiede', 'Silberbesteck'], ['Spiegelwerk', 'Spiegel']],
     [['Katalysatorwerk', 'Katalysatoren'], ['Zellenwerk', 'Brennstoffzellen']], [['Reaktorwerk', 'Reaktorkerne'], ['Fusionslabor', 'Fusionszellen']]];
-  for (let i = FACN.length; i < NZ; i++) FACN.push([['Raffinerie', 'Rein-' + ZN[i].prod], ['Fertigung', ZN[i].prod + '-Module']]);
+  { const FD = [[['Anreicherung', 'Brennstäbe'], ['Reaktorbau', 'Reaktorkerne']], [['Titanschmiede', 'Titanrohre'], ['Flugzeugwerk', 'Turbinenschaufeln']], [['Salzsiederei', 'Akkuzellen'], ['Akkufabrik', 'Batteriepacks']],
+      [['Kobaltraffinerie', 'Kobaltpulver'], ['Legierungswerk', 'Superlegierung']], [['Drahtzieherei', 'Wolframfäden'], ['Werkzeugbau', 'Bohrkronen']], [['Iridiumschmelze', 'Iridiumbleche'], ['Zündkerzenwerk', 'Hochleistungskerzen']],
+      [['Katalysatorwerk', 'Katalysatoren'], ['Wasserstoffwerk', 'Brennstoffzellen']], [['Galvanik', 'Spiegelschichten'], ['Optikwerk', 'Laserspiegel']], [['Präzisionsdreherei', 'Osmiumspitzen'], ['Feinmechanik', 'Uhrwerke']],
+      [['Magnetwerk', 'Neodym-Magnete'], ['Motorenwerk', 'E-Motoren']], [['Chipwerk', 'Kondensatoren'], ['Elektronikwerk', 'Platinen']], [['Zellfabrik', 'Redox-Zellen'], ['Speicherwerk', 'Großspeicher']]];
+    for (let i = FACN.length; i < NZ; i++) FACN.push(FD[(i - 8) % FD.length]); }
   const EXI = ['drill', 'dig', 'leach', 'pan', 'crush', 'shaft', 'saw', 'laser'];
   const LABBASE = 20000; // Forschungslabor (Kohle-Mine, steht in der Bahnhofshalle)
   const CTRBASE = 40000; // Auftragsbüro mit Sortier-Klappen (Kohle-Mine, steht in der Bahnhofshalle)
@@ -402,7 +406,7 @@
   function slotReady(i, sl) {
     if (sl.kind === 'lab' || sl.kind === 'ctr' || sl.kind === 'lager' || sl.kind === 'veh') return BAHN.built;
     if (sl.kind === 'veh3') return lvOf(0, 'lager') > 0;
-    if (sl.kind === 'fac') return lvOf(i, 'hb') > 0 && lvOf(i, 'oa') > 0 && (sl.idx === 0 || lvOf(i, 'f1') > 0);
+    if (sl.kind === 'fac') return (lvOf(i, 'hb') > 0 || i >= 8) && lvOf(i, 'oa') > 0 && (sl.idx === 0 || lvOf(i, 'f1') > 0); // Tiefen-Minen: ohne Hauptband, Ausgabe zur Rampe
     if (sl.kind === 'fore') return lvOf(i, 'o1') > 0;
     if (sl.kind === 'veh2') return lvOf(i, 'o1') > 0;
     if (sl.kind === 'hb') { if (i === 0) return true; if (i === 5) return lvOf(4, 'hb') > 0 && lvOf(4, 'gate') > 0; return lvOf(i - 1, 'hb') > 0; }
@@ -744,7 +748,7 @@
       if (tot > 0 && have < LORECAP && lo.t > 0.1) { lo.t = 0; let bp = null; for (const p in zs.dk) if (zs.dk[p] > 0) { bp = p; break; } zs.dk[bp]--; if (zs.dk[bp] <= 0) delete zs.dk[bp]; lo.load[bp] = (lo.load[bp] || 0) + 1; if (bp === 'p' + r.i && zs.dkA > 0) { zs.dkA--; lo.loadA++; } lo.idle = 0; }
       if (tot === 0) lo.idle += dt;
       if (have >= LORECAP || (have > 0 && lo.idle > 2.2)) {
-        let v = 0, va = 0; for (const p in lo.load) { const pv = ZN[+p.slice(1)].val * priceM() * lo.load[p]; v += pv; if (p === 'p' + r.i && lo.load[p] > 0) va += pv * Math.min(1, lo.loadA / lo.load[p]); }
+        let v = 0, va = 0; for (const p in lo.load) { const pv = ZN[+p.slice(1)].val * priceM() * lo.load[p] * TIERM[p[0] === 'b' ? 1 : p[0] === 'q' ? 2 : 0]; v += pv; if (p === 'p' + r.i && lo.load[p] > 0) va += pv * Math.min(1, lo.loadA / lo.load[p]); }
         for (const p in lo.load) { ctrNote(+p.slice(1), lo.load[p]); const zj = S.z[+p.slice(1)]; zj.sold = (zj.sold || 0) + lo.load[p]; } zs.cash += v; sold(v, false); autoAcc += va; lo.load = {}; lo.loadA = 0; lo.st = 'out'; lo.t = 0; if (r.lv === P.lv && Math.abs(r.cx - P.x) < 30) sfxAt('truck', lo.x, r.cz + L.loreZ);
       }
     } else if (lo.st === 'out') { lo.t += dt; lo.x = lo.home + Math.min(2.5, lo.t) * 9; if (lo.t > 2.5) { lo.st = 'back'; lo.t = 0; } }
@@ -1392,7 +1396,7 @@
     const r = R[i]; if (r.fac) return; const P0 = r.grp, [ax, az] = W(i, FA0, FZ), [bx, bz] = W(i, FBX, FZ + 0.6);
     // Bänder gedreht, damit die Laufrichtung der Gummimatte zur Ware passt (A nach rechts, B nach vorn zum Hauptband)
     const ma = M.belt(FA1 - FA0, false); ma.position.set(r.cx + FA1, 0, az); ma.rotation.y = Math.PI; P0.add(ma);
-    const mb = M.belt(FBZ1 - FZ - 0.6, false); mb.position.set(bx, 0, r.cz + FBZ1); mb.rotation.y = Math.PI / 2; P0.add(mb);
+    if (i < 8) { const mb = M.belt(FBZ1 - FZ - 0.6, false); mb.position.set(bx, 0, r.cz + FBZ1); mb.rotation.y = Math.PI / 2; P0.add(mb); }
     const pk = M.packer(); const [px, pz] = W(i, FBX, FZ); pk.g.position.set(px, 0, pz); P0.add(pk.g); mEntry(i, 'pk', 'pk', px, pz, 1.1, pk).work = false;
     // Schalter an der Weiche: Hebel und Schild, davor ein Feld zum Umschalten
     const [sx, sz] = W(i, SWX, SWZ), sw = new T3.Group(); sw.position.set(sx, 0, sz); sw.scale.setScalar(1.5); P0.add(sw);
@@ -1435,7 +1439,7 @@
       if (q.length && e && !e.broken) { q[0].t += dt * f; if (q[0].t >= q[0].need) { const it = q.shift(); F.a.push({ x: FX[j] + 1.0, n: it.n, t: j + 1 }); cntAdd('proc' + j); if (r.lv === P.lv && Math.abs(r.cx - P.x) < 22) addFloat(FACN[i][j][1], r.cx + FX[j] + 1.0, 1.7, r.cz + FZ, j ? '#9fd0ff' : '#ffcc80'); } } }
     // Packstation: je Stufe sammeln, ab 40 Stück (oder nach 6 s) eine Kiste packen
     for (const b of F.a) if (b.x >= FA1) { F.pk[b.t] += b.n; b.gone = true; } F.a = F.a.filter((b) => !b.gone);
-    F.pkT += dt; { const e = r.mach.pk; if (e) e.work = F.pk[0] + F.pk[1] + F.pk[2] > 0 || F.pkT < 1.2; } for (let t = 0; t < 3; t++) if (F.pk[t] >= 40 || (F.pk[t] > 0 && F.pkT > 6)) { const n = Math.min(80, F.pk[t]); F.pk[t] -= n; F.pkT = 0; F.b.push({ z: FZ + 0.6, c: { n, p: i, a: n, t, ft: 1 } }); if (r.lv === P.lv && Math.abs(r.cx - P.x) < 25) sfxAt('thunk', r.cx + FA1, r.cz + FZ, 0.5); }
+    F.pkT += dt; { const e = r.mach.pk; if (e) e.work = F.pk[0] + F.pk[1] + F.pk[2] > 0 || F.pkT < 1.2; } for (let t = 0; t < 3; t++) if (F.pk[t] >= 40 || (F.pk[t] > 0 && F.pkT > 6)) { const n = Math.min(80, F.pk[t]); F.pk[t] -= n; F.pkT = 0; if (i >= 8) { const k = (t === 1 ? 'b' : t === 2 ? 'q' : 'p') + i; zs.dk[k] = (zs.dk[k] || 0) + n; if (t === 0) zs.dkA += n; } else F.b.push({ z: FZ + 0.6, c: { n, p: i, a: n, t, ft: 1 } }); if (r.lv === P.lv && Math.abs(r.cx - P.x) < 25) sfxAt('thunk', r.cx + FA1, r.cz + FZ, 0.5); }
     // Band B: Kisten fahren zum Hauptband und reihen sich im Reißverschluss ein
     F.wait = false; for (let k = 0; k < F.b.length; k++) { const it = F.b[k], lim = k ? F.b[k - 1].z - 0.75 : FBZ1; it.z = Math.min(it.z + v, lim); }
     if (F.b.length && F.b[0].z >= FBZ1 - 1e-6) { const x = r.cx + FBX; if (beltFree(r.lv, x)) { const c = F.b.shift().c; c.x = x; CR[r.lv].push(c); } else F.wait = true; }
