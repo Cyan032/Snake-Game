@@ -995,6 +995,43 @@
     info.anim = (p, st, dt) => { p.head.rotation.x += dt * (st.work ? 18 : st.move ? 3 : 0.4); };
   });
 
+  // Strom-Update (Dev): Solarreihe (6 Panels), Windrad, großer Aufzug zur Oberfläche, Wechselrichter
+  MODELS.solarRow = () => make('solarRow', (g, info) => {
+    const cellT = labelTex(128, 128, (c, w, h) => { c.fillStyle = '#16305e'; c.fillRect(0, 0, w, h); c.strokeStyle = '#6f8fc8'; c.lineWidth = 2; for (let k = 0; k <= 4; k++) { c.beginPath(); c.moveTo(k * w / 4, 0); c.lineTo(k * w / 4, h); c.stroke(); c.beginPath(); c.moveTo(0, k * h / 4); c.lineTo(w, k * h / 4); c.stroke(); } }).tex;
+    const cm = new T3.MeshPhongMaterial({ map: cellT, shininess: 90, specular: 0x8899bb });
+    for (let k = 0; k < 6; k++) { const x = -5 + k * 2.0, p2 = grp(g, x, 0, 0);
+      box(p2, 0.08, 0.7, 0.08, STEEL, 0, 0.35, 0.3); box(p2, 0.08, 1.05, 0.08, STEEL, 0, 0.52, -0.3);
+      const pan = grp(p2, 0, 0.9, 0); pan.rotation.x = -0.55; box(pan, 1.86, 0.05, 1.26, 0x9aa3ab, 0, 0, 0); add(pan, PL(1.78, 1.18), cm, 0, 0.03, 0, -Math.PI / 2); }
+    box(g, 12.2, 0.06, 0.12, 0x2b2b2e, 0, 0.08, 0.5);
+    info.r = 0;
+  });
+  MODELS.windmill = () => make('windmill', (g, info) => {
+    cyl(g, 1.1, 1.3, 0.4, 0x9aa3ab, 0, 0.2, 0, 14); cyl(g, 0.28, 0.48, 9.0, 0xe8ecef, 0, 4.7, 0, 14);
+    const nac = grp(g, 0, 9.3, 0); box(nac, 0.7, 0.7, 1.7, 0xe8ecef, 0, 0, -0.2); cyl(nac, 0.32, 0.32, 0.4, 0xd0d6da, 0, 0, 0.75, 12, Math.PI / 2);
+    const rot = dyn(grp(nac, 0, 0, 0.95), 'rot'); add(rot, S(0.32, 12, 8), 0xffffff, 0, 0, 0.1);
+    for (let k = 0; k < 3; k++) { const b = grp(rot, 0, 0, 0); b.rotation.z = k * Math.PI * 2 / 3; box(b, 0.32, 4.4, 0.06, 0xf4f6f8, 0, 2.3, 0); box(b, 0.34, 0.5, 0.07, 0xd32f2f, 0, 4.25, 0); }
+    beacon(nac, 0, 0.36, -0.9, 0xff3a2a);
+    info.r = 0; info.h = 14;
+    info.anim = (p, st, dt) => { p.rot.rotation.z -= dt * (st.speed || 0.5) * 2.2; };
+  });
+  MODELS.bigLift = () => make('bigLift', (g, info) => {
+    box(g, 3.6, 0.25, 3.0, STEEL2, 0, 0.12, 0); warnBand(g, 3.6, 0.08, 0.02, 0, 0.2, 1.51);
+    for (const [x, z] of [[-1.6, -1.3], [1.6, -1.3], [-1.6, 1.3], [1.6, 1.3]]) box(g, 0.22, 7.4, 0.22, 0xb5542c, x, 3.7, z);
+    for (let y = 1.6; y < 7.2; y += 1.8) { for (const z of [-1.3, 1.3]) box(g, 3.4, 0.12, 0.12, 0x8a3e1e, 0, y, z); for (const x of [-1.6, 1.6]) box(g, 0.12, 0.12, 2.6, 0x8a3e1e, x, y, 0); }
+    box(g, 3.8, 0.3, 3.2, 0x8a3e1e, 0, 7.45, 0);
+    for (const x of [-0.9, 0.9]) { const w = dyn(grp(g, x, 8.3, 0), 'wh' + (x < 0 ? 'L' : 'R')); add(w, TO(0.7, 0.07, 6, 20), 0xc0392b, 0, 0, 0, 0, Math.PI / 2, 0); for (let k = 0; k < 4; k++) box(w, 0.05, 1.3, 0.05, 0x8a2a1e, 0, 0, 0, k * Math.PI / 4, 0, 0); }
+    box(g, 2.4, 2.4, 2.2, 0x3a3d42, 0, 1.45, 0); for (let x = -1; x <= 1; x += 0.25) box(g, 0.04, 2.0, 0.04, 0x9aa3ab, x, 1.3, 1.12);
+    add(g, PL(1.6, 0.3), glow(0x7cff7a, 0x1a3a1a, 'pulse'), 0, 2.45, 1.11);
+    info.r = 0;
+    info.anim = (p, st, dt) => { const v = st.work ? 4 : 0.3; p.whL.rotation.x += dt * v; p.whR.rotation.x -= dt * v; };
+  });
+  MODELS.inverter = () => make('inverter', (g, info) => {
+    box(g, 1.4, 1.5, 0.8, 0xd6dde1, 0, 0.75, 0); box(g, 1.46, 0.08, 0.86, 0x9aa3ab, 0, 1.52, 0);
+    for (let k = 0; k < 3; k++) add(g, PL(0.3, 0.1), glow(k ? 0x7cff7a : 0xffd27a, 0x1a3a1a, 'pulse'), -0.4 + k * 0.4, 1.1, 0.41);
+    for (let k = 0; k < 6; k++) box(g, 1.1, 0.04, 0.02, 0x9aa3ab, 0, 0.3 + k * 0.1, 0.41);
+    info.r = 0.7;
+  });
+
   // 3.1 Vorarbeiter: Warnweste, gelber Helm, Klemmbrett
   MODELS.foreman = () => make('foreman', (g, info) => {
     const SKIN = 0xf1c27d, VEST = 0xff7a1a, TROU = 0x2f3d55;

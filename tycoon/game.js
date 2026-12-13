@@ -494,12 +494,13 @@
   const zoneOfP = () => zoneAt(P.lv, P.x);
   // Laufbereich: Grenzen mit Durchgängen
   function borders(lv) {
+    if (lv === SURF) return [];
     if (lv === 0) return [
       { x: -42.3, open: LG2.built, z0: 2.9, z1: 6.1 }, { x: -13, open: BAHN.built, z0: 1.0, z1: 6.5 }, { x: 13, open: S.z[1].u, z0: -1.5, z1: 1.5 }, { x: 39, open: S.z[2].u, z0: -1.5, z1: 1.5 }, { x: 65, open: S.z[3].u, z0: -1.5, z1: 1.5 }, { x: 91, open: S.z[4].u, z0: -1.5, z1: 1.5 }, { x: 117, open: LIFT.built, z0: -1.5, z1: 1.5 }];
     const f = lvFirst(lv), z = LZ[lv]; return [{ x: 117, open: true, z0: z - 1.5, z1: z + 1.5 }, { x: 143, open: S.z[f + 1].u, z0: z - 1.5, z1: z + 1.5 }, { x: 169, open: S.z[f + 2].u, z0: z - 1.5, z1: z + 1.5 }];
   }
   function obstacles(lv, x) {
-    const out = []; const zi = zoneAt(lv, x);
+    const out = []; const zi = zoneAt(lv, x); if (lv === SURF) { surfObs(out, lv); return out; }
     for (const i of [zi - 1, zi, zi + 1]) { if (i < 0 || i >= NZ || LVL(i) !== lv || !R[i].built) continue; const r = R[i];
       for (const rk of r.rocks) out.push([rk.x, rk.z, rk.drill ? 1.0 : 0.9]);
       for (const k in r.mach) { const e = r.mach[k]; if (e.r) out.push([e.x, e.z, e.r]); if (e.hop) out.push([e.hop.g.position.x, e.hop.g.position.z, 0.5]); }
@@ -510,6 +511,7 @@
       if (BAHN.built) for (const o of HALLOBS) if (Math.abs(o[0] - x) < 12) out.push(o);
       if (CTR.built) ctrObs(out, x);
       lagerObs(out, x);
+      surfObs(out, 0);
       if (lvOf(0, 'lab')) { const [lx, lz] = W(0, ...L.lab); for (const dx of [-1.6, 1.4]) if (Math.abs(lx + dx - x) < 12) out.push([lx + dx, lz, 2.0]); }
       if (HOCH.built) { for (const cx of HCOLS) if (Math.abs(cx - x) < 10) out.push([cx, HZ, 0.4]); if (Math.abs(HTX - x) < 10) out.push([HTX, HZ, 1.05]); if (Math.abs(SHX - x) < 10) out.push([SHX, HZ, 0.8]); }
     }
@@ -521,6 +523,7 @@
   let uiOpen = false;
   // begehbarer Bereich in x auf einer Ebene
   function xBounds(lv) {
+    if (lv === SURF) return [-44, 4];
     if (lv === 0) { let mz2 = 0; while (mz2 < 4 && S.z[mz2 + 1].u) mz2++; return [LG2.built ? -68.2 : BAHN.built ? -40.2 : -12.4, LIFT.built ? 130.2 : mz2 * ZW + 12.4]; }
     const f = lvFirst(lv); let mz2 = f; while (mz2 < f + 2 && S.z[mz2 + 1].u) mz2++; return [101.9, CX(mz2) + 12.4];
   }
@@ -545,7 +548,7 @@
     // Aufzug
     stepCage(dt);
     const i = zoneOfP(); P.work = false;
-    if (i < 0) { if (P.lv === 0 && P.x < -12.5 && R[0].built) { stepPads(0, dt); labPadStep(dt); lgPadStep(dt); ctrPlayer(dt); } return; }
+    if (i < 0) { if (P.lv === SURF) { surfPadStep(dt); return; } if (P.lv === 0 && P.x < -12.5 && R[0].built) { surfBuyStep(dt); stepPads(0, dt); labPadStep(dt); lgPadStep(dt); ctrPlayer(dt); } return; }
     if (!R[i].built) return;
     facSwitchStep(i, dt);
     const r = R[i], zs = S.z[i], cx = r.cx, cz = r.cz, n = bagCount(), full = n >= cap();
@@ -603,10 +606,10 @@
   // Aufzüge: Ebene 1↔2 wie bisher; ab Ebene 2 hat jede Ebene rechts einen Aufzug nach unten (3.3, Dev) und links den Ausgang nach oben
   const DL = []; // DL[lv] = Aufzug von Ebene lv nach lv+1 gebaut (lv ≥ 1)
   const upC = (lv) => (lv === 1 ? CAGE[1] : { x: 112.5, z: LZ[lv] - 3.5 }), downC = (lv) => (lv === 0 ? CAGE[0] : { x: CX(lvLast(lv)) + 11.4, z: LZ[lv] + 4.6 });
-  function cagesOf(lv) { const out = []; if (lv === 0) { if (LIFT.built) out.push({ c: CAGE[0], to: 1 }); } else { out.push({ c: upC(lv), to: lv - 1 }); if (DL[lv]) out.push({ c: downC(lv), to: lv + 1 }); } return out; }
+  function cagesOf(lv) { const out = []; if (lv === SURF) return [{ c: SUTC(), to: 0 }]; if (lv === 0) { if (LIFT.built) out.push({ c: CAGE[0], to: 1 }); if (S.surf && SURF > 0) out.push({ c: SUHC, to: SURF }); } else { out.push({ c: upC(lv), to: lv - 1 }); if (DL[lv]) out.push({ c: downC(lv), to: lv + 1 }); } return out; }
   function stepCage(dt) {
-    if (!LIFT.built) return;
-    if (LIFT.ride) { const rd = LIFT.ride; rd.t += dt; if (rd.t >= 0.6 && !rd.done) { rd.done = true; const from = P.lv; P.lv = rd.to; const c = rd.to > from ? upC(rd.to) : downC(rd.to); P.x = c.x; P.z = c.z + 0.6; camT.set(P.x, 0, P.z); setLevel(P.lv); P.cageLock = true; } if (rd.t >= 1.3) LIFT.ride = null; return; }
+    if (!LIFT.built && !S.surf) return;
+    if (LIFT.ride) { const rd = LIFT.ride; rd.t += dt; if (rd.t >= 0.6 && !rd.done) { rd.done = true; const from = P.lv; P.lv = rd.to; const c = rd.to === SURF ? SUTC() : from === SURF ? SUHC : rd.to > from ? upC(rd.to) : downC(rd.to); P.x = c.x; P.z = c.z + 0.6; camT.set(P.x, 0, P.z); setLevel(P.lv); P.cageLock = true; } if (rd.t >= 1.3) LIFT.ride = null; return; }
     let near = null; for (const q of cagesOf(P.lv)) if (Math.hypot(P.x - q.c.x, P.z - (q.c.z + 0.6)) <= 1.2) near = q;
     if (!near) { P.cageLock = false; P.cageT = 0; return; }
     if (P.cageLock) return;
@@ -618,7 +621,95 @@
     const b = M.elevator(), u = upC(lv + 1); b.g.position.set(u.x, 0, u.z - 0.6); LG[lv + 1].add(b.g); TM.signPost('Aufzug ↑', 'lift', u.x - 3.2, u.z + 1.0, LG[lv + 1]);
   }
   const CAVEB = new Set([0, 1]);
-  function ensureLevel(lv) { if (lv < NLV && !CAVEB.has(lv)) { CAVEB.add(lv); buildCave(lv); } }
+  function ensureLevel(lv) { if (lv === SURF) return buildSurface(); if (lv < NLV && !CAVEB.has(lv)) { CAVEB.add(lv); buildCave(lv); } }
+
+  // ---------- Strom-Update (Dev): Oberfläche mit Solarfeld und Windpark ----------
+  const SURF = dev ? NLV : -1;
+  if (dev) { LZ.push(-140); const g = new T3.Group(); g.visible = false; scene.add(g); LG.push(g); }
+  const SU = { built: false, t: 60, sun: 1, wind: 0.6, hall: null, top: null, rows: [], mills: [], pads: [], inv: null, board: null, boardKey: '', sky: new T3.Color() };
+  const SUHC = { x: -19.5, z: -8.8 }, SUBUY = [-17.4, -5.6], SUMAXS = 8, SUMAXW = 6, SOLKW = 120, WINDKW = 250;
+  const SUTC = () => ({ x: -19.5, z: LZ[SURF] - 4.0 });
+  const SUSOL = (k) => [-34, LZ[SURF] - 8.6 + k * 2.2], SUWIN = (k) => [-7 + (k % 2) * 7, LZ[SURF] - 7.5 + Math.floor(k / 2) * 5.5];
+  const surfBase = () => { const kw = slot(0, 'kw'); return kw ? slotCost(0, kw, 5) : 1e7; };
+  const surfCost = (k) => (k === 'lift' ? surfBase() : k === 'sol' ? surfBase() * 0.15 * Math.pow(1.6, S.solar | 0) : surfBase() * 0.3 * Math.pow(1.6, S.wind | 0));
+  const solarKW = () => (S.surf ? (S.solar | 0) * SOLKW * SU.sun : 0), windKW = () => (S.surf ? (S.wind | 0) * WINDKW * SU.wind : 0), surfKW = () => solarKW() + windKW();
+  function buildSurfHall() {
+    if (SU.hall) return; const m = M.bigLift(); m.g.position.set(SUHC.x, 0, SUHC.z - 0.8); LG[0].add(m.g); SU.hall = m; TM.signPost('Oberfläche ↑', 'bolt', SUHC.x + 2.6, SUHC.z + 0.4, LG[0]);
+  }
+  function buildSurface() {
+    if (SU.built) return; SU.built = true; const g = LG[SURF], z0 = LZ[SURF];
+    const gt = labelTex(256, 256, (c, w, h) => { c.fillStyle = '#4f8a3a'; c.fillRect(0, 0, w, h); let s = 7; const r = () => ((s = (s * 9301 + 49297) % 233280) / 233280); for (let k = 0; k < 900; k++) { c.fillStyle = ['#5f9c45', '#467d33', '#6aa84f', '#3f7230'][k % 4]; c.fillRect(r() * w, r() * h, 3, 5); } for (let k = 0; k < 40; k++) { c.fillStyle = ['#fff7a8', '#ffffff', '#ffb0c8'][k % 3]; c.fillRect(r() * w, r() * h, 3, 3); } });
+    gt.tex.wrapS = gt.tex.wrapT = T3.RepeatWrapping; gt.tex.repeat.set(14, 7);
+    const gr = new T3.Mesh(new T3.PlaneGeometry(120, 60), new T3.MeshLambertMaterial({ map: gt.tex })); gr.rotation.x = -Math.PI / 2; gr.position.set(-20, -0.01, z0); gr.receiveShadow = true; g.add(gr);
+    box(g, 4, 0.03, 22, 0x9a8a6a, -19.5, 0.0, z0 + 1); // Weg
+    for (const [x, z, s] of [[-46, z0 - 12, 1.2], [-44, z0 + 9, 1], [4, z0 + 9, 1.1], [7, z0 - 12, 1.3], [-12, z0 - 14, 0.9], [-30, z0 - 14, 1.1], [-2, z0 + 11, 0.8], [-38, z0 + 11, 1]]) {
+      cyl(g, 0.18 * s, 0.25 * s, 1.6 * s, 0x6b4a2a, x, 0.8 * s, z, 8); add(g, new T3.ConeGeometry(1.2 * s, 2.6 * s, 9), 0x2f6b2a, x, 2.6 * s, z); add(g, new T3.ConeGeometry(0.9 * s, 2.0 * s, 9), 0x3a7f33, x, 3.6 * s, z); }
+    for (const [x, z] of [[-42, z0 - 2], [-26, z0 + 8], [2, z0 + 2], [-13, z0 + 8]]) add(g, new T3.DodecahedronGeometry(0.6, 0), 0x8a8a84, x, 0.3, z);
+    const sunM = new T3.Mesh(new T3.SphereGeometry(3, 16, 12), new T3.MeshBasicMaterial({ color: 0xfff2b0, fog: false })); g.add(sunM); SU.sunM = sunM;
+    const t = M.bigLift(), c = SUTC(); t.g.position.set(c.x, 0, c.z - 0.8); g.add(t.g); SU.top = t; TM.signPost('Mine ↓', 'lift', c.x + 2.6, c.z + 0.4, g);
+    const inv = M.inverter(); inv.g.position.set(-25.5, 0, z0 - 4.5); g.add(inv.g); SU.inv = inv;
+    const bl = labelTex(512, 256, () => {}), bm = new T3.Mesh(new T3.PlaneGeometry(2.6, 1.3), new T3.MeshBasicMaterial({ map: bl.tex })); bm.position.set(-25.5, 2.6, z0 - 4.4); g.add(bm);
+    box(g, 0.12, 2.0, 0.12, 0x6b6f75, -26.6, 1.0, z0 - 4.6); box(g, 0.12, 2.0, 0.12, 0x6b6f75, -24.4, 1.0, z0 - 4.6); SU.board = bl;
+    SU.pads = [{ k: 'sol', x: -25.5, z: z0 + 4.2 }, { k: 'wind', x: -13.5, z: z0 + 4.2 }].map((p) => { const L2 = labelTex(256, 256, () => {}), m = new T3.Mesh(new T3.PlaneGeometry(2.2, 2.2), new T3.MeshBasicMaterial({ map: L2.tex, transparent: true, depthWrite: false })); m.rotation.x = -Math.PI / 2; m.position.set(p.x, 0.04, p.z); g.add(m); return Object.assign(p, { m, L: L2, key: '', t: 0, lock: false }); });
+    surfSync();
+  }
+  function surfSync() {
+    if (!SU.built) return; const g = LG[SURF];
+    while (SU.rows.length < Math.min(SUMAXS, S.solar | 0)) { const k = SU.rows.length, m = M.solarRow(), [x, z] = SUSOL(k); m.g.position.set(x, 0, z); g.add(m.g); SU.rows.push(m); }
+    while (SU.mills.length < Math.min(SUMAXW, S.wind | 0)) { const k = SU.mills.length, m = M.windmill(), [x, z] = SUWIN(k); m.g.position.set(x, 0, z); m.g.rotation.y = -0.3; g.add(m.g); SU.mills.push(m); }
+  }
+  function surfObs(out, lv) {
+    if (lv === 0 && S.surf) out.push([SUHC.x - 1.6, SUHC.z + 0.4, 0.35], [SUHC.x + 1.6, SUHC.z + 0.4, 0.35], [SUHC.x, SUHC.z - 0.8, 1.3]);
+    if (lv !== SURF) return; const c = SUTC(); out.push([c.x - 1.6, c.z + 0.4, 0.35], [c.x + 1.6, c.z + 0.4, 0.35], [c.x, c.z - 0.8, 1.3], [-25.5, LZ[SURF] - 4.5, 0.8]);
+    for (let k = 0; k < SU.rows.length; k++) { const [x, z] = SUSOL(k); for (let d = -5; d <= 5; d += 2) out.push([x + d, z, 0.75]); }
+    for (let k = 0; k < SU.mills.length; k++) { const [x, z] = SUWIN(k); out.push([x, z, 1.3]); }
+  }
+  function surfPadDraw(p) {
+    const n = p.k === 'sol' ? S.solar | 0 : S.wind | 0, mx = p.k === 'sol' ? SUMAXS : SUMAXW, full = n >= mx, cost = surfCost(p.k), ok = S.money >= cost, key = n + '|' + full + '|' + ok + '|' + Math.round(p.t * 10);
+    if (key === p.key) return; p.key = key; const c = p.L.g, w = 256, h = 256; c.clearRect(0, 0, w, h);
+    c.fillStyle = full ? 'rgba(60,60,60,.55)' : ok ? 'rgba(46,125,50,.82)' : 'rgba(120,40,40,.75)'; rrect(c, 8, 8, w - 16, h - 16, 34); c.fill(); c.strokeStyle = '#fff'; c.lineWidth = 6; rrect(c, 8, 8, w - 16, h - 16, 34); c.stroke();
+    if (p.t > 0 && !full) { c.fillStyle = 'rgba(255,255,255,.35)'; c.fillRect(14, h - 30, (w - 28) * Math.min(1, p.t / 0.45), 14); }
+    c.fillStyle = '#fff'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = '700 34px Fredoka, sans-serif'; c.fillText(p.k === 'sol' ? 'Solarreihe' : 'Windrad', w / 2, 52);
+    paintIcon(c, p.k === 'sol' ? 'bolt' : 'gear', w / 2, 112, 56, '#fff', 2.4); c.font = '600 28px Fredoka, sans-serif'; c.fillText(n + ' / ' + mx, w / 2, 166); c.font = '700 32px Fredoka, sans-serif'; c.fillText(full ? 'Voll ausgebaut' : fmt(cost), w / 2, 206);
+    p.L.tex.needsUpdate = true;
+  }
+  function surfPadStep(dt) {
+    for (const p of SU.pads) { const on = Math.abs(P.x - p.x) < 1.1 && Math.abs(P.z - p.z) < 1.1;
+      if (!on) { p.lock = false; p.t = 0; continue; } if (p.lock) continue;
+      p.t += dt; if (p.t < 0.45) continue; p.lock = true; p.t = 0;
+      const n = p.k === 'sol' ? S.solar | 0 : S.wind | 0, mx = p.k === 'sol' ? SUMAXS : SUMAXW; if (n >= mx) { toast('Schon voll ausgebaut.'); continue; }
+      const cost = surfCost(p.k); if (S.money < cost) { toast('Zu wenig Geld – du brauchst ' + fmt(cost)); continue; }
+      S.money -= cost; if (p.k === 'sol') S.solar = n + 1; else S.wind = n + 1; surfSync(); sfx('coin'); toast(p.k === 'sol' ? 'Solarreihe ' + (n + 1) + ' gebaut – bis ' + SOLKW + ' kW bei Sonne' : 'Windrad ' + (n + 1) + ' gebaut – bis ' + WINDKW + ' kW bei Wind'); saveLocal(); }
+  }
+  const SUBP = { t: 0, lock: false, m: null, L: null, key: '' };
+  function surfBuyStep(dt) {
+    if (!dev || S.surf || !BAHN.built) { if (SUBP.m) SUBP.m.visible = false; return; }
+    if (!SUBP.m) { SUBP.L = labelTex(256, 256, () => {}); SUBP.m = new T3.Mesh(new T3.PlaneGeometry(2.2, 2.2), new T3.MeshBasicMaterial({ map: SUBP.L.tex, transparent: true, depthWrite: false })); SUBP.m.rotation.x = -Math.PI / 2; SUBP.m.position.set(SUBUY[0], 0.045, SUBUY[1]); LG[0].add(SUBP.m); }
+    SUBP.m.visible = true; const cost = surfCost('lift'), ok = S.money >= cost, key = ok + '|' + Math.round(SUBP.t * 10);
+    if (key !== SUBP.key) { SUBP.key = key; const c = SUBP.L.g, w = 256, h = 256; c.clearRect(0, 0, w, h); c.fillStyle = ok ? 'rgba(46,125,50,.82)' : 'rgba(120,40,40,.75)'; rrect(c, 8, 8, w - 16, h - 16, 34); c.fill(); c.strokeStyle = '#fff'; c.lineWidth = 6; rrect(c, 8, 8, w - 16, h - 16, 34); c.stroke();
+      if (SUBP.t > 0) { c.fillStyle = 'rgba(255,255,255,.35)'; c.fillRect(14, h - 30, (w - 28) * Math.min(1, SUBP.t / 0.45), 14); }
+      c.fillStyle = '#fff'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = '700 30px Fredoka, sans-serif'; c.fillText('Aufzug zur', w / 2, 46); c.fillText('Oberfläche', w / 2, 82); paintIcon(c, 'lift', w / 2, 136, 56, '#fff', 2.4); c.font = '700 32px Fredoka, sans-serif'; c.fillText(fmt(cost), w / 2, 200); SUBP.L.tex.needsUpdate = true; }
+    const on = Math.abs(P.x - SUBUY[0]) < 1.1 && Math.abs(P.z - SUBUY[1]) < 1.1;
+    if (!on) { SUBP.lock = false; SUBP.t = 0; return; } if (SUBP.lock) return; SUBP.t += dt; if (SUBP.t < 0.45) return; SUBP.lock = true; SUBP.t = 0;
+    if (S.money < cost) { toast('Zu wenig Geld – du brauchst ' + fmt(cost)); return; }
+    S.money -= cost; S.surf = 1; buildSurfHall(); sfx('coin'); toast('Großer Aufzug gebaut! Fahr hoch zur Oberfläche und bau Solar und Wind.'); SUBP.m.visible = false; saveLocal();
+  }
+  function stepSurf(dt) {
+    if (!dev) return; SU.t += dt; const ph = (SU.t % 240) / 240; SU.sun = Math.max(0, Math.min(1, Math.sin(ph * Math.PI * 2) * 1.4));
+    const w = 0.6 + 0.3 * Math.sin(SU.t / 37) + 0.15 * Math.sin(SU.t / 11.3 + 1); SU.wind = Math.max(0.2, Math.min(1, w));
+  }
+  function renderSurf(dt, now) {
+    if (SU.hall && P.lv === 0 && camT.x < 0) { SU.hall.st.work = !!(LIFT.ride && (LIFT.ride.to === SURF)); TM.animate(SU.hall, dt, now); }
+    if (P.lv !== SURF || !SU.built) return; const ph = (SU.t % 240) / 240, a = ph * Math.PI * 2, d = SU.sun, z0 = LZ[SURF];
+    SU.sky.setHex(0x0b1230).lerp(new T3.Color(0x8ec9f0), Math.min(1, d * 1.5)); if (d > 0 && d < 0.35) SU.sky.lerp(new T3.Color(0xf0a070), (0.35 - d) * 1.4);
+    scene.background.copy(SU.sky); scene.fog.color.copy(SU.sky); scene.fog.near = 40; scene.fog.far = 110;
+    hemi.intensity = 0.3 + 0.55 * d; sun.intensity = 0.1 + 0.75 * d; headLamp.intensity = d < 0.2 ? 0.9 : 0;
+    SU.sunM.position.set(camT.x + Math.cos(a) * 60, Math.sin(a) * 40 + 4, z0 - 50); SU.sunM.material.color.setHex(d > 0 ? 0xfff2b0 : 0xdde6ff); SU.sunM.visible = true;
+    for (const m of SU.mills) { m.st.speed = SU.wind; TM.animate(m, dt, now); } if (SU.inv) TM.animate(SU.inv, dt, now); if (SU.top) { SU.top.st.work = !!LIFT.ride; TM.animate(SU.top, dt, now); }
+    for (const p of SU.pads) surfPadDraw(p);
+    const key = Math.round(solarKW()) + '|' + Math.round(windKW()); if (key !== SU.boardKey) { SU.boardKey = key; const c = SU.board.g, w = 512, h = 256; c.fillStyle = '#1d2a22'; c.fillRect(0, 0, w, h); c.strokeStyle = '#9aa3ab'; c.lineWidth = 10; c.strokeRect(5, 5, w - 10, h - 10);
+      c.fillStyle = '#7cff7a'; c.font = '700 40px Fredoka, sans-serif'; c.textAlign = 'center'; c.fillText('Ökostrom', w / 2, 56); c.font = '600 36px Fredoka, sans-serif'; c.fillStyle = '#ffd27a'; c.fillText('Solar: ' + Math.round(solarKW()) + ' kW (' + Math.round(SU.sun * 100) + ' % Sonne)', w / 2, 122); c.fillStyle = '#9fd8ff'; c.fillText('Wind: ' + Math.round(windKW()) + ' kW (' + Math.round(SU.wind * 100) + ' % Wind)', w / 2, 180); c.fillStyle = '#fff'; c.fillText('Gesamt: ' + Math.round(surfKW()) + ' kW', w / 2, 232); SU.board.tex.needsUpdate = true; }
+  }
 
   // ---------- Geld ----------
   const flyCash = [];
@@ -638,7 +729,7 @@
     if (HOCH.built) dem += 10;
     const kw = R[0].mach.kw, kl = lvOf(0, 'kw'), zs0 = S.z[0];
     const kwOn = kw && !kw.broken && zs0.bunk > 0;
-    const not = notP(), sup = devPow ? 1e9 : not + (kwOn ? kwOut(kl) : 0);
+    const not = notP() + surfKW(), sup = devPow ? 1e9 : not + (kwOn ? kwOut(kl) : 0);
     if (kwOn) { const load = Math.max(0, Math.min(1, (dem - not) / kwOut(kl))); zs0.bunk = Math.max(0, zs0.bunk - KWBURN[kl - 1] * (1 - 0.08 * rs('v_coal')) * Math.max(0.15, load) * dt); kw.work = true; } else if (kw) kw.work = false;
     PW.sup = sup; PW.dem = dem; PW.f = dem > 0 ? Math.min(1, sup / dem) : 1;
     if (PW.f < 0.999) { PW.short += dt; if (PW.short > 2) tip(2, 'Zu wenig Strom! Die Maschinen laufen langsamer. Bau das Kraftwerk in der Kohle-Mine und füttere es mit Kohle.'); } else PW.short = 0;
@@ -2166,10 +2257,11 @@
       let rows = ''; for (let i = 0; i < NZ; i++) { if (!S.z[i].u) continue; let d = 0; for (const sl of SLOTS[i]) { const l = lvOf(i, sl.k); if (l > 0) d += powOf(i, sl.kind, l); } rows += `<tr><td>${ZN[i].name}-Mine</td><td>${d} kW</td></tr>`; }
       if (LIFT.built) rows += '<tr><td>Aufzug</td><td>25 kW</td></tr>';
       if (HOCH.built) rows += '<tr><td>Hochband + Kisten-Aufzug</td><td>10 kW</td></tr>';
+      const eco = S.surf ? `<tr><td>Solarfeld (${S.solar | 0} Reihen, ${Math.round(SU.sun * 100)} % Sonne)</td><td>${Math.round(solarKW())} kW</td></tr><tr><td>Windpark (${S.wind | 0} Windräder, ${Math.round(SU.wind * 100)} % Wind)</td><td>${Math.round(windKW())} kW</td></tr>` : '';
       body.innerHTML = `<div class="big" style="color:${PW.f < 1 ? '#c62828' : 'var(--ink)'}"><span class="ico" style="width:30px;height:30px;color:#f2c21a;vertical-align:-3px">${svgI('bolt', 2.4)}</span> ${Math.round(Math.min(PW.sup, 1e7))} / ${Math.round(PW.dem)} kW</div>
         <p class="note" style="text-align:center">${PW.f < 1 ? 'Zu wenig Strom: alle Maschinen laufen mit ' + pct + ' % Tempo.' : 'Genug Strom – alles läuft mit voller Kraft.'}</p>
         ${bar(PW.dem, Math.max(PW.sup, PW.dem), PW.f < 1 ? '#e57373' : '#66bb6a')}
-        <table class="st"><tr><td>Notstrom-Generator</td><td>${notP()} kW</td></tr><tr><td>Kraftwerk ${kl ? 'Stufe ' + kl : '(nicht gebaut)'}</td><td>${kl ? (S.z[0].bunk > 0 && !(R[0].mach.kw && R[0].mach.kw.broken) ? Math.round(kwOut(kl)) : 0) + ' kW' : '–'}</td></tr>
+        <table class="st"><tr><td>Notstrom-Generator</td><td>${notP()} kW</td></tr>${eco}<tr><td>Kraftwerk ${kl ? 'Stufe ' + kl : '(nicht gebaut)'}</td><td>${kl ? (S.z[0].bunk > 0 && !(R[0].mach.kw && R[0].mach.kw.broken) ? Math.round(kwOut(kl)) : 0) + ' kW' : '–'}</td></tr>
         ${kl ? `<tr><td>Kohle im Bunker</td><td>${Math.floor(S.z[0].bunk)} / ${capB}</td></tr>` : ''}${rows}</table>
         ${kl ? bar(S.z[0].bunk, capB, '#3a3a40') : ''}
         <p class="note">Das Kraftwerk steht in der Kohle-Mine und verbrennt Kohle. Die Weiche am Erzband füllt den Bunker zuerst bis zur Hälfte, du kannst auch selbst Kohle hineinwerfen. Die Öfen brauchen keinen Strom.</p>`;
@@ -2323,7 +2415,9 @@
 
   // ---------- Ebene wechseln ----------
   function setLevel(lv) {
-    ensureLevel(lv); LG.forEach((g, k) => (g.visible = k === lv)); const th = themeOf(lv);
+    ensureLevel(lv); LG.forEach((g, k) => (g.visible = k === lv)); const th = lv === SURF ? null : themeOf(lv);
+    if (lv === SURF) { hemi.color.setHex(0xfff4e0); hemi.groundColor.setHex(0x3a5a2a); sun.color.setHex(0xfff0d8); return; }
+    scene.background.setHex(0x0e0c0b); scene.fog.color.setHex(0x0e0c0b); scene.fog.near = 26; scene.fog.far = 58; hemi.intensity = 0.72; sun.intensity = 0.42; sun.color.setHex(0xcfd8ff); headLamp.intensity = 1.15;
     hemi.color.setHex(th ? th.hemi : lv ? 0xffc9a8 : 0xffe6c4); hemi.groundColor.setHex(th ? th.hg : lv ? 0x2a1210 : 0x2a2018); headLamp.color.setHex(th ? th.lamp : lv ? 0xffb06a : 0xffc27a);
     for (const l of zoneLamps) l.color.setHex(th ? th.lamp : lv ? 0xff8a4a : 0xffd29a);
   }
@@ -2341,6 +2435,7 @@
     loaded = load();
     if (loaded) { S = loaded; P.lv = S.plv | 0; P.x = S.pos[0]; P.z = S.pos[1]; }
     if (lvOf(4, 'gate')) buildLiftHalls();
+    S.solar = Math.max(0, Math.min(SUMAXS, S.solar | 0)); S.wind = Math.max(0, Math.min(SUMAXW, S.wind | 0)); if (!dev) S.surf = 0; if (S.surf) buildSurfHall(); if (P.lv >= NLV && P.lv !== SURF || (P.lv === SURF && !S.surf)) { P.lv = 0; P.x = SUBUY[0]; P.z = SUBUY[1] + 1.5; }
     for (let lv = 1; lv < NLV - 1; lv++) if (lvOf(lvLast(lv), 'gate')) buildDeepLift(lv);
     for (let i = 0; i < NZ; i++) { if (S.z[i].u) { ensureLevel(LVL(i)); buildZone(i); } else R[i].lock = lockDecal(i); }
     for (let i = 0; i < NZ; i++) if (S.z[i].u && lvOf(i, 'hb')) buildHB(i);
@@ -2385,6 +2480,7 @@
       stepProc(dt, f);
       stepForemen(dt);
       stepDeepHubs(dt, f);
+      stepSurf(dt);
       stepEvents(dt);
       simT += dt;
     }
@@ -2485,6 +2581,7 @@
     renderProc(dt, now);
     renderForemen();
     renderDeepHubs(dt, now);
+    renderSurf(dt, now);
     renderVeh(dt, now);
     { const e = EV.cur; if (e && e.m && e.lv === P.lv) { const m = e.m; if (e.k === 'gas') m.st.work = e.done || e.fix > 0; else if (e.k === 'inv') { m.st.work = e.done; if (!e.done) m.g.rotation.y += ((((Math.atan2(P.x - e.x, P.z - e.z) - m.g.rotation.y + Math.PI * 3) % (Math.PI * 2)) - Math.PI) * Math.min(1, dt * 5)); } TM.animate(m, dt, now); } }
     // Geldpakete im Rohrpost-Netz
@@ -2605,6 +2702,6 @@
   applyQ(true);
   if (GALLERY) { gallery(); return; }
   initWorld();
-  if (DBG) window.__t = { get S() { return S; }, P, R, CR, BAHN, LIFT, PW, TRAIN, HOCH, FLYC, RESV, MAIL, NET, KASSE, PAYP, pathOf, rs, RN, openResearch, rStart, CTR, CT, ctrAccept, ctrCancel, genOffer, needOf, openContract, stepCtr, flapTake, EV, evStart, evEnd, evDrop, stepEvents, priceM, LG2, MKT, PR, PRX, mTaskProg, VEH, DH, dbg: { slotCost, slotReady, SLOTS, SEQ, CX, CZ, LVL, L, UPS, upCost, GATE, ZN, priceM, spd, cap, U, maxed }, hbSpeed, maxed, get TS() { return TS; }, set TS(v) { TS = v; }, beltOff: TM.beltOffset, saveLocal, saveCloud, give: (n) => { S.money += n; }, set tut(v) { S.tut = v; }, buy: (i, k) => buy(i, slot(i, k)), slot, ipo: doIpo, aktTotal, setLevel, breakDown, camT, lvOf, renderer, scene, get Q() { return Q; }, get simT() { return simT; } };
+  if (DBG) window.__t = { get S() { return S; }, P, R, CR, SU, BAHN, LIFT, PW, TRAIN, HOCH, FLYC, RESV, MAIL, NET, KASSE, PAYP, pathOf, rs, RN, openResearch, rStart, CTR, CT, ctrAccept, ctrCancel, genOffer, needOf, openContract, stepCtr, flapTake, EV, evStart, evEnd, evDrop, stepEvents, priceM, LG2, MKT, PR, PRX, mTaskProg, VEH, DH, dbg: { slotCost, slotReady, SLOTS, SEQ, CX, CZ, LVL, L, UPS, upCost, GATE, ZN, priceM, spd, cap, U, maxed }, hbSpeed, maxed, get TS() { return TS; }, set TS(v) { TS = v; }, beltOff: TM.beltOffset, saveLocal, saveCloud, give: (n) => { S.money += n; }, set tut(v) { S.tut = v; }, buy: (i, k) => buy(i, slot(i, k)), slot, ipo: doIpo, aktTotal, setLevel, breakDown, camT, lvOf, renderer, scene, get Q() { return Q; }, get simT() { return simT; } };
   requestAnimationFrame(frame);
 })();
