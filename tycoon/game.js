@@ -1080,9 +1080,14 @@
     if (!(cur && tr.st === 'park' && tr.door > 0.9 && CTR.carry.length && P.z > CT.park - 0.3 && P.z < CT.park + 2.2 && Math.abs(P.x - CT.lane) < 1.4)) { CTR.ld = 0.15; return; }
     CTR.ld += dt; if (CTR.ld < 0.3) return; CTR.ld = 0;
     // nur einladen, was der Auftrag noch braucht
-    const j = CTR.carry.findIndex((c) => { const it = cur.items.find((q) => q.p === c.p); return it && it.got < it.need; }); if (j < 0) return;
-    const c = CTR.carry.splice(j, 1)[0], it = cur.items.find((q) => q.p === c.p), use = Math.min(c.n, it.need - it.got);
-    it.got += use; if (c.n > use) cur.exc += (c.n - use) * ZN[c.p].val; autoAcc += c.n > 0 ? crateVal(c) * (c.a / c.n) : 0;
+    const j = CTR.carry.findIndex(ctrWants); if (j < 0) return;
+    ctrLoadCrate(CTR.carry.splice(j, 1)[0]);
+  }
+  // braucht der laufende Auftrag diese Kiste noch? / Kiste in den LKW laden (Figur und Gabelstapler)
+  const ctrWants = (c) => { const cur = S.ctr.cur, it = cur && !c.t && cur.items.find((q) => q.p === c.p); return !!(it && it.got < it.need); };
+  function ctrLoadCrate(c) {
+    const cur = S.ctr.cur, it = cur.items.find((q) => q.p === c.p), use = Math.min(c.n, it.need - it.got);
+    it.got += use; if (c.n > use) cur.exc += (c.n - use) * ZN[c.p].val; autoAcc += c.n > 0 ? crateVal(c) * ((c.a || 0) / c.n) : 0;
     cur.ld.push(c.p); sfx('thunk'); addFloat(fmt(Math.min(it.got, it.need)) + ' / ' + fmt(it.need), CT.lane, 2.3, CT.park + 0.4, '#ffe082');
     if (cur.items.every((q) => q.got >= q.need)) ctrFinish();
   }
@@ -1417,7 +1422,7 @@
   function vehBoardStep(dt) {
     if (VEH.cool > 0) { VEH.cool -= dt; if (P.walk) VEH.cool = Math.min(VEH.cool, 0.2); return; } // nach dem Aussteigen nicht sofort wieder einsteigen
     const f = VEH.fk; if (f && P.lv === 0) { const on = Math.hypot(P.x - f.x, P.z - f.z) < 1.5; f.b = on && !P.walk ? f.b + dt : 0;
-      if (f.b > 0.45) { f.b = 0; f.t = 0; P.ride = f; P.walk = false; toast('Gabelstapler: an einer Minen-Rampe kurz anhalten = laden, im Lagerbereich anhalten = einlagern.'); toastT = 4.5; sfx('unlock'); return; } }
+      if (f.b > 0.45) { f.b = 0; f.t = 0; P.ride = f; P.walk = false; toast('Gabelstapler: an Minen-Rampen oder Auftrags-Ablagen anhalten = laden, im Lager oder hinter dem Auftrags-LKW anhalten = abladen.'); toastT = 5; sfx('unlock'); return; } }
     // LKW: nach erledigtem Auftrag wartet er kurz an der Rampe – an die Fahrerkabine stellen und selbst ausliefern
     const tr = CTR.tr; if (dev && CTR.built && tr.st === 'out' && tr.ph === 1 && (tr.wait || 0) < 8 && P.lv === 0) { const cx = CT.lane + 1.5, cz = tr.x - 4.6, on = Math.abs(P.x - cx) < 0.9 && Math.abs(P.z - cz) < 0.9;
       VEH.trB = on && !P.walk ? (VEH.trB || 0) + dt : 0; if (VEH.trB > 0.45) { VEH.trB = 0; P.ride = { k: 'tr', el: 0 }; tr.wait = 99; toast('LKW: Pfeil hoch = Gas, runter = Bremse. Unter 12 s gibt es einen Eil-Bonus!'); toastT = 4; sfx('truck'); return; } }
@@ -1441,12 +1446,24 @@
       P.x = d.x - 0.35; P.z = L.loreZ; P.ang = d.v < -0.3 ? -Math.PI / 2 : Math.PI / 2; P.walk = false; }
     if (d.k === 'fk') { // eigener Stapler: frei fahren, an Rampen laden, im Lager abladen (Modell zeigt nach +z bei ang 0)
       freeDrive(d, dt, mx, mz, fkV(), 0.6, 0.45, 0); P.x = d.x - Math.sin(d.ang) * 0.35; P.z = d.z - Math.cos(d.ang) * 0.35; P.ang = d.ang; P.walk = false;
-      const still = !d.m.st.move; d.t = still ? d.t + dt : 0; if (d.t < 0.8) return; d.t = -0.6;
-      if (!d.load.length) { for (let i = 0; i < 5; i++) { const r = R[i], zs = S.z[i]; if (!zs.u || !r.built || LVL(i) !== d.lv) continue; const [sx, sz] = dockSpot(i); if (Math.hypot(d.x - sx, d.z - sz) > 2.2) continue;
-          while (d.load.length < fkCap() && r.dq.length) d.load.push(r.dq.shift());
-          while (d.load.length < fkCap() && dockTotal(zs) > 0) { let bp = null; for (const p2 in zs.dk) if (zs.dk[p2] > 0 && (!bp || zs.dk[p2] > zs.dk[bp])) bp = p2; const n = Math.min(80, zs.dk[bp]); zs.dk[bp] -= n; if (zs.dk[bp] <= 0) delete zs.dk[bp]; d.load.push({ n, p: +bp.slice(1), a: 0, t: bp[0] === 'b' ? 1 : bp[0] === 'q' ? 2 : 0 }); }
-          if (d.load.length) { sfx('thunk'); toast(d.load.length + (d.load.length > 1 ? ' Kisten' : ' Kiste') + ' geladen – ab ins Lager!'); toastT = 2.5; } else { toast('An dieser Rampe liegt gerade nichts.'); toastT = 2; } break; } }
-      else if (d.x < -42.3 && LG2.built) { const fs = freeSlots(d.load.length); if (!fs.length) { toast('Das Lager ist voll.'); toastT = 2; return; } const n = fs.length; d.load.splice(0, n).forEach((c, k) => S.lager.push({ p: c.p, n: c.n, a: c.a || 0, s: fs[k] })); sfx('thunk'); toast(n + (n > 1 ? ' Kisten' : ' Kiste') + ' eingelagert.'); toastT = 2.5; }
+      const still = !d.m.st.move; d.t = still ? d.t + dt : 0; if (!still) d.said = ''; if (d.t < 0.8) return; d.t = -0.6;
+      const say = (t) => { if (d.said !== t) { d.said = t; toast(t); toastT = 2.6; } };
+      const tr = CTR.tr, cur = S.ctr.cur, atTruck = CTR.built && cur && tr.st === 'park' && tr.door > 0.9 && Math.abs(d.x - CT.lane) < 1.8 && d.z > CT.park - 0.5 && d.z < CT.park + 3;
+      // 1) am geparkten Auftrags-LKW: einladen, was der Auftrag noch braucht
+      if (atTruck && d.load.length) { let n = 0; for (let k = d.load.length - 1; k >= 0 && S.ctr.cur; k--) if (ctrWants(d.load[k])) { ctrLoadCrate(d.load.splice(k, 1)[0]); n++; }
+        return say(n ? n + (n > 1 ? ' Kisten' : ' Kiste') + ' in den LKW geladen.' : 'Der Auftrag braucht keine dieser Kisten.'); }
+      // 2) im Lagerbereich: einlagern
+      if (d.x < -42.3 && LG2.built && d.load.length) { const fs = freeSlots(d.load.length); if (!fs.length) return say('Das Lager ist voll.'); const n = fs.length; d.load.splice(0, n).forEach((c, k) => S.lager.push({ p: c.p, n: c.n, a: c.a || 0, s: fs[k], t: c.t })); sfx('thunk'); return say(n + (n > 1 ? ' Kisten' : ' Kiste') + ' eingelagert.'); }
+      if (d.load.length >= fkCap()) return say('Die Gabel ist voll – im Lager oder am Auftrags-LKW abladen.');
+      // 3) aufladen: Auftrags-Ablagen der Sortier-Klappen
+      const before = d.load.length;
+      if (CTR.built) for (let k = 0; k < 2; k++) { const [rx, rz] = k ? CT.r2 : CT.r1; if (Math.hypot(d.x - rx, d.z - rz) < 2.4) while (d.load.length < fkCap() && CTR.rack[k].length) d.load.push(CTR.rack[k].pop()); }
+      // … oder Rampen der Minen
+      if (d.load.length === before) for (let i = 0; i < 5; i++) { const r = R[i], zs = S.z[i]; if (!zs.u || !r.built || LVL(i) !== d.lv) continue; const [sx, sz] = dockSpot(i); if (Math.hypot(d.x - sx, d.z - sz) > 2.2) continue;
+        while (d.load.length < fkCap() && r.dq.length) d.load.push(r.dq.shift());
+        while (d.load.length < fkCap() && dockTotal(zs) > 0) { let bp = null; for (const p2 in zs.dk) if (zs.dk[p2] > 0 && (!bp || zs.dk[p2] > zs.dk[bp])) bp = p2; const n = Math.min(80, zs.dk[bp]); zs.dk[bp] -= n; if (zs.dk[bp] <= 0) delete zs.dk[bp]; d.load.push({ n, p: +bp.slice(1), a: 0, t: bp[0] === 'b' ? 1 : bp[0] === 'q' ? 2 : 0 }); } break; }
+      const got = d.load.length - before; if (got) { sfx('thunk'); return say(got + (got > 1 ? ' Kisten' : ' Kiste') + ' geladen – ab ins Lager oder zum Auftrags-LKW!'); }
+      if (!d.load.length) say('Hier gibt es nichts zu laden – Kisten gibt es an den Minen-Rampen und den Auftrags-Ablagen.');
     }
     if (d.k === 'tr') { // Auftrags-LKW selbst ausliefern: nur die Spur entlang, hoch = Gas Richtung Tunnel
       const tr = CTR.tr; d.el += dt; tr.v = Math.max(0, Math.min(9, tr.v + (mz < -0.2 ? 5 : mz > 0.2 ? -9 : -1.5) * dt)); tr.x -= tr.v * dt; CTR.gateT = 1;
