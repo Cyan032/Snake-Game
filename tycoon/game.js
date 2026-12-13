@@ -958,7 +958,18 @@
   const SPR = 1.05, SPT = 1.5, SPY0 = HY - 0.12, SPY1 = 0.78; // Wendelrutsche: Radius, Windungen, Höhe oben und unten
   const CTR = { built: false, off: null, tun: null, truck: null, sp: null, fl: [null, null], rack: [[], []], slide: [], carry: [], tr: { st: 'none', ph: 0, x: CT.tx - 0.6, v: 0, door: 0, bt: 0, ld: [] }, gate: 0, gateT: 0, pk: 0, ld: 0, rtT: 0, acc: {}, gT: 0, sig: '' };
   const CLIPT = new T3.Plane(new T3.Vector3(0, 0, 1), -CT.tx); // der LKW ist nur vor dem Tunnelmund zu sehen
-  function buildTunnel() { CTR.tun = M.tunnel(); CTR.tun.g.position.set(CT.lane, 0, CT.tx); CTR.tun.g.rotation.y = -Math.PI / 2; LG[0].add(CTR.tun.g); }
+  function buildTunnel() {
+    CTR.tun = M.tunnel(); CTR.tun.g.position.set(CT.lane, 0, CT.tx); CTR.tun.g.rotation.y = -Math.PI / 2; LG[0].add(CTR.tun.g);
+    // echter Tunnel hinter dem Portal: Fahrbahn, Wände, Bögen, Lampen – darüber eine Felsdecke, die beim Selberfahren kurz ausblendet
+    const g = grp(LG[0]), x = CT.lane, z0 = CT.tx - 0.4, z1 = CT.tx - 22, zc = (z0 + z1) / 2, len = z0 - z1, lampM = new T3.MeshBasicMaterial({ color: 0xffe2a0 });
+    box(g, 4.2, 0.05, len, 0x2b2b2e, x, 0.02, zc); for (let z = z0 - 0.6; z > z1; z -= 1.6) box(g, 0.12, 0.06, 0.8, 0xf2c21a, x, 0.05, z);
+    for (const sx of [-1, 1]) { box(g, 0.5, 3.2, len, 0x4a4038, x + sx * 2.3, 1.6, zc); box(g, 0.08, 0.2, len, 0x9aa3ab, x + sx * 2.02, 0.9, zc); for (let z = z0 - 1; z > z1; z -= 2.5) { box(g, 0.1, 0.12, 0.6, 0x3a3d42, x + sx * 2.0, 2.6, z); TM.add(g, TM.geo('tunL', () => new T3.BoxGeometry(0.06, 0.08, 0.5)), lampM, x + sx * 1.94, 2.55, z); } }
+    for (let z = z0 - 0.5; z > z1; z -= 2.5) { box(g, 4.9, 0.35, 0.35, 0x5d3f25, x, 3.25, z); for (const sx of [-1, 1]) box(g, 0.35, 3.2, 0.35, 0x5d3f25, x + sx * 2.2, 1.6, z); }
+    box(g, 4.2, 3.2, 0.3, 0x111111, x, 1.6, z1 - 0.1); TM.bake(g); CTR.tunIn = g;
+    let seed = 41; const rnd = () => ((seed = (seed * 9301 + 49297) % 233280) / 233280), it = [], RC = [0x3a332d, 0x433a32, 0x4a4038, 0x362f2a];
+    for (let z = z0 - 0.8; z > z1 - 1.5; z -= 1.3) for (let dx = -3.6; dx <= 3.6; dx += 1.5) { const h = 4.4 + rnd() * 1.8 - Math.abs(dx) * 0.15, w = 1.6 + rnd() * 0.5; it.push(['r', x + dx + (rnd() - 0.5) * 0.4, h * 0.45, z + (rnd() - 0.5) * 0.5, w, h * 0.6, w, rnd() * 6, RC[Math.floor(rnd() * 4)]]); }
+    CTR.tunCap = mergeRocks(it, rnd); LG[0].add(CTR.tunCap);
+  }
   function buildCtr() {
     if (!CTR.built) {
       CTR.built = true; const g0 = LG[0], [px, pz] = CT.pad;
@@ -1466,11 +1477,11 @@
       if (!d.load.length) say('Hier gibt es nichts zu laden – Kisten gibt es an den Minen-Rampen und den Auftrags-Ablagen.');
     }
     if (d.k === 'tr') { // Auftrags-LKW selbst ausliefern: nur die Spur entlang, hoch = Gas Richtung Tunnel
-      const tr = CTR.tr; d.el += dt; tr.v = Math.max(0, Math.min(9, tr.v + (mz < -0.2 ? 5 : mz > 0.2 ? -9 : -1.5) * dt)); tr.x -= tr.v * dt; CTR.gateT = 1;
+      const tr = CTR.tr; d.el += dt; CLIPT.constant = 30; tr.v = Math.max(0, Math.min(9, tr.v + (mz < -0.2 ? 5 : mz > 0.2 ? -9 : -1.5) * dt)); tr.x -= tr.v * dt; CTR.gateT = 1;
       P.x = CT.lane + 0.4; P.z = tr.x - 4.6; P.ang = Math.PI; P.walk = false;
-      if (tr.x < CT.tx - 0.6 && !d.done) { d.done = true; d.bon = Math.round((CTR.lastPay || 0) * 0.3 * Math.max(0, 1 - d.el / 12)); }
-      if (d.done) { tr.v = Math.max(tr.v, 4); d.tun = (d.tun || 0) + dt; if (d.tun < 1.4) return; } // der LKW verschwindet im Tunnel, die Figur bleibt kurz unsichtbar
-      if (d.done) { const bon = d.bon; tr.st = 'none'; tr.v = 0; tr.ld = []; P.ride = null; P.x = CT.lane; P.z = CT.park + 1.2; P.hideT = 0.5;
+      if (tr.x < CT.tx - 7 && !d.done) { d.done = true; d.bon = Math.round((CTR.lastPay || 0) * 0.3 * Math.max(0, 1 - d.el / 12)); }
+      if (d.done) { tr.v = Math.max(tr.v, 4); d.tun = (d.tun || 0) + dt; if (d.tun < 0.6) return; } // der LKW verschwindet im Tunnel, die Figur bleibt kurz unsichtbar
+      if (d.done) { CLIPT.constant = -CT.tx; const bon = d.bon; tr.st = 'none'; tr.v = 0; tr.ld = []; P.ride = null; P.x = CT.lane; P.z = CT.park + 1.2; P.hideT = 0.5;
         if (bon > 0) { sendMail('ctr', bon); sold(bon, false); toast('Selbst ausgeliefert in ' + d.el.toFixed(1) + ' s – Schnelle Lieferung +' + fmt(bon) + '!'); } else toast('Ausgeliefert – für einen Bonus schneller fahren (unter 12 s).'); toastT = 4.5; }
       return;
     }
@@ -1497,6 +1508,7 @@
     { const tr = CTR.tr, show = dev && CTR.built && tr.st === 'out' && tr.ph === 1 && (tr.wait || 0) < 8 && !P.ride; if (show) for (let k = 0; k < 4; k++) items.add('clbl', CT.lane + 1.5 + (k % 2 - 0.5) * 0.4, 0.06, tr.x - 4.6 + (k > 1 ? 0.2 : -0.2), 0, 1.2, 0xffca28); }
     const bo = VEH.bo; if (bo && P.lv === bo.lv) { bo.m.g.position.set(bo.x, 0, bo.z); bo.m.g.rotation.y = bo.ang; if (Math.abs(bo.x - camT.x) < 40) TM.animate(bo.m, dt, now); }
     if (bo && P.ride === bo && bo.drill > 0) { const hx = bo.x, hz = bo.z; drawBar3d(hx, hz, bo.drill); }
+    if (CTR.tunCap) { const inT = P.ride && P.ride.k === 'tr' && CTR.tr.x < CT.tx + 3.5; CTR.tunA = Math.max(0, Math.min(1, (CTR.tunA ?? 1) + (inT ? -dt * 3 : dt * 2))); CTR.tunCap.visible = CTR.tunA > 0.05; CTR.tunCap.scale.y = 0.15 + 0.85 * CTR.tunA; }
     const b = $('rideBtn'); if (b) b.classList.toggle('hidden', !P.ride);
   }
   function stepLager(dt) {
