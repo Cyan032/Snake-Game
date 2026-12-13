@@ -8,7 +8,7 @@
   // TEMPORÄR: Hinweis „Wartungsarbeiten“ – einmal pro Browser-Sitzung, zum Entfernen MAINT auf false setzen
   // TEMPORÄR: Erz-Tycoon wegen Wartungsarbeiten komplett geschlossen. Nur das Dev-Konto (Cyan032) kann weiter.
   // Wieder öffnen: MAINT_FULL auf false setzen (dann erscheint nur noch der kurze Info-Hinweis, solange MAINT true ist).
-  const MAINT = true, MAINT_FULL = true;
+  const MAINT = false, MAINT_FULL = false;
   if (MAINT && location.pathname.startsWith('/tycoon')) {
     let seen = false; try { seen = sessionStorage.getItem('arcadia.maint') === '1'; } catch (e) {}
     const isDevAcc = String(get('arcadia.name', '')).toLowerCase() === 'cyan032';
