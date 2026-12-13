@@ -369,7 +369,7 @@
     box(g, 22, 0.3, 1.6, 0x8a8a86, -27, 0.15, 6.3); TM.add(g, TM.B(22, 0.04, 0.2), TM.warnM(), -27, 0.31, 7.05);
     // Lampenmasten am Bahnsteig, Stationsgebäude und Kistenstapel im Hintergrund
     for (let x = -37; x <= -17; x += 6.5) { box(g, 0.14, 3.0, 0.14, C.STEEL, x, 1.5, 5.7); box(g, 0.6, 0.08, 0.14, C.STEEL, x, 3.0, 5.9); TM.add(g, TM.geo('lampS', () => new T3.SphereGeometry(0.16, 8, 6)), new T3.MeshBasicMaterial({ color: 0xffe0a0 }), x, 2.88, 6.15); }
-    for (const [x, z, h] of HALLOBS.slice(1).map(([x, z], k) => [x, z, [3, 2, 1, 2, 3][k]])) for (let k = 0; k < h; k++) box(g, 1.0, 0.8, 1.0, 0x8d6a42, x, 0.4 + k * 0.8, z);
+    if (!dev) for (const [x, z, h] of HALLOBS.slice(1).map(([x, z], k) => [x, z, [3, 2, 1, 2, 3][k]])) for (let k = 0; k < h; k++) box(g, 1.0, 0.8, 1.0, 0x8d6a42, x, 0.4 + k * 0.8, z);
     const sig = M.signal(); sig.g.position.set(-15.5, 0, 6.6); g.add(sig.g); BAHN.sig = sig;
     TM.signPost('Verladebahnhof', 'train', -24.9, 4.9, g);
     TM.bake(g);
@@ -508,7 +508,7 @@
       if (r.tubeM) out.push([r.tubeM.g.position.x, r.tubeM.g.position.z, 0.4]);
     }
     if (lv === 0) {
-      if (BAHN.built) for (const o of HALLOBS) if (Math.abs(o[0] - x) < 12) out.push(o);
+      if (BAHN.built) for (const o of dev ? HALLOBS.slice(0, 1) : HALLOBS) if (Math.abs(o[0] - x) < 12) out.push(o);
       if (CTR.built) ctrObs(out, x);
       lagerObs(out, x);
       surfObs(out, 0);
@@ -626,22 +626,26 @@
   // ---------- Strom-Update (Dev): Oberfläche mit Solarfeld und Windpark ----------
   const SURF = dev ? NLV : -1;
   if (dev) { LZ.push(-140); const g = new T3.Group(); g.visible = false; scene.add(g); LG.push(g); }
-  const SU = { built: false, t: 60, sun: 1, wind: 0.6, hall: null, top: null, rows: [], mills: [], pads: [], inv: null, board: null, boardKey: '', sky: new T3.Color() };
-  const SUHC = { x: -19.5, z: -8.8 }, SUBUY = [-17.4, -5.6], SUMAXS = 8, SUMAXW = 6, SOLKW = 120, WINDKW = 250;
+  const SU = { built: false, t: 60, sun: 1, wind: 0.6, hall: null, top: null, rows: [], mills: [], pads: [], bats: [], inv: null, board: null, boardKey: '', sky: new T3.Color() };
+  const SUHC = { x: -15.8, z: -6.4 }, SUBUY = [-15.8, -3.4], SUMAXS = 8, SUMAXW = 6, SUMAXB = 4, SOLKW = 600, WINDKW = 800, WINDMIN = 0.3, BATCAP = 600000, BATRATE = 2500;
   const SUTC = () => ({ x: -19.5, z: LZ[SURF] - 4.0 });
-  const SUSOL = (k) => [-34, LZ[SURF] - 8.6 + k * 2.2], SUWIN = (k) => [-7 + (k % 2) * 7, LZ[SURF] - 7.5 + Math.floor(k / 2) * 5.5];
+  const SUBAT = (k) => [-12.4 + (k % 2) * 1.9, LZ[SURF] - 5.4 + Math.floor(k / 2) * 1.6], SUSOL = (k) => [-34, LZ[SURF] - 8.6 + k * 2.2], SUWIN = (k) => [-7 + (k % 2) * 7, LZ[SURF] - 7.5 + Math.floor(k / 2) * 5.5];
   const surfBase = () => { const kw = slot(0, 'kw'); return kw ? slotCost(0, kw, 5) : 1e7; };
-  const surfCost = (k) => (k === 'lift' ? surfBase() : k === 'sol' ? surfBase() * 0.15 * Math.pow(1.6, S.solar | 0) : surfBase() * 0.3 * Math.pow(1.6, S.wind | 0));
+  const SUK = { sol: ['solar', SUMAXS, 0.15, 'Solarreihe', 'bolt'], wind: ['wind', SUMAXW, 0.3, 'Windrad', 'gear'], bat: ['bat', SUMAXB, 0.25, 'Batterie', 'box'] }, suN = (k) => S[SUK[k][0]] | 0;
+  const surfCost = (k) => (k === 'lift' ? surfBase() : surfBase() * SUK[k][2] * Math.pow(1.6, suN(k)));
   const solarKW = () => (S.surf ? (S.solar | 0) * SOLKW * SU.sun : 0), windKW = () => (S.surf ? (S.wind | 0) * WINDKW * SU.wind : 0), surfKW = () => solarKW() + windKW();
   function buildSurfHall() {
-    if (SU.hall) return; const m = M.bigLift(); m.g.position.set(SUHC.x, 0, SUHC.z - 0.8); LG[0].add(m.g); SU.hall = m; TM.signPost('Oberfläche ↑', 'bolt', SUHC.x + 2.6, SUHC.z + 0.4, LG[0]);
+    if (SU.hall) return; const m = M.bigLift(); m.g.position.set(SUHC.x, 0, SUHC.z - 0.8); LG[0].add(m.g); SU.hall = m; TM.signPost('Oberfläche ↑', 'bolt', SUHC.x - 2.7, SUHC.z + 0.4, LG[0]);
   }
   function buildSurface() {
     if (SU.built) return; SU.built = true; const g = LG[SURF], z0 = LZ[SURF];
-    const gt = labelTex(256, 256, (c, w, h) => { c.fillStyle = '#4f8a3a'; c.fillRect(0, 0, w, h); let s = 7; const r = () => ((s = (s * 9301 + 49297) % 233280) / 233280); for (let k = 0; k < 900; k++) { c.fillStyle = ['#5f9c45', '#467d33', '#6aa84f', '#3f7230'][k % 4]; c.fillRect(r() * w, r() * h, 3, 5); } for (let k = 0; k < 40; k++) { c.fillStyle = ['#fff7a8', '#ffffff', '#ffb0c8'][k % 3]; c.fillRect(r() * w, r() * h, 3, 3); } });
-    gt.tex.wrapS = gt.tex.wrapT = T3.RepeatWrapping; gt.tex.repeat.set(14, 7);
+    const gt = labelTex(512, 512, (c, w, h) => { c.fillStyle = '#4c7a36'; c.fillRect(0, 0, w, h); let s = 7; const r = () => ((s = (s * 9301 + 49297) % 233280) / 233280);
+      for (let k = 0; k < 70; k++) { const x = r() * w, y = r() * h, rd = 30 + r() * 70, gr = c.createRadialGradient(x, y, 0, x, y, rd), col = ['74,112,50', '86,128,58', '66,100,44', '92,122,62'][k % 4]; gr.addColorStop(0, 'rgba(' + col + ',.55)'); gr.addColorStop(1, 'rgba(' + col + ',0)'); c.fillStyle = gr; c.fillRect(x - rd, y - rd, rd * 2, rd * 2); }
+      c.lineWidth = 1.5; for (let k = 0; k < 1400; k++) { const x = r() * w, y = r() * h; c.strokeStyle = k % 3 ? 'rgba(52,84,36,.5)' : 'rgba(120,160,80,.45)'; c.beginPath(); c.moveTo(x, y); c.lineTo(x + (r() - 0.5) * 3, y - 4 - r() * 4); c.stroke(); }
+      for (let k = 0; k < 18; k++) { c.fillStyle = ['rgba(255,247,190,.8)', 'rgba(255,255,255,.75)'][k % 2]; c.beginPath(); c.arc(r() * w, r() * h, 1.6, 0, 7); c.fill(); } });
+    gt.tex.wrapS = gt.tex.wrapT = T3.RepeatWrapping; gt.tex.repeat.set(7, 3.5);
     const gr = new T3.Mesh(new T3.PlaneGeometry(120, 60), new T3.MeshLambertMaterial({ map: gt.tex })); gr.rotation.x = -Math.PI / 2; gr.position.set(-20, -0.01, z0); gr.receiveShadow = true; g.add(gr);
-    box(g, 4, 0.03, 22, 0x9a8a6a, -19.5, 0.0, z0 + 1); // Weg
+    box(g, 3.2, 0.03, 22, 0x8a7a5c, -19.5, 0.0, z0 + 1); for (let k = 0; k < 14; k++) box(g, 0.5 + (k % 3) * 0.2, 0.035, 0.4, 0x9a8c70, -20.6 + ((k * 7) % 11) * 0.2, 0.005, z0 - 9 + k * 1.6);
     for (const [x, z, s] of [[-46, z0 - 12, 1.2], [-44, z0 + 9, 1], [4, z0 + 9, 1.1], [7, z0 - 12, 1.3], [-12, z0 - 14, 0.9], [-30, z0 - 14, 1.1], [-2, z0 + 11, 0.8], [-38, z0 + 11, 1]]) {
       cyl(g, 0.18 * s, 0.25 * s, 1.6 * s, 0x6b4a2a, x, 0.8 * s, z, 8); add(g, new T3.ConeGeometry(1.2 * s, 2.6 * s, 9), 0x2f6b2a, x, 2.6 * s, z); add(g, new T3.ConeGeometry(0.9 * s, 2.0 * s, 9), 0x3a7f33, x, 3.6 * s, z); }
     for (const [x, z] of [[-42, z0 - 2], [-26, z0 + 8], [2, z0 + 2], [-13, z0 + 8]]) add(g, new T3.DodecahedronGeometry(0.6, 0), 0x8a8a84, x, 0.3, z);
@@ -650,12 +654,14 @@
     const inv = M.inverter(); inv.g.position.set(-25.5, 0, z0 - 4.5); g.add(inv.g); SU.inv = inv;
     const bl = labelTex(512, 256, () => {}), bm = new T3.Mesh(new T3.PlaneGeometry(2.6, 1.3), new T3.MeshBasicMaterial({ map: bl.tex })); bm.position.set(-25.5, 2.6, z0 - 4.4); g.add(bm);
     box(g, 0.12, 2.0, 0.12, 0x6b6f75, -26.6, 1.0, z0 - 4.6); box(g, 0.12, 2.0, 0.12, 0x6b6f75, -24.4, 1.0, z0 - 4.6); SU.board = bl;
-    SU.pads = [{ k: 'sol', x: -25.5, z: z0 + 4.2 }, { k: 'wind', x: -13.5, z: z0 + 4.2 }].map((p) => { const L2 = labelTex(256, 256, () => {}), m = new T3.Mesh(new T3.PlaneGeometry(2.2, 2.2), new T3.MeshBasicMaterial({ map: L2.tex, transparent: true, depthWrite: false })); m.rotation.x = -Math.PI / 2; m.position.set(p.x, 0.04, p.z); g.add(m); return Object.assign(p, { m, L: L2, key: '', t: 0, lock: false }); });
+    SU.pads = [{ k: 'sol', x: -25.5, z: z0 + 4.2 }, { k: 'wind', x: -13.5, z: z0 + 4.2 }, { k: 'bat', x: -13.5, z: z0 + 0.6 }].map((p) => { const L2 = labelTex(256, 256, () => {}), m = new T3.Mesh(new T3.PlaneGeometry(2.2, 2.2), new T3.MeshBasicMaterial({ map: L2.tex, transparent: true, depthWrite: false })); m.rotation.x = -Math.PI / 2; m.position.set(p.x, 0.04, p.z); g.add(m); return Object.assign(p, { m, L: L2, key: '', t: 0, lock: false }); });
     surfSync();
   }
   function surfSync() {
     if (!SU.built) return; const g = LG[SURF];
     while (SU.rows.length < Math.min(SUMAXS, S.solar | 0)) { const k = SU.rows.length, m = M.solarRow(), [x, z] = SUSOL(k); m.g.position.set(x, 0, z); g.add(m.g); SU.rows.push(m); }
+    while (SU.bats.length < Math.min(SUMAXB, S.bat | 0)) { const k = SU.bats.length, b = grp(g, SUBAT(k)[0], 0, SUBAT(k)[1]); box(b, 1.5, 0.15, 1.1, 0x5a5f66, 0, 0.07, 0); box(b, 1.3, 1.5, 0.9, 0xe8ecef, 0, 0.9, 0); box(b, 1.34, 0.12, 0.94, 0x2e7d32, 0, 1.45, 0);
+      for (let j = 0; j < 4; j++) box(b, 0.18, 0.06, 0.02, 0x7cff7a, -0.4 + j * 0.27, 1.15, 0.46); box(b, 0.5, 0.3, 0.02, 0x30343a, 0, 0.6, 0.46); SU.bats.push(b); }
     while (SU.mills.length < Math.min(SUMAXW, S.wind | 0)) { const k = SU.mills.length, m = M.windmill(), [x, z] = SUWIN(k); m.g.position.set(x, 0, z); m.g.rotation.y = -0.3; g.add(m.g); SU.mills.push(m); }
   }
   function surfObs(out, lv) {
@@ -663,23 +669,24 @@
     if (lv !== SURF) return; const c = SUTC(); out.push([c.x - 1.6, c.z + 0.4, 0.35], [c.x + 1.6, c.z + 0.4, 0.35], [c.x, c.z - 0.8, 1.3], [-25.5, LZ[SURF] - 4.5, 0.8]);
     for (let k = 0; k < SU.rows.length; k++) { const [x, z] = SUSOL(k); for (let d = -5; d <= 5; d += 2) out.push([x + d, z, 0.75]); }
     for (let k = 0; k < SU.mills.length; k++) { const [x, z] = SUWIN(k); out.push([x, z, 1.3]); }
+    for (let k = 0; k < SU.bats.length; k++) { const [x, z] = SUBAT(k); out.push([x, z, 0.85]); }
   }
   function surfPadDraw(p) {
-    const n = p.k === 'sol' ? S.solar | 0 : S.wind | 0, mx = p.k === 'sol' ? SUMAXS : SUMAXW, full = n >= mx, cost = surfCost(p.k), ok = S.money >= cost, key = n + '|' + full + '|' + ok + '|' + Math.round(p.t * 10);
+    const n = suN(p.k), mx = SUK[p.k][1], full = n >= mx, cost = surfCost(p.k), ok = S.money >= cost, key = n + '|' + full + '|' + ok + '|' + Math.round(p.t * 10);
     if (key === p.key) return; p.key = key; const c = p.L.g, w = 256, h = 256; c.clearRect(0, 0, w, h);
     c.fillStyle = full ? 'rgba(60,60,60,.55)' : ok ? 'rgba(46,125,50,.82)' : 'rgba(120,40,40,.75)'; rrect(c, 8, 8, w - 16, h - 16, 34); c.fill(); c.strokeStyle = '#fff'; c.lineWidth = 6; rrect(c, 8, 8, w - 16, h - 16, 34); c.stroke();
     if (p.t > 0 && !full) { c.fillStyle = 'rgba(255,255,255,.35)'; c.fillRect(14, h - 30, (w - 28) * Math.min(1, p.t / 0.45), 14); }
-    c.fillStyle = '#fff'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = '700 34px Fredoka, sans-serif'; c.fillText(p.k === 'sol' ? 'Solarreihe' : 'Windrad', w / 2, 52);
-    paintIcon(c, p.k === 'sol' ? 'bolt' : 'gear', w / 2, 112, 56, '#fff', 2.4); c.font = '600 28px Fredoka, sans-serif'; c.fillText(n + ' / ' + mx, w / 2, 166); c.font = '700 32px Fredoka, sans-serif'; c.fillText(full ? 'Voll ausgebaut' : fmt(cost), w / 2, 206);
+    c.fillStyle = '#fff'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = '700 34px Fredoka, sans-serif'; c.fillText(SUK[p.k][3], w / 2, 52);
+    paintIcon(c, SUK[p.k][4], w / 2, 112, 56, '#fff', 2.4); c.font = '600 28px Fredoka, sans-serif'; c.fillText(n + ' / ' + mx, w / 2, 166); c.font = '700 32px Fredoka, sans-serif'; c.fillText(full ? 'Voll ausgebaut' : fmt(cost), w / 2, 206);
     p.L.tex.needsUpdate = true;
   }
   function surfPadStep(dt) {
     for (const p of SU.pads) { const on = Math.abs(P.x - p.x) < 1.1 && Math.abs(P.z - p.z) < 1.1;
       if (!on) { p.lock = false; p.t = 0; continue; } if (p.lock) continue;
       p.t += dt; if (p.t < 0.45) continue; p.lock = true; p.t = 0;
-      const n = p.k === 'sol' ? S.solar | 0 : S.wind | 0, mx = p.k === 'sol' ? SUMAXS : SUMAXW; if (n >= mx) { toast('Schon voll ausgebaut.'); continue; }
+      const n = suN(p.k), mx = SUK[p.k][1]; if (n >= mx) { toast('Schon voll ausgebaut.'); continue; }
       const cost = surfCost(p.k); if (S.money < cost) { toast('Zu wenig Geld – du brauchst ' + fmt(cost)); continue; }
-      S.money -= cost; if (p.k === 'sol') S.solar = n + 1; else S.wind = n + 1; surfSync(); sfx('coin'); toast(p.k === 'sol' ? 'Solarreihe ' + (n + 1) + ' gebaut – bis ' + SOLKW + ' kW bei Sonne' : 'Windrad ' + (n + 1) + ' gebaut – bis ' + WINDKW + ' kW bei Wind'); saveLocal(); }
+      S.money -= cost; S[SUK[p.k][0]] = n + 1; surfSync(); sfx('coin'); toast(p.k === 'sol' ? 'Solarreihe ' + (n + 1) + ' gebaut – bis ' + SOLKW + ' kW bei Sonne' : p.k === 'wind' ? 'Windrad ' + (n + 1) + ' gebaut – bis ' + WINDKW + ' kW bei Wind' : 'Batterie ' + (n + 1) + ' gebaut – speichert überschüssigen Strom für die Nacht'); saveLocal(); }
   }
   const SUBP = { t: 0, lock: false, m: null, L: null, key: '' };
   function surfBuyStep(dt) {
@@ -696,7 +703,7 @@
   }
   function stepSurf(dt) {
     if (!dev) return; SU.t += dt; const ph = (SU.t % 240) / 240; SU.sun = Math.max(0, Math.min(1, Math.sin(ph * Math.PI * 2) * 1.4));
-    const w = 0.6 + 0.3 * Math.sin(SU.t / 37) + 0.15 * Math.sin(SU.t / 11.3 + 1); SU.wind = Math.max(0.2, Math.min(1, w));
+    const w = 0.6 + 0.3 * Math.sin(SU.t / 37) + 0.15 * Math.sin(SU.t / 11.3 + 1); SU.wind = Math.max(WINDMIN, Math.min(1, w));
   }
   function renderSurf(dt, now) {
     if (SU.hall && P.lv === 0 && camT.x < 0) { SU.hall.st.work = !!(LIFT.ride && (LIFT.ride.to === SURF)); TM.animate(SU.hall, dt, now); }
@@ -707,8 +714,8 @@
     SU.sunM.position.set(camT.x + Math.cos(a) * 60, Math.sin(a) * 40 + 4, z0 - 50); SU.sunM.material.color.setHex(d > 0 ? 0xfff2b0 : 0xdde6ff); SU.sunM.visible = true;
     for (const m of SU.mills) { m.st.speed = SU.wind; TM.animate(m, dt, now); } if (SU.inv) TM.animate(SU.inv, dt, now); if (SU.top) { SU.top.st.work = !!LIFT.ride; TM.animate(SU.top, dt, now); }
     for (const p of SU.pads) surfPadDraw(p);
-    const key = Math.round(solarKW()) + '|' + Math.round(windKW()); if (key !== SU.boardKey) { SU.boardKey = key; const c = SU.board.g, w = 512, h = 256; c.fillStyle = '#1d2a22'; c.fillRect(0, 0, w, h); c.strokeStyle = '#9aa3ab'; c.lineWidth = 10; c.strokeRect(5, 5, w - 10, h - 10);
-      c.fillStyle = '#7cff7a'; c.font = '700 40px Fredoka, sans-serif'; c.textAlign = 'center'; c.fillText('Ökostrom', w / 2, 56); c.font = '600 36px Fredoka, sans-serif'; c.fillStyle = '#ffd27a'; c.fillText('Solar: ' + Math.round(solarKW()) + ' kW (' + Math.round(SU.sun * 100) + ' % Sonne)', w / 2, 122); c.fillStyle = '#9fd8ff'; c.fillText('Wind: ' + Math.round(windKW()) + ' kW (' + Math.round(SU.wind * 100) + ' % Wind)', w / 2, 180); c.fillStyle = '#fff'; c.fillText('Gesamt: ' + Math.round(surfKW()) + ' kW', w / 2, 232); SU.board.tex.needsUpdate = true; }
+    const key = Math.round(solarKW()) + '|' + Math.round(windKW()) + '|' + Math.round(PW.bat || 0) + '|' + (S.bat ? Math.round((S.batE || 0) / (S.bat * BATCAP) * 100) : -1); if (key !== SU.boardKey) { SU.boardKey = key; const c = SU.board.g, w = 512, h = 256; c.fillStyle = '#1d2a22'; c.fillRect(0, 0, w, h); c.strokeStyle = '#9aa3ab'; c.lineWidth = 10; c.strokeRect(5, 5, w - 10, h - 10);
+      c.fillStyle = '#7cff7a'; c.font = '700 40px Fredoka, sans-serif'; c.textAlign = 'center'; c.fillText('Ökostrom', w / 2, 56); c.font = '600 36px Fredoka, sans-serif'; c.fillStyle = '#ffd27a'; c.fillText('Solar: ' + Math.round(solarKW()) + ' kW (' + Math.round(SU.sun * 100) + ' % Sonne)', w / 2, 122); c.fillStyle = '#9fd8ff'; c.fillText('Wind: ' + Math.round(windKW()) + ' kW (' + Math.round(SU.wind * 100) + ' % Wind)', w / 2, 180); c.fillStyle = '#fff'; c.fillText(S.bat ? 'Akku: ' + Math.round((S.batE || 0) / (S.bat * BATCAP) * 100) + ' % (' + (PW.bat > 0 ? '+' + Math.round(PW.bat) : Math.round(PW.bat)) + ' kW)' : 'Gesamt: ' + Math.round(surfKW()) + ' kW', w / 2, 232); SU.board.tex.needsUpdate = true; }
   }
 
   // ---------- Geld ----------
@@ -731,7 +738,10 @@
     const kwOn = kw && !kw.broken && zs0.bunk > 0;
     const not = notP() + surfKW(), sup = devPow ? 1e9 : not + (kwOn ? kwOut(kl) : 0);
     if (kwOn) { const load = Math.max(0, Math.min(1, (dem - not) / kwOut(kl))); zs0.bunk = Math.max(0, zs0.bunk - KWBURN[kl - 1] * (1 - 0.08 * rs('v_coal')) * Math.max(0.15, load) * dt); kw.work = true; } else if (kw) kw.work = false;
-    PW.sup = sup; PW.dem = dem; PW.f = dem > 0 ? Math.min(1, sup / dem) : 1;
+    let sup2 = sup; const bn = S.surf ? S.bat | 0 : 0;
+    if (bn && !devPow) { const cap = bn * BATCAP, rate = bn * BATRATE; S.batE = Math.max(0, Math.min(cap, +S.batE || 0)); const diff = sup - dem;
+      if (diff > 0) { const c = Math.min(diff, rate); S.batE = Math.min(cap, S.batE + c * dt); PW.bat = -c; } else { const d = Math.min(-diff, rate, S.batE / Math.max(dt, 1e-3)); S.batE -= d * dt; sup2 += d; PW.bat = d; } } else PW.bat = 0;
+    PW.sup = sup2; PW.dem = dem; PW.f = dem > 0 ? Math.min(1, sup2 / dem) : 1;
     if (PW.f < 0.999) { PW.short += dt; if (PW.short > 2) tip(2, 'Zu wenig Strom! Die Maschinen laufen langsamer. Bau das Kraftwerk in der Kohle-Mine und füttere es mit Kohle.'); } else PW.short = 0;
     return PW.f;
   }
@@ -2257,7 +2267,7 @@
       let rows = ''; for (let i = 0; i < NZ; i++) { if (!S.z[i].u) continue; let d = 0; for (const sl of SLOTS[i]) { const l = lvOf(i, sl.k); if (l > 0) d += powOf(i, sl.kind, l); } rows += `<tr><td>${ZN[i].name}-Mine</td><td>${d} kW</td></tr>`; }
       if (LIFT.built) rows += '<tr><td>Aufzug</td><td>25 kW</td></tr>';
       if (HOCH.built) rows += '<tr><td>Hochband + Kisten-Aufzug</td><td>10 kW</td></tr>';
-      const eco = S.surf ? `<tr><td>Solarfeld (${S.solar | 0} Reihen, ${Math.round(SU.sun * 100)} % Sonne)</td><td>${Math.round(solarKW())} kW</td></tr><tr><td>Windpark (${S.wind | 0} Windräder, ${Math.round(SU.wind * 100)} % Wind)</td><td>${Math.round(windKW())} kW</td></tr>` : '';
+      const eco = S.surf ? `<tr><td>Solarfeld (${S.solar | 0} Reihen, ${Math.round(SU.sun * 100)} % Sonne)</td><td>${Math.round(solarKW())} kW</td></tr><tr><td>Windpark (${S.wind | 0} Windräder, ${Math.round(SU.wind * 100)} % Wind)</td><td>${Math.round(windKW())} kW</td></tr>${S.bat ? `<tr><td>Batterien (${S.bat | 0}, ${Math.round((S.batE || 0) / (S.bat * BATCAP) * 100)} % voll)</td><td>${PW.bat > 0 ? '+' + Math.round(PW.bat) + ' kW' : PW.bat < 0 ? 'lädt ' + Math.round(-PW.bat) + ' kW' : '–'}</td></tr>` : ''}` : '';
       body.innerHTML = `<div class="big" style="color:${PW.f < 1 ? '#c62828' : 'var(--ink)'}"><span class="ico" style="width:30px;height:30px;color:#f2c21a;vertical-align:-3px">${svgI('bolt', 2.4)}</span> ${Math.round(Math.min(PW.sup, 1e7))} / ${Math.round(PW.dem)} kW</div>
         <p class="note" style="text-align:center">${PW.f < 1 ? 'Zu wenig Strom: alle Maschinen laufen mit ' + pct + ' % Tempo.' : 'Genug Strom – alles läuft mit voller Kraft.'}</p>
         ${bar(PW.dem, Math.max(PW.sup, PW.dem), PW.f < 1 ? '#e57373' : '#66bb6a')}
@@ -2435,7 +2445,7 @@
     loaded = load();
     if (loaded) { S = loaded; P.lv = S.plv | 0; P.x = S.pos[0]; P.z = S.pos[1]; }
     if (lvOf(4, 'gate')) buildLiftHalls();
-    S.solar = Math.max(0, Math.min(SUMAXS, S.solar | 0)); S.wind = Math.max(0, Math.min(SUMAXW, S.wind | 0)); if (!dev) S.surf = 0; if (S.surf) buildSurfHall(); if (P.lv >= NLV && P.lv !== SURF || (P.lv === SURF && !S.surf)) { P.lv = 0; P.x = SUBUY[0]; P.z = SUBUY[1] + 1.5; }
+    S.solar = Math.max(0, Math.min(SUMAXS, S.solar | 0)); S.wind = Math.max(0, Math.min(SUMAXW, S.wind | 0)); S.bat = Math.max(0, Math.min(SUMAXB, S.bat | 0)); if (!dev) S.surf = 0; if (S.surf) buildSurfHall(); if (P.lv >= NLV && P.lv !== SURF || (P.lv === SURF && !S.surf)) { P.lv = 0; P.x = SUBUY[0]; P.z = SUBUY[1] + 1.5; }
     for (let lv = 1; lv < NLV - 1; lv++) if (lvOf(lvLast(lv), 'gate')) buildDeepLift(lv);
     for (let i = 0; i < NZ; i++) { if (S.z[i].u) { ensureLevel(LVL(i)); buildZone(i); } else R[i].lock = lockDecal(i); }
     for (let i = 0; i < NZ; i++) if (S.z[i].u && lvOf(i, 'hb')) buildHB(i);

@@ -999,10 +999,13 @@
   MODELS.solarRow = () => make('solarRow', (g, info) => {
     const cellT = labelTex(128, 128, (c, w, h) => { c.fillStyle = '#16305e'; c.fillRect(0, 0, w, h); c.strokeStyle = '#6f8fc8'; c.lineWidth = 2; for (let k = 0; k <= 4; k++) { c.beginPath(); c.moveTo(k * w / 4, 0); c.lineTo(k * w / 4, h); c.stroke(); c.beginPath(); c.moveTo(0, k * h / 4); c.lineTo(w, k * h / 4); c.stroke(); } }).tex;
     const cm = new T3.MeshPhongMaterial({ map: cellT, shininess: 90, specular: 0x8899bb });
-    for (let k = 0; k < 6; k++) { const x = -5 + k * 2.0, p2 = grp(g, x, 0, 0);
-      box(p2, 0.08, 0.7, 0.08, STEEL, 0, 0.35, 0.3); box(p2, 0.08, 1.05, 0.08, STEEL, 0, 0.52, -0.3);
-      const pan = grp(p2, 0, 0.9, 0); pan.rotation.x = -0.55; box(pan, 1.86, 0.05, 1.26, 0x9aa3ab, 0, 0, 0); add(pan, PL(1.78, 1.18), cm, 0, 0.03, 0, -Math.PI / 2); }
-    box(g, 12.2, 0.06, 0.12, 0x2b2b2e, 0, 0.08, 0.5);
+    // Panels nach Süden geneigt: vordere Kante (z+) unten, hintere (z−) oben; Stützen reichen genau bis an die Träger
+    const TL = 0.5, yC = 0.95, zF = 0.42, zB = -0.42, yF = yC - Math.tan(TL) * zF - 0.06, yB = yC + Math.tan(TL) * zF - 0.06;
+    for (let k = 0; k < 6; k++) { const pan = grp(g, -5 + k * 2.0, yC, 0); pan.rotation.x = TL; box(pan, 1.9, 0.05, 1.22, 0x9aa3ab, 0, 0, 0); add(pan, PL(1.82, 1.14), cm, 0, 0.03, 0, -Math.PI / 2); }
+    for (const [z, y] of [[zF, yF], [zB, yB]]) box(g, 12.0, 0.08, 0.08, 0x8a9096, 0, y, z); // Längsträger
+    for (let x = -5.5; x <= 5.6; x += 2.75) { box(g, 0.1, yF, 0.1, STEEL, x, yF / 2, zF); box(g, 0.1, yB, 0.1, STEEL, x, yB / 2, zB);
+      box(g, 0.06, 0.06, zF - zB, 0x8a9096, x, yF - 0.05, 0); box(g, 0.05, Math.hypot(yB - 0.15, zF - zB), 0.05, 0x8a9096, x, (yB + 0.15) / 2, 0, Math.atan2(zB - zF, yB - 0.15));
+      for (const z of [zF, zB]) box(g, 0.3, 0.08, 0.3, 0x9a9890, x, 0.04, z); }
     info.r = 0;
   });
   MODELS.windmill = () => make('windmill', (g, info) => {
