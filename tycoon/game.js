@@ -79,7 +79,7 @@
     if (dev && i === 0) s.push({ k: 'vb', kind: 'veh2', name: 'Bohr-Fahrzeug', icon: 'dig', base: 15000, max: 3, pad: [9.0, 3.0] });
     if (dev && i === 0) s.push({ k: 'vs', kind: 'veh3', name: 'Gabelstapler', icon: 'box', base: 30000, max: 3, pad: [-38.6, 2.0] });
     if (dev && i === 0) s.push({ k: 'vd', kind: 'veh', name: 'Draisine', icon: 'train', base: 8000, max: 5, pad: [-16.6, 3.3] });
-    else s.push({ k: 'o2', kind: 'oven', idx: 1, name: '2. ' + ZN[i].mach, icon: 'factory', base: 900, max: 5, pad: [-9.4, -1.0] });
+    if (i !== 0) s.push({ k: 'o2', kind: 'oven', idx: 1, name: '2. ' + ZN[i].mach, icon: 'factory', base: 900, max: 5, pad: [-9.4, -1.0] });
     s.push({ k: 'oa', kind: 'oarm', name: 'Ausgabe-Arm', icon: 'arm', base: 300, max: 5, pad: dev ? [-9.2, 2.9] : [-9.2, 1.7] });
     s.push({ k: 'rp', kind: 'rp', name: 'Rohrpost', icon: 'tube', base: 400, max: 1, pad: [-6.2, 2.4] });
     s.push({ k: 'rb', kind: 'robot', name: 'Wartungs-Roboter', icon: 'robot', base: 800, max: 5, pad: dev ? [1.3, 3.6] : [2.2, 3.6] });
@@ -1399,7 +1399,7 @@
       if (q.length && e && !e.broken) { q[0].t += dt * f; if (q[0].t >= q[0].need) { const it = q.shift(); F.a.push({ x: FX[j] + 1.0, n: it.n, t: j + 1 }); cntAdd('proc' + j); if (r.lv === P.lv && Math.abs(r.cx - P.x) < 22) addFloat(FACN[i][j][1], r.cx + FX[j] + 1.0, 1.7, r.cz + FZ, j ? '#9fd0ff' : '#ffcc80'); } } }
     // Packstation: je Stufe sammeln, ab 40 Stück (oder nach 6 s) eine Kiste packen
     for (const b of F.a) if (b.x >= FA1) { F.pk[b.t] += b.n; b.gone = true; } F.a = F.a.filter((b) => !b.gone);
-    F.pkT += dt; { const e = r.mach.pk; if (e) e.work = F.pk[0] + F.pk[1] + F.pk[2] > 0 || F.pkT < 1.2; } for (let t = 0; t < 3; t++) if (F.pk[t] >= 40 || (F.pk[t] > 0 && F.pkT > 6)) { const n = Math.min(80, F.pk[t]); F.pk[t] -= n; F.pkT = 0; F.b.push({ z: FZ + 0.6, c: { n, p: i, a: 0, t, ft: 1 } }); if (r.lv === P.lv && Math.abs(r.cx - P.x) < 25) sfxAt('thunk', r.cx + FA1, r.cz + FZ, 0.5); }
+    F.pkT += dt; { const e = r.mach.pk; if (e) e.work = F.pk[0] + F.pk[1] + F.pk[2] > 0 || F.pkT < 1.2; } for (let t = 0; t < 3; t++) if (F.pk[t] >= 40 || (F.pk[t] > 0 && F.pkT > 6)) { const n = Math.min(80, F.pk[t]); F.pk[t] -= n; F.pkT = 0; F.b.push({ z: FZ + 0.6, c: { n, p: i, a: n, t, ft: 1 } }); if (r.lv === P.lv && Math.abs(r.cx - P.x) < 25) sfxAt('thunk', r.cx + FA1, r.cz + FZ, 0.5); }
     // Band B: Kisten fahren zum Hauptband und reihen sich im Reißverschluss ein
     F.wait = false; for (let k = 0; k < F.b.length; k++) { const it = F.b[k], lim = k ? F.b[k - 1].z - 0.75 : FBZ1; it.z = Math.min(it.z + v, lim); }
     if (F.b.length && F.b[0].z >= FBZ1 - 1e-6) { const x = r.cx + FBX; if (beltFree(r.lv, x)) { const c = F.b.shift().c; c.x = x; CR[r.lv].push(c); } else F.wait = true; }
@@ -2197,6 +2197,9 @@
     if (fix > 0) { base.money += fix; pendingToast = 'Fehler behoben – ' + fmt(fix) + ' zurückerstattet'; }
     { let back = 0; base.z.forEach((z, i) => { const l = z.lv.sp | 0; for (let n = 1; n <= l; n++) back += 700 * ZN[i].F * Math.pow(3, n - 1); back += z.paid.sp || 0; delete z.lv.sp; delete z.paid.sp; delete z.sp; });
       if (back > 0) { base.money += back; pendingToast = 'Die Sondergebäude wurden entfernt – ' + fmt(back) + ' zurückerstattet.'; } }
+    { // Fehler vom 13.12.: In der Kohle-Mine tauchte kurz ein Feld „2. Ofen“ auf (lag auf dem Kraftwerk) – entfernen und erstatten
+      const z = base.z[0], l = z.lv.o2 | 0; let back = z.paid.o2 || 0; for (let n = 1; n <= l; n++) back += Math.round(900 * ZN[0].F * Math.pow(3, n - 1));
+      if (l || z.paid.o2) { delete z.lv.o2; delete z.paid.o2; base.money += back; pendingToast = 'Fehler behoben: Der 2. Ofen in der Kohle-Mine war ein Versehen – ' + fmt(back) + ' zurückerstattet.'; } }
     if (!(base.z[0].lv.ctr > 0)) base.ctr.cur = null;
     // 3.0: Zähler, Erfolge, Tagesaufgaben, Verlauf (alte Stände bekommen ihre schon erreichten Erfolge still nachgetragen)
     base.cnt = sv.cnt && typeof sv.cnt === 'object' ? sv.cnt : {}; base.ach = sv.ach && typeof sv.ach === 'object' ? sv.ach : {};
