@@ -20,7 +20,7 @@ const BOARDS = {
   zombie2: { max: 1000 },
   zcoop2: { max: 1000 },
   // Erz-Tycoon 2 (neue Rangliste seit dem Maschinen-Update): Gesamtverdienst
-  tycoon3: { max: 9e18 }, // Erz-Tycoon ab dem Rekord-Reset: nur Verdienst ab dann (tycoon2 bleibt unbenutzt liegen)
+  tycoon3: { max: 1e30 }, // Erz-Tycoon ab dem Rekord-Reset: nur Verdienst ab dann (tycoon2 bleibt unbenutzt liegen)
   sol: { low: true, min: 30, max: 36000 },
 };
 // Bestenlisten der Version 2: nur noch Rekorde aus dem Rekord-Modus (die alten Listen bleiben unbenutzt liegen)

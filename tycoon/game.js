@@ -12,6 +12,7 @@
   let TS = DBG ? +(QS.get('ts') || 1) : 1;
   // Dev-Modus (nur Konto Cyan032, vom Server bestätigt): eigener lokaler Spielstand, keine Cloud, keine Rangliste, keine XP
   let devOk = false, devInf = false, devPow = false, dev = false; try { dev = sessionStorage.getItem('tycoon2.dev') === '1'; } catch (e) {}
+  const NEW = true; // 3.x-Inhalte (Fahrzeuge, Fabriken, Tiefen-Ebenen, Oberfläche, Granitwerk, Ruhm) für alle freigeschaltet
   const xp = (n) => { if (!dev && window.Arcadia && Arcadia.xp) Arcadia.xp(n, 'Erz-Tycoon'); };
   const KEY = { local: 'tycoon2.local', save: 'tycoon2.save', dev: 'tycoon2.dev', rec: 'tycoon3n.rec' }; // seit der Aktien-Bremse (13.12.) neuer Schlüssel, damit alte zu hohe Werte nicht wieder hochgeladen werden
 
@@ -27,7 +28,7 @@
     { name: 'Magma', ore: 'Magmakristall', prod: 'Energiekerne', mach: 'Kristall-Presse', val: 7e6, F: 3e7, oreC: 0x3a2a28, spot: 0xff3ad0, shine: 1, prodC: 0xff5ad8, prodGlow: 0x7a1a60, floor: 0x3a2522, lore: 0x7a2a3a },
   ];
   // 3.3 (nur Dev): Tiefen-Ebenen unter Ebene 2, je 3 Minen, wechselnde Themen; Werte steigen weiter um ×6,3 je Mine
-  const DEEP = dev ? 4 : 0, THEMES = [
+  const DEEP = NEW ? 4 : 0, THEMES = [
     { n: 'Eishöhle', rc: [0x6f8796, 0x82a0b0, 0x5d7380, 0x9bb8c6], fl: 0x3e5664, ground: 0x2a3c46, hemi: 0xc8dcec, hg: 0x14222a, lamp: 0x8fc8ee },
     { n: 'Kristallgrotte', rc: [0x3a2a4a, 0x4a3460, 0x2e2240, 0x553a6e], fl: 0x3a2e48, ground: 0x231a2e, hemi: 0xe6c8ff, hg: 0x22102e, lamp: 0xd08aff },
     { n: 'Untergrundsee', rc: [0x2a3a40, 0x334650, 0x223036, 0x3c5058], fl: 0x2a3a3e, ground: 0x15232a, hemi: 0xbfe8e6, hg: 0x0a1c22, lamp: 0x6adfd0 },
@@ -97,16 +98,16 @@
     L.armX.forEach((x, k) => s.push({ k: 'a' + k, kind: 'arm', idx: k, name: 'Greifarm ' + (k + 1), icon: 'arm', base: 150 * Math.pow(1.6, k), max: 5, pad: [x, -1.0] }));
     s.push({ k: 'o1', kind: 'oven', idx: 0, name: ZN[i].mach, icon: 'factory', base: 150, max: 5, pad: [-5.6, -1.0] });
     if (i === 0) s.push({ k: 'kw', kind: 'kw', name: 'Kraftwerk', icon: 'plant', base: 350, max: 5, pad: [-9.4, -1.0] }, { k: 'lab', kind: 'lab', name: 'Forschungslabor', icon: 'flask', base: LABBASE, max: 5, pad: L.labBuy }, { k: 'ctr', kind: 'ctr', name: 'Auftragsbüro', icon: 'truck', base: CTRBASE, max: 5, pad: L.ctrBuy }, { k: 'lager', kind: 'lager', name: 'Lagerhaus', icon: 'box', base: 60000, max: 5, pad: [-39.4, 4.9] });
-    if (dev && i === 0) s.push({ k: 'vb', kind: 'veh2', name: 'Bohr-Fahrzeug', icon: 'dig', base: 15000, max: 3, pad: [9.0, 3.0] });
-    if (dev && i === 0) s.push({ k: 'vs', kind: 'veh3', name: 'Gabelstapler', icon: 'box', base: 30000, max: 3, pad: [-38.6, 2.0] });
-    if (dev && i === 0) s.push({ k: 'vd', kind: 'veh', name: 'Draisine', icon: 'train', base: 8000, max: 5, pad: [-16.6, 3.3] });
+    if (NEW && i === 0) s.push({ k: 'vb', kind: 'veh2', name: 'Bohr-Fahrzeug', icon: 'dig', base: 15000, max: 3, pad: [9.0, 3.0] });
+    if (NEW && i === 0) s.push({ k: 'vs', kind: 'veh3', name: 'Gabelstapler', icon: 'box', base: 30000, max: 3, pad: [-38.6, 2.0] });
+    if (NEW && i === 0) s.push({ k: 'vd', kind: 'veh', name: 'Draisine', icon: 'train', base: 8000, max: 5, pad: [-16.6, 3.3] });
     if (i !== 0) s.push({ k: 'o2', kind: 'oven', idx: 1, name: '2. ' + ZN[i].mach, icon: 'factory', base: 900, max: 5, pad: [-9.4, -1.0] });
-    s.push({ k: 'oa', kind: 'oarm', name: 'Ausgabe-Arm', icon: 'arm', base: 300, max: 5, pad: dev ? [-9.2, 2.9] : [-9.2, 1.7] });
+    s.push({ k: 'oa', kind: 'oarm', name: 'Ausgabe-Arm', icon: 'arm', base: 300, max: 5, pad: NEW ? [-9.2, 2.9] : [-9.2, 1.7] });
     s.push({ k: 'rp', kind: 'rp', name: 'Rohrpost', icon: 'tube', base: 400, max: 1, pad: [-6.2, 2.4] });
-    s.push({ k: 'rb', kind: 'robot', name: 'Wartungs-Roboter', icon: 'robot', base: 800, max: 5, pad: dev ? [1.3, 3.6] : [2.2, 3.6] });
+    s.push({ k: 'rb', kind: 'robot', name: 'Wartungs-Roboter', icon: 'robot', base: 800, max: 5, pad: NEW ? [1.3, 3.6] : [2.2, 3.6] });
     // 3.1 (vorerst nur im Dev-Modus): Vorarbeiter je Mine, Schmelze und Fabrik in der Halle
-    if (dev && i < 5) s.push({ k: 'vf', kind: 'fore', name: 'Vorarbeiter', icon: 'robot', base: 600, max: 5, pad: [5.4, 3.6] });
-    if (dev) s.push({ k: 'f1', kind: 'fac', idx: 0, name: FACN[i][0][0], icon: 'factory', base: 2500, max: 5, pad: [-3.0, 2.6] }, { k: 'f2', kind: 'fac', idx: 1, name: FACN[i][1][0], icon: 'factory', base: 10000, max: 5, pad: [-0.6, 2.6] });
+    if (NEW && i < 5) s.push({ k: 'vf', kind: 'fore', name: 'Vorarbeiter', icon: 'robot', base: 600, max: 5, pad: [5.4, 3.6] });
+    if (NEW) s.push({ k: 'f1', kind: 'fac', idx: 0, name: FACN[i][0][0], icon: 'factory', base: 2500, max: 5, pad: [-3.0, 2.6] }, { k: 'f2', kind: 'fac', idx: 1, name: FACN[i][1][0], icon: 'factory', base: 10000, max: 5, pad: [-0.6, 2.6] });
     if (i < 8) s.push({ k: 'hb', kind: 'hb', name: i === 0 ? 'Hauptband + Bahnhof' : 'Hauptband', icon: 'train', base: 2500, max: i === 0 ? 5 : 1, g: i === 0 ? 20 : 3, pad: [-2.6, 6.0] });
     if (i === lvLast(LVL(i))) { if (LVL(i) + 1 < NLV) s.push({ k: 'gate', kind: 'lift', name: 'Aufzug zur Ebene ' + (LVL(i) + 2), icon: 'lift', max: 1, pad: L.gate }); }
     else s.push({ k: 'gate', kind: 'gate', name: 'Tor: ' + ZN[i + 1].name, icon: 'unlock', max: 1, pad: L.gate, dot: ZN[i + 1].spot });
@@ -114,7 +115,7 @@
   }
   const SLOTS = ZN.map((z, i) => slotsOf(i));
   const slot = (i, k) => SLOTS[i].find((s) => s.k === k);
-  const SEQ = ['d0', 'eb', 'a0', 'oa', 'kw', 'rp', 'd1', 'rb', 'd2', 'a1', 'o2', 'd3', 'hb', 'd4', 'a2', 'd5', 'vf', 'f1', 'f2', 'vb']; // vf, f1, f2, vb gibt es nur im Dev-Modus
+  const SEQ = ['d0', 'eb', 'a0', 'oa', 'kw', 'rp', 'd1', 'rb', 'd2', 'a1', 'o2', 'd3', 'hb', 'd4', 'a2', 'd5', 'vf', 'f1', 'f2', 'vb'];
   const slotCost = (i, sl, nx) => (sl.kind === 'gate' || sl.kind === 'lift' ? Math.round((GATE[i] ?? GATE[6] * Math.pow(12, i - 6)) * (1 - 0.08 * rs('w_gate'))) : Math.round(sl.base * ZN[i].F * Math.pow(sl.g || 3, nx - 1) * (1 - 0.05 * rs('w_cost'))));
   // schon voll ausgebaut (bzw. Tor/Aufzug schon gekauft)?
   const maxed = (i, sl) => (sl.kind === 'gate' || sl.kind === 'lift' ? (S.z[i].lv.gate | 0) > 0 : (S.z[i].lv[sl.k] | 0) >= sl.max);
@@ -151,7 +152,7 @@
   const spd = () => 4.8 * (1 + 0.07 * U('spd'));
   const mineT = () => 0.42 / (1 + 0.15 * U('mine')) / (1 + 0.1 * rs('b_pick'));
   // 3.4 (Dev): Granitwerk AG drückt zeitweise die Preise (GWD = Restzeit), aufgekauft gibt es +15 %; Ruhm-Bonus aus dem Prestige-Laden
-  let GWD = 0; const pk = (k) => (dev && S.perk ? S.perk[k] | 0 : 0), gwM = () => (GWD > 0 ? 0.88 : 1) * (dev && S.gw && S.gw.own ? 1.15 : 1) * (1 + 0.05 * pk('inc'));
+  let GWD = 0; const pk = (k) => (NEW && S.perk ? S.perk[k] | 0 : 0), gwM = () => (GWD > 0 ? 0.88 : 1) * (NEW && S.gw && S.gw.own ? 1.15 : 1) * (1 + 0.05 * pk('inc'));
   // Aktien-Bonus (seit 13.12. logarithmisch gebremst, vorher +10 % je Aktie ohne Grenze)
   const aktM = (a = S.aktien) => 1 + 2 * (1 + 0.1 * rs('w_akt')) * Math.log2(1 + Math.max(0, a) / 10), xf = (v) => '×' + v.toFixed(v < 10 ? 2 : 1).replace('.', ',');
   const priceM = () => gwM() * (1 + 0.1 * U('price')) * aktM() * (1 + 0.05 * rs('w_price')) * goldM();
@@ -251,7 +252,7 @@
         if (th.n === 'Eishöhle') TM.add(dg, TM.geo('iceC', () => new T3.ConeGeometry(0.25, 1, 6)), lam(0xdff4ff, { transparent: true, opacity: 0.85 }), x, h / 2, z).scale.set(1 + rnd(), h, 1 + rnd());
         else if (th.n === 'Kristallgrotte') { const m = TM.add(dg, TM.geo('crysG', () => new T3.OctahedronGeometry(0.35, 0)), glowM, x, h * 0.4, z); m.scale.set(0.6, h, 0.6); m.rotation.z = (rnd() - 0.5) * 0.6; }
         else if (k % 4 === 0) { const w = TM.add(dg, TM.geo('watP', () => new T3.CircleGeometry(1, 16)), new T3.MeshPhongMaterial({ color: 0x2a6a7a, transparent: true, opacity: 0.75, shininess: 120 }), x, 0.02, z0 - 9.2 + rnd() * 1.2, -Math.PI / 2); w.scale.set(1.5 + rnd() * 2, 1 + rnd(), 1); } } }
-    if (lv >= 2 || (lv === 1 && dev)) buildDeepHub(lv);
+    if (lv >= 2 || (lv === 1 && NEW)) buildDeepHub(lv);
     // Ebene 2: glühende Lavarisse
     if (lv === 1 || (th && th.n === 'Glutkern')) {
       const lt = labelTex(256, 256, (c, w, h) => { c.clearRect(0, 0, w, h); let s2 = 5; const r2 = () => ((s2 = (s2 * 9301 + 49297) % 233280) / 233280); c.lineCap = 'round';
@@ -373,7 +374,7 @@
     box(g, 22, 0.3, 1.6, 0x8a8a86, -27, 0.15, 6.3); TM.add(g, TM.B(22, 0.04, 0.2), TM.warnM(), -27, 0.31, 7.05);
     // Lampenmasten am Bahnsteig, Stationsgebäude und Kistenstapel im Hintergrund
     for (let x = -37; x <= -17; x += 6.5) { box(g, 0.14, 3.0, 0.14, C.STEEL, x, 1.5, 5.7); box(g, 0.6, 0.08, 0.14, C.STEEL, x, 3.0, 5.9); TM.add(g, TM.geo('lampS', () => new T3.SphereGeometry(0.16, 8, 6)), new T3.MeshBasicMaterial({ color: 0xffe0a0 }), x, 2.88, 6.15); }
-    if (!dev) for (const [x, z, h] of HALLOBS.slice(1).map(([x, z], k) => [x, z, [3, 2, 1, 2, 3][k]])) for (let k = 0; k < h; k++) box(g, 1.0, 0.8, 1.0, 0x8d6a42, x, 0.4 + k * 0.8, z);
+    if (!NEW) for (const [x, z, h] of HALLOBS.slice(1).map(([x, z], k) => [x, z, [3, 2, 1, 2, 3][k]])) for (let k = 0; k < h; k++) box(g, 1.0, 0.8, 1.0, 0x8d6a42, x, 0.4 + k * 0.8, z);
     const sig = M.signal(); sig.g.position.set(-15.5, 0, 6.6); g.add(sig.g); BAHN.sig = sig;
     TM.signPost('Verladebahnhof', 'train', -24.9, 4.9, g);
     TM.bake(g);
@@ -395,7 +396,7 @@
     TM.signPost('Aufzug', 'lift', 120.2, 5.6, LG[0]); TM.signPost('Aufzug', 'lift', CAGE[1].x - 3.2, CAGE[1].z + 1.0, LG[1]);
     if (liftGate) liftGate.open = true;
   }
-  const CAGE = [{ x: 123.4, z: 4.6, lv: 0 }, dev ? { x: 112.5, z: 66.5, lv: 1 } : { x: 109.2, z: 74.6, lv: 1 }]; // Dev: vorn links auf Ebene 2 liegt der große Schacht
+  const CAGE = [{ x: 123.4, z: 4.6, lv: 0 }, NEW ? { x: 112.5, z: 66.5, lv: 1 } : { x: 109.2, z: 74.6, lv: 1 }]; // Dev: vorn links auf Ebene 2 liegt der große Schacht
 
   // ---------- Kauf-Felder ----------
   function padWanted(i) {
@@ -404,7 +405,7 @@
     for (const k of SEQ) { const sl = slot(i, k); if (!sl || lvOf(i, k) > 0) continue; if (!slotReady(i, sl)) continue; if (shown < 2) { out.push(sl); shown++; } }
     const g = slot(i, 'gate'); if (g && !lvOf(i, 'gate')) out.push(g);
     // Forschungslabor in der Bahnhofshalle: Bau-Feld sobald der Bahnhof steht, Stufen-Feld wenn man in der Halle ist
-    if (i === 0 && BAHN.built) for (const k of dev ? ['lab', 'ctr', 'lager', 'vd', 'vs'] : ['lab', 'ctr', 'lager']) { const sl = slot(0, k), l = lvOf(0, k); if (!l || (S.tut >= 6 && P.lv === 0 && P.x < -12.5 && l < sl.max)) out.push(sl); }
+    if (i === 0 && BAHN.built) for (const k of NEW ? ['lab', 'ctr', 'lager', 'vd', 'vs'] : ['lab', 'ctr', 'lager']) { const sl = slot(0, k), l = lvOf(0, k); if (!l || (S.tut >= 6 && P.lv === 0 && P.x < -12.5 && l < sl.max)) out.push(sl); }
     if (S.tut >= 6 && zoneOfP() === i) for (const sl of SLOTS[i]) { const l = lvOf(i, sl.k); if (l > 0 && l < sl.max) { const [x, z] = W(i, ...sl.pad); if (Math.hypot(x - P.x, z - P.z) < 8.5 || R[i].pads[sl.k]) out.push(sl); } }
     return out;
   }
@@ -512,7 +513,7 @@
       if (r.tubeM) out.push([r.tubeM.g.position.x, r.tubeM.g.position.z, 0.4]);
     }
     if (lv === 0) {
-      if (BAHN.built) for (const o of dev ? HALLOBS.slice(0, 1) : HALLOBS) if (Math.abs(o[0] - x) < 12) out.push(o);
+      if (BAHN.built) for (const o of NEW ? HALLOBS.slice(0, 1) : HALLOBS) if (Math.abs(o[0] - x) < 12) out.push(o);
       if (CTR.built) ctrObs(out, x);
       lagerObs(out, x);
       surfObs(out, 0);
@@ -628,8 +629,8 @@
   function ensureLevel(lv) { if (lv === SURF) return buildSurface(); if (lv < NLV && !CAVEB.has(lv)) { CAVEB.add(lv); buildCave(lv); } }
 
   // ---------- Strom-Update (Dev): Oberfläche mit Solarfeld und Windpark ----------
-  const SURF = dev ? NLV : -1;
-  if (dev) { LZ.push(-140); const g = new T3.Group(); g.visible = false; scene.add(g); LG.push(g); }
+  const SURF = NEW ? NLV : -1;
+  if (NEW) { LZ.push(-140); const g = new T3.Group(); g.visible = false; scene.add(g); LG.push(g); }
   const SU = { built: false, t: 60, sun: 1, wind: 0.6, hall: null, top: null, rows: [], mills: [], pads: [], bats: [], inv: null, board: null, boardKey: '', sky: new T3.Color() };
   const SUHC = { x: -15.8, z: -6.4 }, SUBUY = [-15.8, -3.4], SUMAXS = 8, SUMAXW = 6, SUMAXB = 4, SOLKW = 600, WINDKW = 800, WINDMIN = 0.3, BATCAP = 600000, BATRATE = 2500;
   const SUTC = () => ({ x: -19.5, z: LZ[SURF] - 4.0 });
@@ -694,7 +695,7 @@
   }
   const SUBP = { t: 0, lock: false, m: null, L: null, key: '' };
   function surfBuyStep(dt) {
-    if (!dev || S.surf || !BAHN.built) { if (SUBP.m) SUBP.m.visible = false; return; }
+    if (!NEW || S.surf || !BAHN.built) { if (SUBP.m) SUBP.m.visible = false; return; }
     if (!SUBP.m) { SUBP.L = labelTex(256, 256, () => {}); SUBP.m = new T3.Mesh(new T3.PlaneGeometry(2.2, 2.2), new T3.MeshBasicMaterial({ map: SUBP.L.tex, transparent: true, depthWrite: false })); SUBP.m.rotation.x = -Math.PI / 2; SUBP.m.position.set(SUBUY[0], 0.045, SUBUY[1]); LG[0].add(SUBP.m); }
     SUBP.m.visible = true; const cost = surfCost('lift'), ok = S.money >= cost, key = ok + '|' + Math.round(SUBP.t * 10);
     if (key !== SUBP.key) { SUBP.key = key; const c = SUBP.L.g, w = 256, h = 256; c.clearRect(0, 0, w, h); c.fillStyle = ok ? 'rgba(46,125,50,.82)' : 'rgba(120,40,40,.75)'; rrect(c, 8, 8, w - 16, h - 16, 34); c.fill(); c.strokeStyle = '#fff'; c.lineWidth = 6; rrect(c, 8, 8, w - 16, h - 16, 34); c.stroke();
@@ -706,7 +707,7 @@
     S.money -= cost; S.surf = 1; buildSurfHall(); sfx('coin'); toast('Großer Aufzug gebaut! Fahr hoch zur Oberfläche und bau Solar und Wind.'); SUBP.m.visible = false; saveLocal();
   }
   function stepSurf(dt) {
-    if (!dev) return; SU.t += dt; const ph = (SU.t % 240) / 240; SU.sun = Math.max(0, Math.min(1, Math.sin(ph * Math.PI * 2) * 1.4));
+    if (!NEW) return; SU.t += dt; const ph = (SU.t % 240) / 240; SU.sun = Math.max(0, Math.min(1, Math.sin(ph * Math.PI * 2) * 1.4));
     const w = 0.6 + 0.3 * Math.sin(SU.t / 37) + 0.15 * Math.sin(SU.t / 11.3 + 1); SU.wind = Math.max(WINDMIN, Math.min(1, w));
   }
   function renderSurf(dt, now) {
@@ -1216,7 +1217,7 @@
     else if (tr.st === 'out') {
       if (tr.ph === 0) { tr.door = Math.max(0, tr.door - dt / 0.7); if (tr.door <= 0) { tr.ph = 1; sfxAt('truck', CT.lane, tr.x - 3, 1.4); } }
       else if (P.ride && P.ride.k === 'tr') { /* Spieler fährt */ }
-      else if (dev && (tr.wait = (tr.wait || 0) + dt) < 8) { CTR.gateT = 1; }
+      else if (NEW && (tr.wait = (tr.wait || 0) + dt) < 8) { CTR.gateT = 1; }
       else { CTR.gateT = 1; if (CTR.gate > 0.97 && !blocked(CT.tx, tr.x - 6.3)) { tr.v = Math.min(7, tr.v + 3.5 * dt); tr.x -= tr.v * dt; } if (tr.x < CT.tx - 0.6) { tr.st = 'none'; tr.v = 0; tr.ld = []; tr.wait = 0; } }
     }
     CTR.gate = CTR.gateT > CTR.gate ? Math.min(CTR.gateT, CTR.gate + dt / 1.1) : Math.max(CTR.gateT, CTR.gate - dt / 1.1);
@@ -1401,10 +1402,10 @@
   function freeSlots(n) { const used = new Set(S.lager.map((c) => c.s)); for (const f of LG2.fl) if (f.slots) for (const s2 of f.slots) used.add(s2); const out = []; for (let s2 = 0; s2 < lagerCap() && out.length < n; s2++) if (!used.has(s2)) out.push(s2); return out; }
   // Erzbörse: Großhandelskurs fürs Lager, schwankt um ×1 und springt ab und zu hoch
   // ---------- 3.4 (Dev): KI-Konkurrent Granitwerk AG ----------
-  const gwActive = () => dev && S.gw && !S.gw.own && S.z[2].u > 0;
+  const gwActive = () => NEW && S.gw && !S.gw.own && S.z[2].u > 0;
   const gwPrice = () => Math.max(5e6, S.gw ? S.gw.v * 2.5 : 0);
   function stepGw(dt) {
-    if (!dev) return; if (GWD > 0) GWD -= dt;
+    if (!NEW) return; if (GWD > 0) GWD -= dt;
     if (!S.gw && S.z[2].u) { S.gw = { v: 0, r: 0, own: 0, beat: 0, lost: 0, next: 150 }; toast('Neue Konkurrenz: Die Granitwerk AG hat nebenan eine Mine eröffnet!'); toastT = 5; }
     const g = S.gw; if (!gwActive()) return;
     const tgt = Math.max(3, S.rate) * (0.8 + 0.3 * Math.sin(simT / 420)); g.r += (tgt - g.r) * Math.min(1, dt * 0.004); g.v += g.r * dt;
@@ -1414,7 +1415,7 @@
     toastT = 4.5;
   }
   function gwDash() {
-    const g = S.gw; if (!dev || !g) return '';
+    const g = S.gw; if (!NEW || !g) return '';
     if (g.own) return `<p class="note"><b>Granitwerk AG</b> – gehört jetzt dir! Dauerhaft +15 % auf alle Verkäufe.</p>`;
     const me = S.life, mx = Math.max(me, g.v, 1), pr = gwPrice(), ok = S.money >= pr && S.z[4].u;
     return `<p class="note"><b>Konkurrenz: Granitwerk AG</b>${GWD > 0 ? ' – <b style="color:#c62828">drückt gerade die Preise</b>' : ''}</p>
@@ -1426,7 +1427,7 @@
   // Prestige-Laden (Dev): Ruhm gibt es bei jedem Börsengang
   const PERKS = [['start', 'Startkapital', 'Nach dem Börsengang startest du mit 20 K / 500 K / 10 Mio', [2, 5, 12]], ['turbo', 'Turbo-Fahrzeuge', 'Draisine, Stapler, Bohrer und LKW +25 % schneller je Stufe', [3, 7, 15]], ['inc', 'Guter Ruf', '+5 % auf alle Verkäufe je Stufe', [4, 9, 18]]];
   function perkHtml() {
-    if (!dev) return ''; const r = S.ruhm | 0;
+    if (!NEW) return ''; const r = S.ruhm | 0;
     return `<p class="note"><b>Ruhm: ${r}</b> – jeder Börsengang bringt 1 + √(neue Aktien) Ruhm. Die Boni bleiben für immer.</p><table class="st">` + PERKS.map(([k, n, d, c]) => { const l = pk(k), cost = c[l]; return `<tr><td><b>${n}</b> (${l}/3)<br><small>${d}</small></td><td>${l >= 3 ? 'max' : `<button type="button" class="pkB" data-k="${k}" ${r >= cost ? '' : 'disabled'}>${cost} Ruhm</button>`}</td></tr>`; }).join('') + '</table>';
   }
   function perkBind() { document.querySelectorAll('.pkB').forEach((b) => (b.onclick = () => { const pe = PERKS.find((x) => x[0] === b.dataset.k), l = pk(pe[0]), cost = pe[3][l]; if ((S.ruhm | 0) < cost || l >= 3) return; S.ruhm -= cost; S.perk = Object.assign({}, S.perk, { [pe[0]]: l + 1 }); sfx('up'); saveLocal(); renderPanel(); })); }
@@ -1502,7 +1503,7 @@
   // Vorarbeiter: erledigt die Handarbeit (Erz vom Trichter in den Ofen, Paletten auf die Rampe) und kostet Lohn
   const foreWage = (i) => Math.round(6 * ZN[i].F * lvOf(i, 'vf'));
   function stepForemen(dt) {
-    if (!dev) return;
+    if (!NEW) return;
     for (let i = 0; i < 5; i++) { const l = lvOf(i, 'vf'), e = R[i].mach.vf, r = R[i]; if (!l || !e || !S.z[i].u) continue;
       const zs = S.z[i], pay = foreWage(i) * dt / 60; if (S.money < pay) { e.work = false; continue; } S.money -= pay;
       // er läuft wirklich: Erz vom Trichter der Abbau-Maschine zum Ofen-Trichter, Produkte von der Palette zur Rampe
@@ -1523,7 +1524,7 @@
       e.work = w.ph !== 'idle'; e.x = r.cx + w.x; e.z = r.cz + w.z; e.r = 0;
       const g = e.m.g; g.position.set(e.x, 0, e.z); if (w.ang != null) g.rotation.y += ((((w.ang - g.rotation.y + Math.PI * 3) % (Math.PI * 2)) - Math.PI) * Math.min(1, dt * 10)); }
   }
-  function renderForemen() { if (!dev) return; for (let i = 0; i < 5; i++) { const e = R[i].mach.vf, w = e && e.fw; if (!w || !w.load || R[i].lv !== P.lv) continue;
+  function renderForemen() { if (!NEW) return; for (let i = 0; i < 5; i++) { const e = R[i].mach.vf, w = e && e.fw; if (!w || !w.load || R[i].lv !== P.lv) continue;
     const k = w.job === 'ore' ? 'o' + i : 'p' + i, a = e.m.g.rotation.y, n = Math.min(4, Math.ceil(w.load / 3)); for (let q = 0; q < n; q++) items.add(k, e.x + Math.sin(a) * 0.35, 0.95 + q * TM.itemH(k), e.z + Math.cos(a) * 0.35, a); } }
 
 
@@ -1615,7 +1616,7 @@
     VEH.near = null; if (VEH.cool > 0) { VEH.cool -= dt; if (P.walk) VEH.cool = Math.min(VEH.cool, 0.2); }
     const tr = CTR.tr, cand = [];
     const f = VEH.fk; if (f && P.lv === 0) cand.push([Math.hypot(P.x - f.x, P.z - f.z), 1.8, f]);
-    if (dev && CTR.built && tr.st === 'out' && tr.ph === 1 && (tr.wait || 0) < 8 && P.lv === 0) cand.push([Math.hypot(P.x - (CT.lane + 1.5), P.z - (tr.x - 4.6)), 1.6, { k: 'tr', el: 0 }]);
+    if (NEW && CTR.built && tr.st === 'out' && tr.ph === 1 && (tr.wait || 0) < 8 && P.lv === 0) cand.push([Math.hypot(P.x - (CT.lane + 1.5), P.z - (tr.x - 4.6)), 1.6, { k: 'tr', el: 0 }]);
     const b = VEH.bo; if (b && P.lv === b.lv) cand.push([Math.hypot(P.x - b.x, P.z - b.z), 2.0, b]);
     const d = VEH.dr; if (d && P.lv === 0 && P.z > 6.0) cand.push([Math.abs(P.x - d.x), 1.6, d]);
     for (const [dd, r, v] of cand) if (dd < r && (!VEH.near || dd < VEH.near.dd)) VEH.near = { dd, v };
@@ -1696,7 +1697,7 @@
     const d = VEH.dr; if (d && P.lv === 0) { d.m.g.position.x = d.x; d.mk.position.x = d.x; d.mk.visible = !P.ride; d.m.st.v = d.v; d.m.st.work = Math.abs(d.v) > 0.2; if (Math.abs(d.x - camT.x) < 40) TM.animate(d.m, dt, now); }
     const fk = VEH.fk; if (fk && P.lv === 0) { fk.m.g.position.set(fk.x, 0, fk.z); fk.m.g.rotation.y = fk.ang; fk.m.st.work = !!fk.m.st.move; fk.fork = (fk.fork || 0) + ((fk.load.length ? 0.35 : 0) - (fk.fork || 0)) * Math.min(1, dt * 6); if (fk.m.p.fork) fk.m.p.fork.position.y = 0.12 + fk.fork;
       if (Math.abs(fk.x - camT.x) < 40) TM.animate(fk.m, dt, now); const a = fk.ang, fx = fk.x + Math.sin(a) * 0.85, fz = fk.z + Math.cos(a) * 0.85; fk.load.forEach((c, k) => drawCrate(c, fx, 0.12 + fk.fork + 0.3 + k * 0.38, fz, 0.78, a)); }
-    { const tr = CTR.tr, show = dev && CTR.built && tr.st === 'out' && tr.ph === 1 && (tr.wait || 0) < 8 && !P.ride; if (show) for (let k = 0; k < 4; k++) items.add('clbl', CT.lane + 1.5 + (k % 2 - 0.5) * 0.4, 0.06, tr.x - 4.6 + (k > 1 ? 0.2 : -0.2), 0, 1.2, 0xffca28); }
+    { const tr = CTR.tr, show = NEW && CTR.built && tr.st === 'out' && tr.ph === 1 && (tr.wait || 0) < 8 && !P.ride; if (show) for (let k = 0; k < 4; k++) items.add('clbl', CT.lane + 1.5 + (k % 2 - 0.5) * 0.4, 0.06, tr.x - 4.6 + (k > 1 ? 0.2 : -0.2), 0, 1.2, 0xffca28); }
     const bo = VEH.bo; if (bo && P.lv === bo.lv) { bo.m.g.position.set(bo.x, 0, bo.z); bo.m.g.rotation.y = bo.ang; if (Math.abs(bo.x - camT.x) < 40) TM.animate(bo.m, dt, now); }
     if (bo && P.ride === bo && bo.drill > 0) { const hx = bo.x, hz = bo.z; drawBar3d(hx, hz, bo.drill); }
     if (CTR.tunCap) { const inT = P.ride && P.ride.k === 'tr' && CTR.tr.x < CT.tx + 3.5; CTR.tunA = Math.max(0, Math.min(1, (CTR.tunA ?? 1) + (inT ? -dt * 3 : dt * 2))); CTR.tunCap.visible = CTR.tunA > 0.05; CTR.tunCap.scale.y = 0.15 + 0.85 * CTR.tunA; }
@@ -2165,7 +2166,7 @@
     [[10, 'Bauherr'], [50, 'Ingenieur'], [150, 'Großindustrieller']].forEach(([v, n]) => A('b' + v, n, v + ' Maschinen kaufen oder ausbauen', () => cnt('buy') >= v));
     A('ipo1', 'An der Börse', 'Den ersten Börsengang machen', () => (S.ipo | 0) >= 1); A('ipo3', 'Serien-Gründer', '3 Börsengänge', () => (S.ipo | 0) >= 3);
     A('lg', 'Lagerverwalter', 'Das Lagerhaus bauen', () => lvOf(0, 'lager') > 0); A('lgg', 'Goldrichtig', '100 gelagerte Kisten im Goldrausch verkaufen', () => cnt('goldSold') >= 100);
-    if (dev) { A('gw1', 'Schneller als die Konkurrenz', '10 Aufträge vor der Granitwerk AG liefern', () => S.gw && (S.gw.beat | 0) >= 10); A('gw2', 'Feindliche Übernahme', 'Die Granitwerk AG aufkaufen', () => S.gw && S.gw.own); }
+    if (NEW) { A('gw1', 'Schneller als die Konkurrenz', '10 Aufträge vor der Granitwerk AG liefern', () => S.gw && (S.gw.beat | 0) >= 10); A('gw2', 'Feindliche Übernahme', 'Die Granitwerk AG aufkaufen', () => S.gw && S.gw.own); }
     A('kw5', 'Volle Energie', 'Kraftwerk auf Stufe 5', () => lvOf(0, 'kw') >= 5); }
   // Tagesaufgaben: 3 pro Kalendertag, passend zum Spielstand
   const dayKey = () => new Date().toDateString();
@@ -2334,7 +2335,7 @@
       body.innerHTML = `<div class="big"><span class="ico" style="width:32px;height:32px;color:var(--green);vertical-align:-4px">${svgI('chart', 2.6)}</span> ${S.aktien} Aktien</div><p class="note" style="text-align:center">Aktien-Bonus jetzt: <b>${xf(aktM())}</b> auf alle Verkäufe – nach dem Börsengang ${xf(aktM(Math.max(S.aktien, tot)))}. Mehr Aktien helfen immer, aber jede bringt etwas weniger.</p>
         <table class="st"><tr><td>Verdient insgesamt</td><td>${fmt(S.life)}</td></tr><tr><td>Neue Aktien beim Börsengang</td><td>+${gain}</td></tr><tr><td>Nächste Aktie bei</td><td>${fmt(2e6 * Math.pow(tot + 1, 2))}</td></tr></table>
         <p class="note">Beim Börsengang fängst du von vorne an: Geld, Minen, Maschinen und Upgrades sind weg (die Nachtschicht bleibt). Dafür bekommst du die neuen Aktien und alles bringt mehr Geld. ${open ? '' : '<b>Erst möglich, wenn die Diamant-Mine offen ist.</b>'}</p>
-        <button class="wide" id="ipoBtn" type="button" ${open && gain >= 1 ? '' : 'disabled'}>Börsengang (+${gain} Aktien${dev ? ', +' + (1 + Math.floor(Math.sqrt(gain))) + ' Ruhm' : ''})</button>${perkHtml()}`;
+        <button class="wide" id="ipoBtn" type="button" ${open && gain >= 1 ? '' : 'disabled'}>Börsengang (+${gain} Aktien${NEW ? ', +' + (1 + Math.floor(Math.sqrt(gain))) + ' Ruhm' : ''})</button>${perkHtml()}`;
       perkBind();
       $('ipoBtn').onclick = () => { if (!confirm('Wirklich an die Börse? Du fängst mit +' + gain + ' Aktien von vorne an.')) return; doIpo(); };
     }
@@ -2382,7 +2383,7 @@
     on('dvOff', () => { closePanel(); const r = S.rate; S.rate = Math.max(S.rate, 20); offline(Date.now() - 3 * 3600e3, true); S.rate = r; });
     on('dvReset', () => { if (!confirm('Test-Spielstand löschen?')) return; reloading = true; try { localStorage.removeItem(KEY.dev); } catch (e) {} location.reload(); });
   }
-  function doIpo(reset) { const keep = { reset, gw: S.gw, perk: S.perk, ruhm: (S.ruhm | 0) + (dev && !reset ? 1 + Math.floor(Math.sqrt(Math.max(0, aktTotal() - S.aktien))) : 0), life: S.life, aktien: reset ? S.aktien : Math.max(S.aktien, aktTotal()), up: S.up, ipo: S.ipo, tips: S.tips, res: S.res, recBase: S.recBase, ach: S.ach, q: S.q, cnt: S.cnt, achInit: S.achInit }; if (!reset) xp(60); S = fresh(keep); P.lv = 0; P.x = L.spawn[0]; P.z = L.spawn[1]; for (const r of R) { r.belt = []; r.rut = []; r.lore.load = {}; r.lore.cr = []; r.dq = []; for (const k in r.mach) if (r.mach[k].a) r.mach[k].a.n = 0; } CR[0] = []; CR[1] = []; CR[2] = []; LIFT.q = []; LIFT.up = []; FLYC.length = 0; MAIL.length = 0; CTR.rack[0] = []; CTR.rack[1] = []; CTR.carry.length = 0; CTR.slide.length = 0; for (const f of LG2.fl) f.load = null; for (const k in PAYP) PAYP[k].acc = 0; saveLocal(); saveCloud(); reloading = true; location.reload(); }
+  function doIpo(reset) { const keep = { reset, gw: S.gw, perk: S.perk, ruhm: (S.ruhm | 0) + (NEW && !reset ? 1 + Math.floor(Math.sqrt(Math.max(0, aktTotal() - S.aktien))) : 0), life: S.life, aktien: reset ? S.aktien : Math.max(S.aktien, aktTotal()), up: S.up, ipo: S.ipo, tips: S.tips, res: S.res, recBase: S.recBase, ach: S.ach, q: S.q, cnt: S.cnt, achInit: S.achInit }; if (!reset) xp(60); S = fresh(keep); P.lv = 0; P.x = L.spawn[0]; P.z = L.spawn[1]; for (const r of R) { r.belt = []; r.rut = []; r.lore.load = {}; r.lore.cr = []; r.dq = []; for (const k in r.mach) if (r.mach[k].a) r.mach[k].a.n = 0; } CR[0] = []; CR[1] = []; CR[2] = []; LIFT.q = []; LIFT.up = []; FLYC.length = 0; MAIL.length = 0; CTR.rack[0] = []; CTR.rack[1] = []; CTR.carry.length = 0; CTR.slide.length = 0; for (const f of LG2.fl) f.load = null; for (const k in PAYP) PAYP[k].acc = 0; saveLocal(); saveCloud(); reloading = true; location.reload(); }
 
   // ---------- Speichern ----------
   function snapshot() {
@@ -2503,7 +2504,7 @@
     loaded = load();
     if (loaded) { S = loaded; P.lv = S.plv | 0; P.x = S.pos[0]; P.z = S.pos[1]; }
     if (lvOf(4, 'gate')) buildLiftHalls();
-    S.solar = Math.max(0, Math.min(SUMAXS, S.solar | 0)); S.wind = Math.max(0, Math.min(SUMAXW, S.wind | 0)); S.bat = Math.max(0, Math.min(SUMAXB, S.bat | 0)); if (!dev) S.surf = 0; if (S.surf) buildSurfHall(); if (P.lv >= NLV && P.lv !== SURF || (P.lv === SURF && !S.surf)) { P.lv = 0; P.x = SUBUY[0]; P.z = SUBUY[1] + 1.5; }
+    S.solar = Math.max(0, Math.min(SUMAXS, S.solar | 0)); S.wind = Math.max(0, Math.min(SUMAXW, S.wind | 0)); S.bat = Math.max(0, Math.min(SUMAXB, S.bat | 0)); if (!NEW) S.surf = 0; if (S.surf) buildSurfHall(); if (P.lv >= NLV && P.lv !== SURF || (P.lv === SURF && !S.surf)) { P.lv = 0; P.x = SUBUY[0]; P.z = SUBUY[1] + 1.5; }
     for (let lv = 1; lv < NLV - 1; lv++) if (lvOf(lvLast(lv), 'gate')) buildDeepLift(lv);
     for (let i = 0; i < NZ; i++) { if (S.z[i].u) { ensureLevel(LVL(i)); buildZone(i); } else R[i].lock = lockDecal(i); }
     for (let i = 0; i < NZ; i++) if (S.z[i].u && lvOf(i, 'hb')) buildHB(i);
