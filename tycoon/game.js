@@ -44,7 +44,7 @@
     if (i >= MTASKS.length) return []; const z = S.z[i];
     return MTASKS[i].map(([k, n]) => {
       if (k === 'sold') return [mSold(i), n, fmt(n) + ' ' + ZN[i].prod + ' verkaufen'];
-      if (k === 'hand') return [z.hm || 0, n, n + '× selbst ' + ZN[i].ore + ' abbauen'];
+      if (k === 'hand') return [z.hm || 0, n, n + '× ' + ZN[i].ore + ' selbst abbauen oder einsammeln'];
       if (k === 'fix') return [z.fx || 0, n, n + (n > 1 ? ' Pannen' : ' Panne') + ' reparieren'];
       if (k === 'mach') { let c = 0; for (const q in z.lv) if (q !== 'gate' && z.lv[q] > 0) c++; return [c, n, n + ' Maschinen gebaut']; }
       const [t, sk] = k.split(':'), sl = SLOTS[i].find((x) => x.k === sk), nm = sl ? sl.name : sk;
@@ -529,7 +529,7 @@
       P.xferT = 0; const ok = 'o' + i;
       let did = false;
       // aus einem Bohrturm-Bunker nehmen
-      if (!full) for (let k = 0; k < 6 && !did; k++) { const e = r.mach['d' + k]; if (e && zs.hop[k] > 0 && Math.hypot(P.x - e.x, P.z - (e.z + (L.hopZ - L.rockZ))) < 1.15) { zs.hop[k]--; S.bag[ok] = (S.bag[ok] || 0) + 1; sfx('drop'); did = true; if (S.tut === 0) S.tut = 1; } }
+      if (!full) for (let k = 0; k < 6 && !did; k++) { const e = r.mach['d' + k]; if (e && zs.hop[k] > 0 && Math.hypot(P.x - e.x, P.z - (e.z + (L.hopZ - L.rockZ))) < 1.15) { zs.hop[k]--; S.bag[ok] = (S.bag[ok] || 0) + 1; zs.hm = (zs.hm || 0) + 1; sfx('drop'); did = true; if (S.tut === 0) S.tut = 1; } }
       if (did) {}
       else if (lp(...L.trich) && S.bag[ok] > 0) { S.bag[ok]--; zs.inP++; sfx('drop'); if (S.tut === 1) S.tut = 2; }
       else if (i === 0 && r.mach.kw && S.bag.o0 > 0 && zs.bunk < KWCAP[lvOf(0, 'kw') - 1] - 1 && Math.hypot(P.x - r.mach.kw.x, P.z - r.mach.kw.z) < 2.5) { S.bag.o0--; zs.bunk++; sfx('drop'); }
