@@ -416,7 +416,7 @@
       const r = R[i], near = r.lv === P.lv && Math.abs(r.cx - P.x) < 40 && S.z[i].u, want = near ? padWanted(i) : [], keys = new Set(want.map((s) => s.k));
       for (const k in r.pads) if (!keys.has(k)) { const rec = r.pads[k]; rec.m.parent.remove(rec.m); rec.m.material.map.dispose(); rec.m.material.dispose(); delete r.pads[k]; }
       for (const sl of want) {
-        let rec = r.pads[sl.k]; const up = sl.kind !== 'gate' && sl.kind !== 'lift' && lvOf(i, sl.k) > 0, sz = up ? 1.7 : 2;
+        let rec = r.pads[sl.k]; const up = sl.kind !== 'gate' && sl.kind !== 'lift' && lvOf(i, sl.k) > 0, sz = up ? 1.7 : (sl.kind === 'gate' || sl.kind === 'lift') && !mTaskOk(i) ? 2.6 : 2; // gesperrtes Tor: größer, damit die Aufgabenliste lesbar ist
         if (rec && rec.sz !== sz) { rec.m.parent.remove(rec.m); delete r.pads[sl.k]; rec = null; }
         if (!rec) { const L2 = labelTex(256, 256, () => {}); const m = new T3.Mesh(TM.geo('padP' + sz, () => new T3.PlaneGeometry(sz, sz)), new T3.MeshBasicMaterial({ map: L2.tex, transparent: true, depthWrite: false })); const [x, z] = W(i, ...sl.pad); m.rotation.x = -Math.PI / 2; m.position.set(x, 0.04, z); LG[r.lv].add(m); rec = r.pads[sl.k] = { i, sl, m, L: L2, key: '', sz, x, z }; }
         drawPad(rec);
@@ -1416,20 +1416,20 @@
   const drV = () => 10 + 2 * (lvOf(0, 'vd') - 1); // Draisine: Tempo je Stufe
   const drRange = () => { let x1 = -14; for (let i = 0; i < NZ; i++) if (LVL(i) === 0 && S.z[i].u) x1 = Math.max(x1, CX(i) + 11.5); return [-22, x1]; };
   function buildDraisine() {
-    if (VEH.dr) return; const m = M.draisine(); m.g.position.set(-18, 0, L.loreZ); LG[0].add(m.g);
+    if (VEH.dr) return; const m = M.draisine(), sx = S.veh && S.veh.dr ? S.veh.dr.x : -18; m.g.position.set(sx, 0, L.loreZ); LG[0].add(m.g);
     const mk = new T3.Mesh(new T3.PlaneGeometry(1.6, 0.8), new T3.MeshBasicMaterial({ color: 0xffca28, transparent: true, opacity: 0.55 })); mk.rotation.x = -Math.PI / 2; mk.position.set(-18, 0.03, 6.75); LG[0].add(mk);
-    VEH.dr = { k: 'dr', m, x: -18, v: 0, mk, t: 0 };
+    VEH.dr = { k: 'dr', m, x: sx, v: 0, mk, t: 0 };
   }
   // Einsteigen: still an der Bahnsteigkante neben der Draisine stehen (gelbe Markierung)
   function buildBorer() {
-    if (VEH.bo) return; const m = M.borer(), x = 9.0, z = 0.9; m.g.position.set(x, 0, z); LG[0].add(m.g);
-    VEH.bo = { k: 'bo', m, x, z, lv: 0, ang: 0, v: 0, t: 0, drill: 0, told: '' };
+    if (VEH.bo) return; const sv = S.veh && S.veh.bo, m = M.borer(), x = sv ? sv.x : 9.0, z = sv ? sv.z : 0.9, lv = sv ? sv.lv : 0; m.g.position.set(x, 0, z); LG[lv].add(m.g);
+    VEH.bo = { k: 'bo', m, x, z, lv, ang: sv ? sv.ang : 0, v: 0, t: 0, drill: 0, told: '' };
   }
   const boV = () => 5 + 1.2 * (lvOf(0, 'vb') - 1), boT = () => 6 / (1 + 0.35 * (lvOf(0, 'vb') - 1)); // Tempo, Bohrzeit
   const fkV = () => 6 + lvOf(0, 'vs'), fkCap = () => 1 + lvOf(0, 'vs');
   function buildMyFork() {
     if (VEH.fk) return; const m = M.forklift(); m.g.traverse((o) => { if (o.material && o.material.color && o.material.color.getHex() === 0xe0a020) { o.material = o.material.clone(); o.material.color.setHex(0xff6a1a); } });
-    m.g.position.set(-46, 0, 3.4); LG[0].add(m.g); VEH.fk = { k: 'fk', m, x: -46, z: 3.4, lv: 0, ang: Math.PI / 2, t: 0, b: 0, load: [] };
+    const sv = S.veh && S.veh.fk; m.g.position.set(sv ? sv.x : -46, 0, sv ? sv.z : 3.4); LG[0].add(m.g); VEH.fk = { k: 'fk', m, x: sv ? sv.x : -46, z: sv ? sv.z : 3.4, lv: 0, ang: sv ? sv.ang : Math.PI / 2, t: 0, b: 0, load: sv ? sv.load : [] };
   }
   function vehBoardStep(dt) {
     if (VEH.cool > 0) { VEH.cool -= dt; if (P.walk) VEH.cool = Math.min(VEH.cool, 0.2); return; } // nach dem Aussteigen nicht sofort wieder einsteigen
@@ -1454,7 +1454,8 @@
   }
   function stepRide(dt, mx, mz) {
     const d = P.ride; if (keys.KeyE) { keys.KeyE = false; return leaveRide(); }
-    if (d.k === 'dr') { const [x0, x1] = drRange(), top = drV(); d.v += ((mx * top) - d.v) * Math.min(1, dt * 2.5); d.x = Math.max(x0, Math.min(x1, d.x + d.v * dt)); if ((d.x <= x0 && d.v < 0) || (d.x >= x1 && d.v > 0)) d.v = 0;
+    if (d.k === 'dr') { let [x0, x1] = drRange(); const top = drV(); d.v += ((mx * top) - d.v) * Math.min(1, dt * 2.5);
+      d.x = Math.max(Math.min(x0, d.x), Math.min(Math.max(x1, d.x), d.x + d.v * dt)); if ((d.x <= x0 && d.v < 0) || (d.x >= x1 && d.v > 0)) d.v = 0;
       P.x = d.x - 0.35; P.z = L.loreZ; P.ang = d.v < -0.3 ? -Math.PI / 2 : Math.PI / 2; P.walk = false; }
     if (d.k === 'fk') { // eigener Stapler: frei fahren, an Rampen laden, im Lager abladen (Modell zeigt nach +z bei ang 0)
       freeDrive(d, dt, mx, mz, fkV(), 0.6, 0.45, 0); P.x = d.x - Math.sin(d.ang) * 0.35; P.z = d.z - Math.cos(d.ang) * 0.35; P.ang = d.ang; P.walk = false;
@@ -2151,6 +2152,11 @@
   // ---------- Speichern ----------
   function snapshot() {
     const o = JSON.parse(JSON.stringify(S)); o._t = Date.now(); o.pos = [+P.x.toFixed(2), +P.z.toFixed(2)]; o.plv = P.lv;
+    // Fahrzeuge (Dev) mit Position und Ladung; wer gerade fährt, wird neben dem Fahrzeug gespeichert (nie auf dem Gleis)
+    { const v = {}, r2 = (n) => +(+n).toFixed(2); if (VEH.dr) v.dr = { x: r2(VEH.dr.x) }; if (VEH.bo) v.bo = { x: r2(VEH.bo.x), z: r2(VEH.bo.z), lv: VEH.bo.lv, ang: r2(VEH.bo.ang) };
+      if (VEH.fk) v.fk = { x: r2(VEH.fk.x), z: r2(VEH.fk.z), ang: r2(VEH.fk.ang), load: VEH.fk.load.map((c) => ({ p: c.p, n: c.n, a: c.a || 0, t: c.t || 0 })) }; o.veh = v;
+      const d = P.ride; if (d) { if (d.k === 'dr') o.pos = [r2(d.x), 6.6]; else if (d.k === 'bo' || d.k === 'fk') o.pos = [r2(d.x), r2(Math.min(LZ[P.lv] + 7.0, d.z + 1.4))]; else if (d.k === 'tr') o.pos = [CT.lane, CT.park + 1.2]; }
+      o.pos[1] = Math.min(LZ[P.lv] + 7.2, o.pos[1]); }
     // Teile unterwegs werden beim Speichern gutgeschrieben
     R.forEach((r, i) => { const z = o.z[i];
       for (const b of r.belt) { z.inA += b.a; z.inP += b.n - b.a; }
@@ -2195,6 +2201,11 @@
     // 3.0: Zähler, Erfolge, Tagesaufgaben, Verlauf (alte Stände bekommen ihre schon erreichten Erfolge still nachgetragen)
     base.cnt = sv.cnt && typeof sv.cnt === 'object' ? sv.cnt : {}; base.ach = sv.ach && typeof sv.ach === 'object' ? sv.ach : {};
     base.q = sv.q && typeof sv.q === 'object' && Array.isArray(sv.q.list) ? sv.q : null; base.hist = Array.isArray(sv.hist) ? sv.hist.slice(-60) : []; base.achInit = sv.achInit ? 1 : 0;
+    { const v = sv.veh && typeof sv.veh === 'object' ? sv.veh : {}, ok = (n) => Number.isFinite(+n), out = {};
+      if (v.dr && ok(v.dr.x)) out.dr = { x: +v.dr.x };
+      if (v.bo && ok(v.bo.x) && ok(v.bo.z) && (v.bo.lv === 0 || v.bo.lv === 1)) out.bo = { x: +v.bo.x, z: +v.bo.z, lv: v.bo.lv, ang: ok(v.bo.ang) ? +v.bo.ang : 0 };
+      if (v.fk && ok(v.fk.x) && ok(v.fk.z)) out.fk = { x: +v.fk.x, z: +v.fk.z, ang: ok(v.fk.ang) ? +v.fk.ang : 0, load: (Array.isArray(v.fk.load) ? v.fk.load : []).filter((c) => c && Number.isInteger(c.p) && c.p >= 0 && c.p < NZ && c.n > 0).slice(0, 4).map((c) => ({ p: c.p, n: +c.n, a: +c.a || 0, t: [0, 1, 2].includes(c.t) ? c.t : 0 })) };
+      base.veh = out; }
     base.recBase = Number.isFinite(sv.recBase) ? sv.recBase : +sv.life || 0; // alte Stände: Rekord zählt ab jetzt
     { const used = new Set(); base.lager = (Array.isArray(sv.lager) ? sv.lager : []).filter((c) => c && Number.isInteger(c.p) && c.p >= 0 && c.p < NZ && c.n > 0).slice(0, TM.LAGERSLOTS.length).map((c) => ({ p: c.p, n: +c.n, a: Math.max(0, Math.min(+c.n, +c.a || 0)), s: Number.isInteger(c.s) && c.s >= 0 && c.s < TM.LAGERSLOTS.length && !used.has(c.s) ? (used.add(c.s), c.s) : -1 }));
       for (const c of base.lager) if (c.s < 0) { let k = 0; while (used.has(k)) k++; c.s = k; used.add(k); } }
@@ -2241,8 +2252,9 @@
     for (let i = 0; i < NZ; i++) if (R[i].gateM && lvOf(i, 'gate')) R[i].gateOpen = true;
     if (S.ctr.cur && CTR.built) Object.assign(CTR.tr, { st: 'park', x: CT.park, door: 1, ld: S.ctr.cur.ld });
     camT.set(P.x, 0, P.z); setLevel(P.lv);
-    if (loaded) offline(loaded._t);
     if (dev && S.tut < 9) S.tut = 9; // Dev-Modus: Tutorial immer übersprungen
+    VEH.cool = 3; // nach dem Laden nicht sofort ins Fahrzeug steigen, neben dem man gespeichert wurde
+    if (loaded) offline(loaded._t);
     else if (!dev && (get('tycoon.local', null) || get('tycoon.save', null)) && !get('tycoon2.hello', 0)) {
       put('tycoon2.hello', 1);
       $('dbody').innerHTML = `<div style="display:grid;place-items:center"><span class="ico" style="width:48px;height:48px;color:#e0782a">${svgI('drill', 2)}</span></div><h2 style="text-align:center;margin:4px 0">Erz-Tycoon 2.0</h2>
