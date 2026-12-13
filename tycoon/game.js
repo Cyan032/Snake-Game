@@ -141,7 +141,7 @@
 
   // ---------- Spielstand ----------
   const fresh = (keep) => ({
-    v: 2, _t: Date.now(), money: 0, life: keep ? keep.life : 0, aktien: keep ? keep.aktien : 0, ipo: keep ? (keep.ipo || 0) + 1 : 0,
+    v: 2, _t: Date.now(), money: keep && keep.perk ? [0, 2e4, 5e5, 1e7][keep.perk.start | 0] || 0 : 0, gw: keep && keep.gw ? Object.assign({}, keep.gw, keep.gw.own ? {} : { v: 0, r: 0, next: 180 }) : null, perk: keep && keep.perk ? keep.perk : {}, ruhm: keep ? keep.ruhm | 0 : 0, life: keep ? keep.life : 0, aktien: keep ? keep.aktien : 0, ipo: keep ? (keep.ipo || 0) + 1 : 0,
     up: { off: keep ? keep.up.off || 0 : 0 }, tut: keep ? 9 : 0, tips: keep ? keep.tips || 0 : 0, pos: [L.spawn[0], L.spawn[1]], plv: 0, rate: 0, bag: {}, res: keep && keep.res ? keep.res : { r: {}, cur: null }, ach: keep && keep.ach ? keep.ach : {}, q: keep && keep.q ? keep.q : null, cnt: keep && keep.cnt ? keep.cnt : {}, achInit: keep ? keep.achInit : 1, hist: [], recBase: keep ? keep.recBase || 0 : 0, ctr: { offers: [], cur: null, done: 0, offT: 0, rt: {} }, lager: [],
     z: ZN.map((zn, i) => ({ u: i === 0 ? 1 : 0, lv: { o1: 1 }, paid: {}, hop: [0, 0, 0, 0, 0, 0], inA: 0, inP: 0, outA: 0, outP: 0, dk: {}, dkA: 0, cash: 0, bunk: 0 })),
   });
@@ -150,7 +150,9 @@
   const cap = () => 8 + 4 * U('cap') + 4 * rs('l_bag');
   const spd = () => 4.8 * (1 + 0.07 * U('spd'));
   const mineT = () => 0.42 / (1 + 0.15 * U('mine')) / (1 + 0.1 * rs('b_pick'));
-  const priceM = () => (1 + 0.1 * U('price')) * (1 + (0.1 + 0.01 * rs('w_akt')) * S.aktien) * (1 + 0.05 * rs('w_price')) * goldM();
+  // 3.4 (Dev): Granitwerk AG drückt zeitweise die Preise (GWD = Restzeit), aufgekauft gibt es +15 %; Ruhm-Bonus aus dem Prestige-Laden
+  let GWD = 0; const pk = (k) => (dev && S.perk ? S.perk[k] | 0 : 0), gwM = () => (GWD > 0 ? 0.88 : 1) * (dev && S.gw && S.gw.own ? 1.15 : 1) * (1 + 0.05 * pk('inc'));
+  const priceM = () => gwM() * (1 + 0.1 * U('price')) * (1 + (0.1 + 0.01 * rs('w_akt')) * S.aktien) * (1 + 0.05 * rs('w_price')) * goldM();
   const upCost = (u) => Math.round(u.base * Math.pow(u.g, U(u.k)));
   const aktTotal = () => Math.floor(Math.sqrt(S.life / 2e6));
   const fmt = (n) => {
@@ -1253,11 +1255,12 @@
     return v;
   }
   function ctrFinish() {
-    const cur = S.ctr.cur, rb = rushF(cur), pay = ctrRew(cur) * (1 + RUSH * rb) + cur.exc * priceM() * hbBonus(), rest = ctrSellRest(); CTR.lastPay = pay;
+    const cur = S.ctr.cur, rb = rushF(cur), race = cur.gw ? (cur.el <= cur.gw ? 1.3 : 0.85) : 1, pay = (ctrRew(cur) * (1 + RUSH * rb) + cur.exc * priceM() * hbBonus()) * race, rest = ctrSellRest(); CTR.lastPay = pay;
+    if (cur.gw && S.gw) { if (race > 1) S.gw.beat = (S.gw.beat | 0) + 1; else S.gw.lost = (S.gw.lost | 0) + 1; }
     S.ctr.cur = null; S.ctr.done = (S.ctr.done | 0) + 1; cntAdd('ctr'); CTR.tr.ld = cur.ld;
     sold(pay, false); sendMail('ctr', pay + rest);
     addFloat('+' + fmt(pay), CT.off[0], 3.6, CT.off[1] + 1.4, '#ffe082');
-    toast('Auftrag erledigt! ' + fmt(pay) + (rb > 0 ? ' mit Eil-Bonus +' + Math.round(RUSH * rb * 100) + ' %' : '') + ' – das Geld kommt per Rohrpost zum Kassierer.'); toastT = 5.5;
+    toast('Auftrag erledigt! ' + fmt(pay) + (rb > 0 ? ' mit Eil-Bonus +' + Math.round(RUSH * rb * 100) + ' %' : '') + (race > 1 ? ' Schneller als Granitwerk: +30 %!' : race < 1 ? ' Granitwerk war schneller: −15 %.' : '') + ' – das Geld kommt per Rohrpost zum Kassierer.'); toastT = 5.5;
     sfx('unlock'); xp(8 + 6 * cur.sz); saveLocal();
   }
   function ctrCancel() {
@@ -1269,7 +1272,7 @@
   }
   function ctrAccept(k) {
     const o = S.ctr.offers[k]; if (!o || S.ctr.cur || !CTR.built) return false;
-    S.ctr.offers.splice(k, 1); S.ctr.cur = { sz: o.sz, items: o.items.map((it) => ({ p: it.p, need: it.need, got: 0 })), v: o.v, rush: o.rush, el: 0, ld: [], exc: 0 };
+    S.ctr.offers.splice(k, 1); S.ctr.cur = { sz: o.sz, items: o.items.map((it) => ({ p: it.p, need: it.need, got: 0 })), v: o.v, rush: o.rush, el: 0, ld: [], exc: 0 }; if (gwActive()) S.ctr.cur.gw = Math.round(o.rush * (0.75 + Math.random() * 0.35));
     CTR.gT = 1.5; sfx('up'); tip(11, 'Der LKW kommt! Die Sortier-Klappe legt passende Kisten auf die Ablage – trag sie zum Heck des LKW, bis zu 3 auf einmal.'); saveLocal(); return true;
   }
   // Auftragsfenster
@@ -1312,7 +1315,7 @@
     const C2 = S.ctr, cur = C2.cur, t = $('cOffT'); if (t) t.textContent = 'neue in ' + fmtT(600 - C2.offT);
     const r = $('cRun'); if (!r || !cur) return;
     const rb = rushF(cur), st = { none: 'kommt gleich', in: 'fährt gerade vor', park: 'wartet an der Rampe – bring die Kisten zum Heck', out: 'fährt ab' }[CTR.tr.st];
-    r.innerHTML = `LKW ${st}.<br>Belohnung <b>${fmt(ctrRew(cur))}</b>` + (rb >= 1 ? ` + Eil-Bonus 35 % (noch ${fmtT(cur.rush - cur.el)})` : rb > 0 ? ` + Eil-Bonus ${Math.round(RUSH * rb * 100)} % (sinkt, noch ${fmtT(2 * cur.rush - cur.el)})` : ' – der Eil-Bonus ist vorbei.');
+    r.innerHTML = `LKW ${st}.<br>Belohnung <b>${fmt(ctrRew(cur))}</b>` + (rb >= 1 ? ` + Eil-Bonus 35 % (noch ${fmtT(cur.rush - cur.el)})` : rb > 0 ? ` + Eil-Bonus ${Math.round(RUSH * rb * 100)} % (sinkt, noch ${fmtT(2 * cur.rush - cur.el)})` : ' – der Eil-Bonus ist vorbei.') + (cur.gw ? (cur.el <= cur.gw ? `<br><b style="color:#8d4a2a">Granitwerk AG</b> liefert in ${fmtT(cur.gw - cur.el)} – sei schneller für +30 %!` : '<br>Granitwerk AG hat schon geliefert (−15 %).') : '');
   }
   // Darstellung: Plätze auf den Ablagen (zuerst die ferne Reihe), Weg über Rampe bzw. Wendelrutsche
   const RSL = [[-0.62, -1], [0, -1], [0.62, -1], [-0.62, 1], [0, 1], [0.62, 1]];
@@ -1395,11 +1398,42 @@
   const fromSlot = (f, b) => [[XAISLE, f.z], [XAISLE, ALANE], ...route([XAISLE, ALANE], b)];
   function freeSlots(n) { const used = new Set(S.lager.map((c) => c.s)); for (const f of LG2.fl) if (f.slots) for (const s2 of f.slots) used.add(s2); const out = []; for (let s2 = 0; s2 < lagerCap() && out.length < n; s2++) if (!used.has(s2)) out.push(s2); return out; }
   // Erzbörse: Großhandelskurs fürs Lager, schwankt um ×1 und springt ab und zu hoch
+  // ---------- 3.4 (Dev): KI-Konkurrent Granitwerk AG ----------
+  const gwActive = () => dev && S.gw && !S.gw.own && S.z[2].u > 0;
+  const gwPrice = () => Math.max(5e6, S.gw ? S.gw.v * 2.5 : 0);
+  function stepGw(dt) {
+    if (!dev) return; if (GWD > 0) GWD -= dt;
+    if (!S.gw && S.z[2].u) { S.gw = { v: 0, r: 0, own: 0, beat: 0, lost: 0, next: 150 }; toast('Neue Konkurrenz: Die Granitwerk AG hat nebenan eine Mine eröffnet!'); toastT = 5; }
+    const g = S.gw; if (!gwActive()) return;
+    const tgt = Math.max(3, S.rate) * (0.8 + 0.3 * Math.sin(simT / 420)); g.r += (tgt - g.r) * Math.min(1, dt * 0.004); g.v += g.r * dt;
+    g.next -= dt; if (g.next > 0) return; g.next = 160 + Math.random() * 160;
+    if (Math.random() < 0.55 || S.ctr.offers.length < 2) { GWD = 45; toast('Granitwerk AG flutet den Markt – 45 s lang gibt es 12 % weniger und die Erzbörse fällt.'); }
+    else { S.ctr.offers.splice(Math.floor(Math.random() * S.ctr.offers.length), 1); toast('Granitwerk AG hat dir einen Auftrag vor der Nase weggeschnappt!'); }
+    toastT = 4.5;
+  }
+  function gwDash() {
+    const g = S.gw; if (!dev || !g) return '';
+    if (g.own) return `<p class="note"><b>Granitwerk AG</b> – gehört jetzt dir! Dauerhaft +15 % auf alle Verkäufe.</p>`;
+    const me = S.life, mx = Math.max(me, g.v, 1), pr = gwPrice(), ok = S.money >= pr && S.z[4].u;
+    return `<p class="note"><b>Konkurrenz: Granitwerk AG</b>${GWD > 0 ? ' – <b style="color:#c62828">drückt gerade die Preise</b>' : ''}</p>
+      <table class="st"><tr><td>Du (verdient)</td><td style="width:45%">${bar(me, mx, '#43a047')}</td><td>${fmt(me)}</td></tr><tr><td>Granitwerk</td><td>${bar(g.v, mx, '#8d4a2a')}</td><td>${fmt(g.v)}</td></tr>
+      <tr><td>Pro Minute</td><td>Du ${fmt(S.rate * 60)}</td><td>GW ${fmt(g.r * 60)}</td></tr><tr><td>Aufträge-Rennen</td><td>gewonnen ${g.beat | 0}</td><td>verloren ${g.lost | 0}</td></tr></table>
+      <button class="wide" id="gwBuy" type="button" ${ok ? '' : 'disabled'}>Granitwerk aufkaufen (${fmt(pr)})</button><p class="note">${S.z[4].u ? 'Aufgekauft gibt es dauerhaft +15 % auf alle Verkäufe – auch nach dem Börsengang.' : 'Aufkaufen geht erst, wenn die Diamant-Mine offen ist.'}</p>`;
+  }
+  function gwBind() { const b = $('gwBuy'); if (b) b.onclick = () => { const pr = gwPrice(); if (S.money < pr) return; S.money -= pr; S.gw.own = 1; GWD = 0; sfx('unlock'); toast('Übernahme geschafft! Die Granitwerk AG gehört dir: +15 % auf alle Verkäufe.'); toastT = 5; saveLocal(); renderPanel(); }; }
+  // Prestige-Laden (Dev): Ruhm gibt es bei jedem Börsengang
+  const PERKS = [['start', 'Startkapital', 'Nach dem Börsengang startest du mit 20 K / 500 K / 10 Mio', [2, 5, 12]], ['turbo', 'Turbo-Fahrzeuge', 'Draisine, Stapler, Bohrer und LKW +25 % schneller je Stufe', [3, 7, 15]], ['inc', 'Guter Ruf', '+5 % auf alle Verkäufe je Stufe', [4, 9, 18]]];
+  function perkHtml() {
+    if (!dev) return ''; const r = S.ruhm | 0;
+    return `<p class="note"><b>Ruhm: ${r}</b> – jeder Börsengang bringt 1 + √(neue Aktien) Ruhm. Die Boni bleiben für immer.</p><table class="st">` + PERKS.map(([k, n, d, c]) => { const l = pk(k), cost = c[l]; return `<tr><td><b>${n}</b> (${l}/3)<br><small>${d}</small></td><td>${l >= 3 ? 'max' : `<button type="button" class="pkB" data-k="${k}" ${r >= cost ? '' : 'disabled'}>${cost} Ruhm</button>`}</td></tr>`; }).join('') + '</table>';
+  }
+  function perkBind() { document.querySelectorAll('.pkB').forEach((b) => (b.onclick = () => { const pe = PERKS.find((x) => x[0] === b.dataset.k), l = pk(pe[0]), cost = pe[3][l]; if ((S.ruhm | 0) < cost || l >= 3) return; S.ruhm -= cost; S.perk = Object.assign({}, S.perk, { [pe[0]]: l + 1 }); sfx('up'); saveLocal(); renderPanel(); })); }
   const MKT = { v: 1, t: 0, h: [1], hi: false };
   function stepMkt(dt) {
     MKT.t += dt; if (MKT.t < 3) return; MKT.t = 0;
     MKT.v += (1 - MKT.v) * 0.06 + (Math.random() + Math.random() + Math.random() - 1.5) * 0.12;
     const jump = Math.random() < 0.012; if (jump) MKT.v = 1.55 + Math.random() * 0.35;
+    if (GWD > 0) MKT.v += (0.65 - MKT.v) * 0.35;
     MKT.v = Math.max(0.6, Math.min(1.9, MKT.v)); MKT.h.push(MKT.v); if (MKT.h.length > 40) MKT.h.shift();
     const hi = MKT.v >= 1.4; if (hi && !MKT.hi && S.lager.length >= 5 && !S.lgSell) { toast('Erzbörse: Kurs ×' + MKT.v.toFixed(2).replace('.', ',') + ' – jetzt wäre ein guter Moment, das Lager zu verkaufen!'); toastT = 4; sfx('coin'); } MKT.hi = hi;
   }
@@ -1597,6 +1631,7 @@
   }
   // frei fahren wie die Figur (Grenzen, Tor-Lücken, Hindernisse); Vorderseite = ang (Modell zeigt nach +x bei ang 0)
   function freeDrive(d, dt, mx, mz, top, brd, rad, off = -Math.PI / 2) {
+    top *= 1 + 0.25 * pk('turbo');
     const ml = Math.hypot(mx, mz); d.m.st.move = ml > 0.05; if (ml <= 0.05) return;
     const k = Math.min(1, ml), sp = top * k * dt, ux = mx / ml, uz = mz / ml; let nx = d.x + ux * sp, nz = d.z + uz * sp; const z0 = LZ[d.lv], [xa, xb] = xBounds(d.lv);
     nx = Math.max(xa, Math.min(xb, nx)); nz = Math.max(z0 - 9.6, Math.min(z0 + 6.8, nz));
@@ -2128,6 +2163,7 @@
     [[10, 'Bauherr'], [50, 'Ingenieur'], [150, 'Großindustrieller']].forEach(([v, n]) => A('b' + v, n, v + ' Maschinen kaufen oder ausbauen', () => cnt('buy') >= v));
     A('ipo1', 'An der Börse', 'Den ersten Börsengang machen', () => (S.ipo | 0) >= 1); A('ipo3', 'Serien-Gründer', '3 Börsengänge', () => (S.ipo | 0) >= 3);
     A('lg', 'Lagerverwalter', 'Das Lagerhaus bauen', () => lvOf(0, 'lager') > 0); A('lgg', 'Goldrichtig', '100 gelagerte Kisten im Goldrausch verkaufen', () => cnt('goldSold') >= 100);
+    if (dev) { A('gw1', 'Schneller als die Konkurrenz', '10 Aufträge vor der Granitwerk AG liefern', () => S.gw && (S.gw.beat | 0) >= 10); A('gw2', 'Feindliche Übernahme', 'Die Granitwerk AG aufkaufen', () => S.gw && S.gw.own); }
     A('kw5', 'Volle Energie', 'Kraftwerk auf Stufe 5', () => lvOf(0, 'kw') >= 5); }
   // Tagesaufgaben: 3 pro Kalendertag, passend zum Spielstand
   const dayKey = () => new Date().toDateString();
@@ -2191,7 +2227,8 @@
         <div class="note" style="margin:0"><b style="font-size:20px;color:var(--ink)">${fmt(S.life)}</b><br>verdient insgesamt</div></div>
       <p class="note"><b>Einnahmen pro Spielminute</b> (letzte ${H.length} min${H.length ? ', zuletzt ' + fmt(last) : ''})</p><canvas id="dashC" style="width:100%;height:120px;display:block"></canvas>
       <p class="note"><b>Übersichtskarte</b></p><canvas id="dashM" style="width:100%;height:210px;display:block"></canvas>
-      <p class="note"><b>Verkäufe je Mine</b> (Kisten am Zug und im Lager)</p><table class="st">${mines || '<tr><td>Noch nichts verkauft</td></tr>'}</table>`;
+      <p class="note"><b>Verkäufe je Mine</b> (Kisten am Zug und im Lager)</p><table class="st">${mines || '<tr><td>Noch nichts verkauft</td></tr>'}</table>${gwDash()}`;
+    gwBind();
     const fit = (cv) => { const r = cv.getBoundingClientRect(), d = Math.min(2, devicePixelRatio || 1); cv.width = r.width * d; cv.height = r.height * d; const g = cv.getContext('2d'); g.scale(d, d); return [g, r.width, r.height]; };
     { const [g, w, h] = fit($('dashC')); g.fillStyle = '#f4f6ef'; g.fillRect(0, 0, w, h); const mx = Math.max(1, ...H), bw = w / 60;
       H.forEach((v, k) => { const x = w - (H.length - k) * bw, bh = (v / mx) * (h - 18); g.fillStyle = k === H.length - 1 ? '#43a047' : '#81c784'; g.fillRect(x + 1, h - bh, bw - 2, bh); });
@@ -2295,7 +2332,8 @@
       body.innerHTML = `<div class="big"><span class="ico" style="width:32px;height:32px;color:var(--green);vertical-align:-4px">${svgI('chart', 2.6)}</span> ${S.aktien} Aktien</div><p class="note" style="text-align:center">Jede Aktie gibt dauerhaft +10 % auf alle Verkäufe.</p>
         <table class="st"><tr><td>Verdient insgesamt</td><td>${fmt(S.life)}</td></tr><tr><td>Neue Aktien beim Börsengang</td><td>+${gain}</td></tr><tr><td>Nächste Aktie bei</td><td>${fmt(2e6 * Math.pow(tot + 1, 2))}</td></tr></table>
         <p class="note">Beim Börsengang fängst du von vorne an: Geld, Minen, Maschinen und Upgrades sind weg (die Nachtschicht bleibt). Dafür bekommst du die neuen Aktien und alles bringt mehr Geld. ${open ? '' : '<b>Erst möglich, wenn die Diamant-Mine offen ist.</b>'}</p>
-        <button class="wide" id="ipoBtn" type="button" ${open && gain >= 1 ? '' : 'disabled'}>Börsengang (+${gain} Aktien)</button>`;
+        <button class="wide" id="ipoBtn" type="button" ${open && gain >= 1 ? '' : 'disabled'}>Börsengang (+${gain} Aktien${dev ? ', +' + (1 + Math.floor(Math.sqrt(gain))) + ' Ruhm' : ''})</button>${perkHtml()}`;
+      perkBind();
       $('ipoBtn').onclick = () => { if (!confirm('Wirklich an die Börse? Du fängst mit +' + gain + ' Aktien von vorne an.')) return; doIpo(); };
     }
   }
@@ -2342,7 +2380,7 @@
     on('dvOff', () => { closePanel(); const r = S.rate; S.rate = Math.max(S.rate, 20); offline(Date.now() - 3 * 3600e3, true); S.rate = r; });
     on('dvReset', () => { if (!confirm('Test-Spielstand löschen?')) return; reloading = true; try { localStorage.removeItem(KEY.dev); } catch (e) {} location.reload(); });
   }
-  function doIpo() { const keep = { life: S.life, aktien: Math.max(S.aktien, aktTotal()), up: S.up, ipo: S.ipo, tips: S.tips, res: S.res, recBase: S.recBase, ach: S.ach, q: S.q, cnt: S.cnt, achInit: S.achInit }; xp(60); S = fresh(keep); P.lv = 0; P.x = L.spawn[0]; P.z = L.spawn[1]; for (const r of R) { r.belt = []; r.rut = []; r.lore.load = {}; r.lore.cr = []; r.dq = []; for (const k in r.mach) if (r.mach[k].a) r.mach[k].a.n = 0; } CR[0] = []; CR[1] = []; CR[2] = []; LIFT.q = []; LIFT.up = []; FLYC.length = 0; MAIL.length = 0; CTR.rack[0] = []; CTR.rack[1] = []; CTR.carry.length = 0; CTR.slide.length = 0; for (const f of LG2.fl) f.load = null; for (const k in PAYP) PAYP[k].acc = 0; saveLocal(); saveCloud(); reloading = true; location.reload(); }
+  function doIpo() { const keep = { gw: S.gw, perk: S.perk, ruhm: (S.ruhm | 0) + (dev ? 1 + Math.floor(Math.sqrt(Math.max(0, aktTotal() - S.aktien))) : 0), life: S.life, aktien: Math.max(S.aktien, aktTotal()), up: S.up, ipo: S.ipo, tips: S.tips, res: S.res, recBase: S.recBase, ach: S.ach, q: S.q, cnt: S.cnt, achInit: S.achInit }; xp(60); S = fresh(keep); P.lv = 0; P.x = L.spawn[0]; P.z = L.spawn[1]; for (const r of R) { r.belt = []; r.rut = []; r.lore.load = {}; r.lore.cr = []; r.dq = []; for (const k in r.mach) if (r.mach[k].a) r.mach[k].a.n = 0; } CR[0] = []; CR[1] = []; CR[2] = []; LIFT.q = []; LIFT.up = []; FLYC.length = 0; MAIL.length = 0; CTR.rack[0] = []; CTR.rack[1] = []; CTR.carry.length = 0; CTR.slide.length = 0; for (const f of LG2.fl) f.load = null; for (const k in PAYP) PAYP[k].acc = 0; saveLocal(); saveCloud(); reloading = true; location.reload(); }
 
   // ---------- Speichern ----------
   function snapshot() {
@@ -2491,6 +2529,7 @@
       stepForemen(dt);
       stepDeepHubs(dt, f);
       stepSurf(dt);
+      stepGw(dt);
       stepEvents(dt);
       simT += dt;
     }
@@ -2712,6 +2751,6 @@
   applyQ(true);
   if (GALLERY) { gallery(); return; }
   initWorld();
-  if (DBG) window.__t = { get S() { return S; }, P, R, CR, SU, BAHN, LIFT, PW, TRAIN, HOCH, FLYC, RESV, MAIL, NET, KASSE, PAYP, pathOf, rs, RN, openResearch, rStart, CTR, CT, ctrAccept, ctrCancel, genOffer, needOf, openContract, stepCtr, flapTake, EV, evStart, evEnd, evDrop, stepEvents, priceM, LG2, MKT, PR, PRX, mTaskProg, VEH, DH, dbg: { slotCost, slotReady, SLOTS, SEQ, CX, CZ, LVL, L, UPS, upCost, GATE, ZN, priceM, spd, cap, U, maxed }, hbSpeed, maxed, get TS() { return TS; }, set TS(v) { TS = v; }, beltOff: TM.beltOffset, saveLocal, saveCloud, give: (n) => { S.money += n; }, set tut(v) { S.tut = v; }, buy: (i, k) => buy(i, slot(i, k)), slot, ipo: doIpo, aktTotal, setLevel, breakDown, camT, lvOf, renderer, scene, get Q() { return Q; }, get simT() { return simT; } };
+  if (DBG) window.__t = { get S() { return S; }, P, R, CR, SU, openPanel, priceM, gwPrice, BAHN, LIFT, PW, TRAIN, HOCH, FLYC, RESV, MAIL, NET, KASSE, PAYP, pathOf, rs, RN, openResearch, rStart, CTR, CT, ctrAccept, ctrCancel, genOffer, needOf, openContract, stepCtr, flapTake, EV, evStart, evEnd, evDrop, stepEvents, priceM, LG2, MKT, PR, PRX, mTaskProg, VEH, DH, dbg: { slotCost, slotReady, SLOTS, SEQ, CX, CZ, LVL, L, UPS, upCost, GATE, ZN, priceM, spd, cap, U, maxed }, hbSpeed, maxed, get TS() { return TS; }, set TS(v) { TS = v; }, beltOff: TM.beltOffset, saveLocal, saveCloud, give: (n) => { S.money += n; }, set tut(v) { S.tut = v; }, buy: (i, k) => buy(i, slot(i, k)), slot, ipo: doIpo, aktTotal, setLevel, breakDown, camT, lvOf, renderer, scene, get Q() { return Q; }, get simT() { return simT; } };
   requestAnimationFrame(frame);
 })();
