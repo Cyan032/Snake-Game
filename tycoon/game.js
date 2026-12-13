@@ -77,6 +77,7 @@
     s.push({ k: 'o1', kind: 'oven', idx: 0, name: ZN[i].mach, icon: 'factory', base: 150, max: 5, pad: [-5.6, -1.0] });
     if (i === 0) s.push({ k: 'kw', kind: 'kw', name: 'Kraftwerk', icon: 'plant', base: 350, max: 5, pad: [-9.4, -1.0] }, { k: 'lab', kind: 'lab', name: 'Forschungslabor', icon: 'flask', base: LABBASE, max: 5, pad: L.labBuy }, { k: 'ctr', kind: 'ctr', name: 'Auftragsbüro', icon: 'truck', base: CTRBASE, max: 5, pad: L.ctrBuy }, { k: 'lager', kind: 'lager', name: 'Lagerhaus', icon: 'box', base: 60000, max: 5, pad: [-39.4, 4.9] });
     if (dev && i === 0) s.push({ k: 'vb', kind: 'veh2', name: 'Bohr-Fahrzeug', icon: 'dig', base: 15000, max: 3, pad: [9.0, 3.0] });
+    if (dev && i === 0) s.push({ k: 'vs', kind: 'veh3', name: 'Gabelstapler', icon: 'box', base: 30000, max: 3, pad: [-38.6, 2.0] });
     if (dev && i === 0) s.push({ k: 'vd', kind: 'veh', name: 'Draisine', icon: 'train', base: 8000, max: 5, pad: [-16.6, 3.3] });
     else s.push({ k: 'o2', kind: 'oven', idx: 1, name: '2. ' + ZN[i].mach, icon: 'factory', base: 900, max: 5, pad: [-9.4, -1.0] });
     s.push({ k: 'oa', kind: 'oarm', name: 'Ausgabe-Arm', icon: 'arm', base: 300, max: 5, pad: dev ? [-9.2, 2.9] : [-9.2, 1.7] });
@@ -272,6 +273,7 @@
     if (key === 'ctr') { buildCtr(); return null; }
     if (key === 'vd') { buildDraisine(); return null; }
     if (key === 'vb') { buildBorer(); return null; }
+    if (key === 'vs') { buildMyFork(); return null; }
     if (key === 'sm' || key === 'fab') { buildProc(key === 'fab' ? 1 : 0, l); return null; }
     if (key === 'f1' || key === 'f2') { const j = key === 'f2' ? 1 : 0, [x, z] = W(i, FX[j], FZ); buildFacLine(i); const e = mEntry(i, key, 'fac', x, z, 1.25, place(M.proc(j, l, FACN[i][j][0]), x, z, P0)); e.m.g.scale.setScalar(0.85); return e; }
     if (key === 'vf') { const [x, z] = W(i, -3.4, -2.6); const m = place(M.foreman(), x, z, P0); return mEntry(i, key, 'fore', x, z, 0.4, m); }
@@ -369,12 +371,13 @@
     for (const k of SEQ) { const sl = slot(i, k); if (!sl || lvOf(i, k) > 0) continue; if (!slotReady(i, sl)) continue; if (shown < 2) { out.push(sl); shown++; } }
     const g = slot(i, 'gate'); if (g && !lvOf(i, 'gate') && (g.kind === 'gate' || lvOf(4, 'gate') === 0)) out.push(g);
     // Forschungslabor in der Bahnhofshalle: Bau-Feld sobald der Bahnhof steht, Stufen-Feld wenn man in der Halle ist
-    if (i === 0 && BAHN.built) for (const k of dev ? ['lab', 'ctr', 'lager', 'vd'] : ['lab', 'ctr', 'lager']) { const sl = slot(0, k), l = lvOf(0, k); if (!l || (S.tut >= 6 && P.lv === 0 && P.x < -12.5 && l < sl.max)) out.push(sl); }
+    if (i === 0 && BAHN.built) for (const k of dev ? ['lab', 'ctr', 'lager', 'vd', 'vs'] : ['lab', 'ctr', 'lager']) { const sl = slot(0, k), l = lvOf(0, k); if (!l || (S.tut >= 6 && P.lv === 0 && P.x < -12.5 && l < sl.max)) out.push(sl); }
     if (S.tut >= 6 && zoneOfP() === i) for (const sl of SLOTS[i]) { const l = lvOf(i, sl.k); if (l > 0 && l < sl.max) { const [x, z] = W(i, ...sl.pad); if (Math.hypot(x - P.x, z - P.z) < 8.5 || R[i].pads[sl.k]) out.push(sl); } }
     return out;
   }
   function slotReady(i, sl) {
     if (sl.kind === 'lab' || sl.kind === 'ctr' || sl.kind === 'lager' || sl.kind === 'veh') return BAHN.built;
+    if (sl.kind === 'veh3') return lvOf(0, 'lager') > 0;
     if (sl.kind === 'fac') return lvOf(i, 'hb') > 0 && lvOf(i, 'oa') > 0 && (sl.idx === 0 || lvOf(i, 'f1') > 0);
     if (sl.kind === 'fore') return lvOf(i, 'o1') > 0;
     if (sl.kind === 'veh2') return lvOf(i, 'o1') > 0;
@@ -1042,7 +1045,7 @@
     for (let k = 0; k < CTR.slide.length; k++) { const s = CTR.slide[k]; s.t += dt / (s.k ? 3.0 : 0.9); if (s.t >= 1) { CTR.slide.splice(k--, 1); CTR.rack[s.k].push(s.c); const [rx, rz] = s.k ? CT.r2 : CT.r1; sfxAt('thunk', rx, rz, 0.5); } }
     // LKW: rückwärts aus dem Tunnel an die Rampe, Heckklappe auf; voll (oder abgebrochen): Klappe zu, vorwärts zurück in den Tunnel
     const blocked = (a, b) => P.lv === 0 && Math.abs(P.x - CT.lane) < 1.35 && P.z > a && P.z < b;
-    if (tr.st === 'none') { tr.x = CT.tx - 0.6; tr.door = 0; CTR.gateT = 0; if (cur) { tr.st = 'in'; tr.ld = cur.ld; tr.bt = 0; } }
+    if (tr.st === 'none') { tr.x = CT.tx - 0.6; tr.door = 0; CTR.gateT = 0; tr.wait = 0; if (cur) { tr.st = 'in'; tr.ld = cur.ld; tr.bt = 0; } }
     else if (tr.st === 'in') {
       if (!cur) { tr.st = 'out'; tr.ph = 1; }
       else {
@@ -1054,7 +1057,9 @@
     } else if (tr.st === 'park') { CTR.gateT = 0; tr.door = Math.min(1, tr.door + dt / 0.8); if (!cur) { tr.st = 'out'; tr.ph = 0; } }
     else if (tr.st === 'out') {
       if (tr.ph === 0) { tr.door = Math.max(0, tr.door - dt / 0.7); if (tr.door <= 0) { tr.ph = 1; sfxAt('truck', CT.lane, tr.x - 3, 1.4); } }
-      else { CTR.gateT = 1; if (CTR.gate > 0.97 && !blocked(CT.tx, tr.x - 6.3)) { tr.v = Math.min(7, tr.v + 3.5 * dt); tr.x -= tr.v * dt; } if (tr.x < CT.tx - 0.6) { tr.st = 'none'; tr.v = 0; tr.ld = []; } }
+      else if (P.ride && P.ride.k === 'tr') { /* Spieler fährt */ }
+      else if (dev && (tr.wait = (tr.wait || 0) + dt) < 8) { CTR.gateT = 1; }
+      else { CTR.gateT = 1; if (CTR.gate > 0.97 && !blocked(CT.tx, tr.x - 6.3)) { tr.v = Math.min(7, tr.v + 3.5 * dt); tr.x -= tr.v * dt; } if (tr.x < CT.tx - 0.6) { tr.st = 'none'; tr.v = 0; tr.ld = []; tr.wait = 0; } }
     }
     CTR.gate = CTR.gateT > CTR.gate ? Math.min(CTR.gateT, CTR.gate + dt / 1.1) : Math.max(CTR.gateT, CTR.gate - dt / 1.1);
   }
@@ -1089,7 +1094,7 @@
     return v;
   }
   function ctrFinish() {
-    const cur = S.ctr.cur, rb = rushF(cur), pay = ctrRew(cur) * (1 + RUSH * rb) + cur.exc * priceM() * hbBonus(), rest = ctrSellRest();
+    const cur = S.ctr.cur, rb = rushF(cur), pay = ctrRew(cur) * (1 + RUSH * rb) + cur.exc * priceM() * hbBonus(), rest = ctrSellRest(); CTR.lastPay = pay;
     S.ctr.cur = null; S.ctr.done = (S.ctr.done | 0) + 1; cntAdd('ctr'); CTR.tr.ld = cur.ld;
     sold(pay, false); sendMail('ctr', pay + rest);
     addFloat('+' + fmt(pay), CT.off[0], 3.6, CT.off[1] + 1.4, '#ffe082');
@@ -1390,7 +1395,7 @@
   }
 
   // ---------- 3.2 Fahrzeuge (nur Dev): Einsteigen durch kurzes Stehen am Fahrzeug, Aussteigen mit E oder Knopf ----------
-  const VEH = { dr: null, bo: null };
+  const VEH = { dr: null, bo: null, fk: null, tr: null };
   const drV = () => 10 + 2 * (lvOf(0, 'vd') - 1); // Draisine: Tempo je Stufe
   const drRange = () => { let x1 = -14; for (let i = 0; i < NZ; i++) if (LVL(i) === 0 && S.z[i].u) x1 = Math.max(x1, CX(i) + 11.5); return [-22, x1]; };
   function buildDraisine() {
@@ -1404,23 +1409,54 @@
     VEH.bo = { k: 'bo', m, x, z, lv: 0, ang: 0, v: 0, t: 0, drill: 0, told: '' };
   }
   const boV = () => 5 + 1.2 * (lvOf(0, 'vb') - 1), boT = () => 6 / (1 + 0.35 * (lvOf(0, 'vb') - 1)); // Tempo, Bohrzeit
+  const fkV = () => 6 + lvOf(0, 'vs'), fkCap = () => 1 + lvOf(0, 'vs');
+  function buildMyFork() {
+    if (VEH.fk) return; const m = M.forklift(); m.g.traverse((o) => { if (o.material && o.material.color && o.material.color.getHex() === 0xe0a020) { o.material = o.material.clone(); o.material.color.setHex(0xff6a1a); } });
+    m.g.position.set(-46, 0, 3.4); LG[0].add(m.g); VEH.fk = { k: 'fk', m, x: -46, z: 3.4, lv: 0, ang: Math.PI / 2, t: 0, b: 0, load: [] };
+  }
   function vehBoardStep(dt) {
+    if (VEH.cool > 0) { VEH.cool -= dt; if (P.walk) VEH.cool = Math.min(VEH.cool, 0.2); return; } // nach dem Aussteigen nicht sofort wieder einsteigen
+    const f = VEH.fk; if (f && P.lv === 0) { const on = Math.hypot(P.x - f.x, P.z - f.z) < 1.5; f.b = on && !P.walk ? f.b + dt : 0;
+      if (f.b > 0.45) { f.b = 0; f.t = 0; P.ride = f; P.walk = false; toast('Gabelstapler: an einer Minen-Rampe kurz anhalten = laden, im Lagerbereich anhalten = einlagern.'); toastT = 4.5; sfx('unlock'); return; } }
+    // LKW: nach erledigtem Auftrag wartet er kurz an der Rampe – an die Fahrerkabine stellen und selbst ausliefern
+    const tr = CTR.tr; if (dev && CTR.built && tr.st === 'out' && tr.ph === 1 && (tr.wait || 0) < 8 && P.lv === 0) { const cx = CT.lane + 1.5, cz = tr.x - 4.6, on = Math.abs(P.x - cx) < 0.9 && Math.abs(P.z - cz) < 0.9;
+      VEH.trB = on && !P.walk ? (VEH.trB || 0) + dt : 0; if (VEH.trB > 0.45) { VEH.trB = 0; P.ride = { k: 'tr', el: 0 }; tr.wait = 99; toast('LKW: Pfeil hoch = Gas, runter = Bremse. Unter 12 s gibt es einen Eil-Bonus!'); toastT = 4; sfx('truck'); return; } }
     const b = VEH.bo; if (b && P.lv === b.lv) { const on = Math.hypot(P.x - b.x, P.z - b.z) < 1.7; b.t = on && !P.walk ? b.t + dt : 0;
       if (b.t > 0.45) { b.t = 0; P.ride = b; P.walk = false; toast('Bohr-Fahrzeug: frei fahren. Vor einem Tor anhalten, dessen Minen-Aufgaben erfüllt sind, dann bohrt es sich durch (20 % billiger).'); toastT = 4.5; sfx('unlock'); return; } }
     const d = VEH.dr; if (!d || P.lv !== 0) return; const on = Math.abs(P.x - d.x) < 1.0 && P.z > 6.3;
     d.t = on && !P.walk ? d.t + dt : 0; if (d.t > 0.45) { d.t = 0; P.ride = d; P.walk = false; toast('Draisine: links/rechts fahren, E oder „Aussteigen“ zum Verlassen.'); toastT = 3.5; sfx('unlock'); }
   }
+  // frei fahren wie die Figur (Grenzen, Tor-Lücken, Hindernisse); Vorderseite = ang (Modell zeigt nach +x bei ang 0)
+  function freeDrive(d, dt, mx, mz, top, brd, rad, off = -Math.PI / 2) {
+    const ml = Math.hypot(mx, mz); d.m.st.move = ml > 0.05; if (ml <= 0.05) return;
+    const k = Math.min(1, ml), sp = top * k * dt, ux = mx / ml, uz = mz / ml; let nx = d.x + ux * sp, nz = d.z + uz * sp; const z0 = LZ[d.lv], [xa, xb] = xBounds(d.lv);
+    nx = Math.max(xa, Math.min(xb, nx)); nz = Math.max(z0 - 9.6, Math.min(z0 + 6.8, nz));
+    for (const bd of borders(d.lv)) { const cross = (d.x - bd.x) * (nx - bd.x) <= 0 || Math.abs(nx - bd.x) < brd; if (!cross) continue; const inGap = bd.open && nz > bd.z0 && nz < bd.z1; if (!inGap) nx = d.x < bd.x ? Math.min(nx, bd.x - brd) : Math.max(nx, bd.x + brd); }
+    for (const [ox, oz, r] of obstacles(d.lv, nx)) { const dx = nx - ox, dz = nz - oz, dd = Math.hypot(dx, dz), rr = r + rad; if (dd < rr && dd > 0.001) { nx = ox + (dx / dd) * rr; nz = oz + (dz / dd) * rr; } }
+    d.x = nx; d.z = nz; d.ang += ((((Math.atan2(ux, uz) + off - d.ang + Math.PI * 3) % (Math.PI * 2)) - Math.PI)) * Math.min(1, dt * 6);
+  }
   function stepRide(dt, mx, mz) {
     const d = P.ride; if (keys.KeyE) { keys.KeyE = false; return leaveRide(); }
     if (d.k === 'dr') { const [x0, x1] = drRange(), top = drV(); d.v += ((mx * top) - d.v) * Math.min(1, dt * 2.5); d.x = Math.max(x0, Math.min(x1, d.x + d.v * dt)); if ((d.x <= x0 && d.v < 0) || (d.x >= x1 && d.v > 0)) d.v = 0;
       P.x = d.x - 0.35; P.z = L.loreZ; P.ang = d.v < -0.3 ? -Math.PI / 2 : Math.PI / 2; P.walk = false; }
+    if (d.k === 'fk') { // eigener Stapler: frei fahren, an Rampen laden, im Lager abladen (Modell zeigt nach +z bei ang 0)
+      freeDrive(d, dt, mx, mz, fkV(), 0.6, 0.45, 0); P.x = d.x - Math.sin(d.ang) * 0.35; P.z = d.z - Math.cos(d.ang) * 0.35; P.ang = d.ang; P.walk = false;
+      const still = !d.m.st.move; d.t = still ? d.t + dt : 0; if (d.t < 0.8) return; d.t = -0.6;
+      if (!d.load.length) { for (let i = 0; i < 5; i++) { const r = R[i], zs = S.z[i]; if (!zs.u || !r.built || LVL(i) !== d.lv) continue; const [sx, sz] = dockSpot(i); if (Math.hypot(d.x - sx, d.z - sz) > 2.2) continue;
+          while (d.load.length < fkCap() && r.dq.length) d.load.push(r.dq.shift());
+          while (d.load.length < fkCap() && dockTotal(zs) > 0) { let bp = null; for (const p2 in zs.dk) if (zs.dk[p2] > 0 && (!bp || zs.dk[p2] > zs.dk[bp])) bp = p2; const n = Math.min(80, zs.dk[bp]); zs.dk[bp] -= n; if (zs.dk[bp] <= 0) delete zs.dk[bp]; d.load.push({ n, p: +bp.slice(1), a: 0, t: bp[0] === 'b' ? 1 : bp[0] === 'q' ? 2 : 0 }); }
+          if (d.load.length) { sfx('thunk'); toast(d.load.length + (d.load.length > 1 ? ' Kisten' : ' Kiste') + ' geladen – ab ins Lager!'); toastT = 2.5; } else { toast('An dieser Rampe liegt gerade nichts.'); toastT = 2; } break; } }
+      else if (d.x < -42.3 && LG2.built) { const fs = freeSlots(d.load.length); if (!fs.length) { toast('Das Lager ist voll.'); toastT = 2; return; } const n = fs.length; d.load.splice(0, n).forEach((c, k) => S.lager.push({ p: c.p, n: c.n, a: c.a || 0, s: fs[k] })); sfx('thunk'); toast(n + (n > 1 ? ' Kisten' : ' Kiste') + ' eingelagert.'); toastT = 2.5; }
+    }
+    if (d.k === 'tr') { // Auftrags-LKW selbst ausliefern: nur die Spur entlang, hoch = Gas Richtung Tunnel
+      const tr = CTR.tr; d.el += dt; tr.v = Math.max(0, Math.min(9, tr.v + (mz < -0.2 ? 5 : mz > 0.2 ? -9 : -1.5) * dt)); tr.x -= tr.v * dt; CTR.gateT = 1;
+      P.x = CT.lane + 0.4; P.z = tr.x - 4.6; P.ang = Math.PI; P.walk = false;
+      if (tr.x < CT.tx - 0.6) { const bon = Math.round((CTR.lastPay || 0) * 0.3 * Math.max(0, 1 - d.el / 12)); tr.st = 'none'; tr.v = 0; tr.ld = []; P.ride = null; P.x = CT.lane; P.z = CT.park + 1.2;
+        if (bon > 0) { sendMail('ctr', bon); sold(bon, false); toast('Selbst ausgeliefert in ' + d.el.toFixed(1) + ' s – Schnelle Lieferung +' + fmt(bon) + '!'); } else toast('Ausgeliefert – für einen Bonus schneller fahren (unter 12 s).'); toastT = 4.5; }
+      return;
+    }
     if (d.k === 'bo') { // frei fahren wie die Figur (gleiche Grenzen und Hindernisse), dreht sich in Fahrtrichtung
-      const ml = Math.hypot(mx, mz); d.m.st.move = ml > 0.05;
-      if (ml > 0.05) { const k = Math.min(1, ml), sp = boV() * k * dt, ux = mx / ml, uz = mz / ml; let nx = d.x + ux * sp, nz = d.z + uz * sp; const z0 = LZ[d.lv], [xa, xb] = xBounds(d.lv);
-        nx = Math.max(xa, Math.min(xb, nx)); nz = Math.max(z0 - 9.6, Math.min(z0 + 6.8, nz));
-        for (const bd of borders(d.lv)) { const cross = (d.x - bd.x) * (nx - bd.x) <= 0 || Math.abs(nx - bd.x) < 1.1; if (!cross) continue; const inGap = bd.open && nz > bd.z0 && nz < bd.z1; if (!inGap) nx = d.x < bd.x ? Math.min(nx, bd.x - 1.1) : Math.max(nx, bd.x + 1.1); }
-        for (const [ox, oz, r] of obstacles(d.lv, nx)) { const dx = nx - ox, dz = nz - oz, dd = Math.hypot(dx, dz), rr = r + 0.6; if (dd < rr && dd > 0.001) { nx = ox + (dx / dd) * rr; nz = oz + (dz / dd) * rr; } }
-        d.x = nx; d.z = nz; d.ang += ((((Math.atan2(ux, uz) - Math.PI / 2 - d.ang + Math.PI * 3) % (Math.PI * 2)) - Math.PI)) * Math.min(1, dt * 6); }
+      freeDrive(d, dt, mx, mz, boV(), 1.1, 0.6);
       P.x = d.x - Math.cos(d.ang) * 0.5; P.z = d.z + Math.sin(d.ang) * 0.5; P.ang = d.ang + Math.PI / 2; P.walk = false;
       // vor einem Tor: bohren
       const i = zoneAt(d.lv, d.x); let at = null; if (i >= 0) { const sl = slot(i, 'gate'), [gx, gz] = W(i, ...L.gate); if (sl && !lvOf(i, 'gate') && Math.abs(d.x - gx) < 2.2 && Math.abs(d.z - gz) < 2.2) at = { i, sl }; }
@@ -1432,11 +1468,14 @@
           if (d.drill >= 1) { d.drill = 0; S.money -= cost; buy(at.i, at.sl); sfx('crash'); toast('Durchgebohrt! ' + fmt(cost) + ' bezahlt (20 % gespart).'); toastT = 4; } } }
     }
   }
-  function leaveRide() { const d = P.ride; if (!d) return; P.ride = null; d.v = 0; if (d.k === 'dr') { P.x = d.x; P.z = 6.6; } if (d.k === 'bo') { P.x = d.x; P.z = d.z + 1.5; d.m.st.move = false; d.m.st.work = false; d.drill = 0; } P.walk = false; sfx('drop'); }
+  function leaveRide() { const d = P.ride; if (!d) return; if (d.k === 'tr') return; VEH.cool = 2.5; if (d.k === 'fk') { P.x = d.x + 1.2; P.z = d.z; d.m.st.move = false; } P.ride = null; d.v = 0; if (d.k === 'dr') { P.x = d.x; P.z = 6.6; } if (d.k === 'bo') { P.x = d.x; P.z = d.z + 1.5; d.m.st.move = false; d.m.st.work = false; d.drill = 0; } P.walk = false; sfx('drop'); }
   // Fortschrittsbalken über dem Bohr-Fahrzeug (als kleine Instanz-Leiste aus Kisten-Etiketten)
   function drawBar3d(x, z, f) { for (let k = 0; k < 10; k++) items.add('clbl', x - 0.9 + k * 0.2, 2.3, z, 0, 0.55, k < Math.round(f * 10) ? 0xffca28 : 0x444444); }
   function renderVeh(dt, now) {
     const d = VEH.dr; if (d && P.lv === 0) { d.m.g.position.x = d.x; d.mk.position.x = d.x; d.mk.visible = !P.ride; d.m.st.v = d.v; d.m.st.work = Math.abs(d.v) > 0.2; if (Math.abs(d.x - camT.x) < 40) TM.animate(d.m, dt, now); }
+    const fk = VEH.fk; if (fk && P.lv === 0) { fk.m.g.position.set(fk.x, 0, fk.z); fk.m.g.rotation.y = fk.ang; fk.m.st.work = !!fk.m.st.move; fk.fork = (fk.fork || 0) + ((fk.load.length ? 0.35 : 0) - (fk.fork || 0)) * Math.min(1, dt * 6); if (fk.m.p.fork) fk.m.p.fork.position.y = 0.12 + fk.fork;
+      if (Math.abs(fk.x - camT.x) < 40) TM.animate(fk.m, dt, now); const a = fk.ang, fx = fk.x + Math.sin(a) * 0.85, fz = fk.z + Math.cos(a) * 0.85; fk.load.forEach((c, k) => drawCrate(c, fx, 0.12 + fk.fork + 0.3 + k * 0.38, fz, 0.78, a)); }
+    { const tr = CTR.tr, show = dev && CTR.built && tr.st === 'out' && tr.ph === 1 && (tr.wait || 0) < 8 && !P.ride; if (show) for (let k = 0; k < 4; k++) items.add('clbl', CT.lane + 1.5 + (k % 2 - 0.5) * 0.4, 0.06, tr.x - 4.6 + (k > 1 ? 0.2 : -0.2), 0, 1.2, 0xffca28); }
     const bo = VEH.bo; if (bo && P.lv === bo.lv) { bo.m.g.position.set(bo.x, 0, bo.z); bo.m.g.rotation.y = bo.ang; if (Math.abs(bo.x - camT.x) < 40) TM.animate(bo.m, dt, now); }
     if (bo && P.ride === bo && bo.drill > 0) { const hx = bo.x, hz = bo.z; drawBar3d(hx, hz, bo.drill); }
     const b = $('rideBtn'); if (b) b.classList.toggle('hidden', !P.ride);
