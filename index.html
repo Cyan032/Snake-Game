@@ -8,7 +8,7 @@
 <meta name="apple-mobile-web-app-title" content="Arcadia">
 <meta name="description" content="Arcadia – Browserspiele zum Sofort-Losspielen.">
 <title>Arcadia</title>
-<script src="/arcadia.js?v=34"></script>
+<script src="/arcadia.js?v=35"></script>
 <link rel="icon" type="image/png" sizes="64x64" href="/icons/favicon-64.png">
 <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png">
 <link rel="manifest" href="/manifest.webmanifest">
@@ -133,6 +133,11 @@
   .stackprev i { position: absolute; left: 50%; width: var(--w); height: 18px; margin-left: calc(var(--w) / -2); border: 3px solid var(--c); border-radius: 6px; box-shadow: 0 0 12px var(--c); }
   .stackprev i.mv { animation: sm 1.8s ease-in-out infinite alternate; }
   @keyframes sm { from { transform: translateX(-70px); } to { transform: translateX(70px); } }
+  .railprev { background: linear-gradient(#4a7be0, #ffb3a0 60%, #7d736a 60%); overflow: hidden; }
+  .railprev i { position: absolute; bottom: 0; width: 10px; height: 46%; background: #c9ced6; }
+  .railprev i:nth-child(1) { left: 22%; transform: skewX(24deg); } .railprev i:nth-child(2) { left: 50%; } .railprev i:nth-child(3) { left: 76%; transform: skewX(-24deg); }
+  .railprev u { position: absolute; left: 60%; bottom: 34%; width: 38px; height: 46px; background: #d9483b; border-radius: 4px; box-shadow: inset 0 -8px 0 #22252e; }
+  .railprev b { position: absolute; left: 42%; bottom: 14%; width: 22px; height: 34px; border-radius: 8px 8px 4px 4px; background: #3f6ff0; box-shadow: 0 -12px 0 -2px #f1c27d; }
   .upprev { background: linear-gradient(#0d0520, #2a0d55); overflow: hidden; }
   .upprev i { position: absolute; width: 60px; height: 10px; border: 3px solid var(--c); border-radius: 6px; box-shadow: 0 0 10px var(--c); }
   .upprev b { position: absolute; left: calc(20% + 18px); bottom: 44px; width: 20px; height: 20px; border-radius: 50%; background: var(--pink); box-shadow: 0 0 14px var(--pink);
@@ -257,6 +262,14 @@
         <h2>Only Up</h2>
         <p>Hüpf von Plattform zu Plattform immer höher – aber nicht alle halten.</p>
         <span class="play">SPIELEN</span> <span class="rec" data-href="/rekorde/#up">REKORDE</span>
+      </div>
+    </a>
+    <a class="game" href="/rail/">
+      <div class="screen railprev"><i></i><i></i><i></i><u></u><b></b></div>
+      <div class="info">
+        <h2>Rail Rush</h2>
+        <p>Renn über die Gleise, spring über Züge und lass dich vom Bahnwärter nicht erwischen.</p>
+        <span class="play">SPIELEN</span> <span class="rec" data-href="/rekorde/#rail">REKORDE</span>
       </div>
     </a>
     <a class="game" href="/zombie/">
