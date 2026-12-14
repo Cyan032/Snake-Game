@@ -114,6 +114,7 @@ function cleanFirm(n) {
   if (BAD.some((w) => flat.includes(w))) return null;
   return n;
 }
+const FLOGO = ['⛏', '💎', '⚙', '⭐', '🔥', '🦅', '⚡', '🏔', '👑', '🐉', '🍀', '🚂'];
 const FIRMABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 function ip(req) { return String(req.headers['x-forwarded-for'] || '').split(',')[0].trim() || 'x'; }
 async function limited(key, max, sec) {
@@ -161,10 +162,10 @@ module.exports = async (req, res) => {
       const nameOf = Object.fromEntries(uids.map((u, i) => [u, names[i] || '???']));
       // Firmen (f:<id>): Firmenname und beide Spielernamen
       const fids = uids.filter((u) => u.startsWith('f:'));
-      if (fids.length) { const fr = await redis(fids.map((f) => ['HMGET', 'firm:' + f.slice(2), 'name', 'a', 'b']));
+      if (fids.length) { const fr = await redis(fids.map((f) => ['HMGET', 'firm:' + f.slice(2), 'name', 'a', 'b', 'logo']));
         const mem = [...new Set(fr.flatMap((r) => (r ? [r[1], r[2]] : [])).filter(Boolean))], mn = mem.length ? (await redis([['HMGET', 'names', ...mem]]))[0] : [];
         const nm = Object.fromEntries(mem.map((u, i) => [u, mn[i] || '?']));
-        fids.forEach((f, i) => { const r = fr[i] || []; nameOf[f] = (r[0] || 'Firma') + ' (' + [r[1], r[2]].filter(Boolean).map((u) => nm[u]).join(' & ') + ')'; }); }
+        fids.forEach((f, i) => { const r = fr[i] || []; nameOf[f] = FLOGO[+r[3] || 0] + ' ' + (r[0] || 'Firma') + ' (' + [r[1], r[2]].filter(Boolean).map((u) => nm[u]).join(' & ') + ')'; }); }
       const lvOf = Object.fromEntries(uids.map((u, i) => [u, +lvs[i] || 1]));
       const result = {};
       boards.forEach((b, i) => {
@@ -239,9 +240,9 @@ module.exports = async (req, res) => {
       const [fid] = await redis([['HGET', 'ufirm', uid]]), FK = (id) => 'firm:' + id, str = (x, n) => (typeof x === 'string' ? x.slice(0, n) : '');
       const newCode = async (id) => { for (let i = 0; i < 20; i++) { let c = ''; for (let k = 0; k < 5; k++) c += FIRMABC[crypto.randomInt(FIRMABC.length)]; const [ok] = await redis([['SET', 'firmcode:' + c, id, 'NX']]); if (ok) return c; } throw new Error('code'); };
       const info = async (id) => {
-        const [r, host, seen] = await redis([['HMGET', FK(id), 'name', 'a', 'b', 'code', 't'], ['GET', FK(id) + ':host'], ['HMGET', FK(id) + ':seen', 'a', 'b']]);
+        const [r, host, seen] = await redis([['HMGET', FK(id), 'name', 'a', 'b', 'code', 't', 'logo', 'col'], ['GET', FK(id) + ':host'], ['HMGET', FK(id) + ':seen', 'a', 'b']]);
         if (!r || !r[1]) return null; const ids = [r[1], r[2]].filter(Boolean), [nm] = await redis([['HMGET', 'names', ...ids]]), now = Date.now();
-        return { id, name: r[0], code: r[3], t: +r[4] || 0, host: host ? (host === uid ? 'me' : 'other') : '', me: r[1] === uid ? 'a' : 'b',
+        return { id, name: r[0], code: r[3], t: +r[4] || 0, logo: +r[5] || 0, col: +r[6] || 0, host: host ? (host === uid ? 'me' : 'other') : '', me: r[1] === uid ? 'a' : 'b',
           members: ids.map((u, i) => ({ name: nm[i] || '?', me: u === uid, on: now - (+(seen || [])[u === r[1] ? 0 : 1] || 0) < 25000 })) };
       };
       if (action === 'firm_me') { if (!fid) return send(200, { firm: null }); const f = await info(fid); if (!f) { await redis([['HDEL', 'ufirm', uid]]); return send(200, { firm: null }); } return send(200, { firm: f }); }
@@ -264,6 +265,7 @@ module.exports = async (req, res) => {
       const [mem] = await redis([['HMGET', FK(fid), 'a', 'b']]); if (!mem || (mem[0] !== uid && mem[1] !== uid)) { await redis([['HDEL', 'ufirm', uid]]); return send(400, { error: 'Du bist in keiner Firma.' }); }
       const slot = mem[0] === uid ? 'a' : 'b', other = slot === 'a' ? mem[1] : mem[0];
       if (action === 'firm_rename') { const n = cleanFirm(b.name); if (!n) return send(400, { error: 'Dieser Firmenname geht nicht (3–20 Zeichen).' }); await redis([['HSET', FK(fid), 'name', n]]); return send(200, { firm: await info(fid) }); }
+      if (action === 'firm_style') { const lg = Math.max(0, Math.min(11, b.logo | 0)), cl = Math.max(0, Math.min(9, b.col | 0)); await redis([['HSET', FK(fid), 'logo', lg, 'col', cl]]); return send(200, { firm: await info(fid) }); }
       if (action === 'firm_leave') {
         const [code] = await redis([['HGET', FK(fid), 'code']]); const cmds = [['HDEL', 'ufirm', uid], ['DEL', 'firmcode:' + code]];
         if (!other) { cmds.push(['DEL', FK(fid)], ['DEL', FK(fid) + ':host'], ['DEL', FK(fid) + ':seen'], ['ZREM', LB + 'tycoonfirm', 'f:' + fid]); await redis(cmds); return send(200, { firm: null }); }

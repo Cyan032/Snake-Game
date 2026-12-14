@@ -154,10 +154,12 @@
   const spd = () => 4.8 * (1 + 0.07 * U('spd'));
   const mineT = () => 0.42 / (1 + 0.15 * U('mine')) / (1 + 0.1 * rs('b_pick'));
   // 3.4 (Dev): Granitwerk AG drückt zeitweise die Preise (GWD = Restzeit), aufgekauft gibt es +15 %; Ruhm-Bonus aus dem Prestige-Laden
+  // Koop-Bonus: sind beide verbunden, +25 % Geld und Tempo
+  const coopOn = () => COOP && CO.mode && CO.other && performance.now() - CO.other.t < 5000, coopM = () => (coopOn() ? 1.25 : 1);
   let GWD = 0; const pk = (k) => (NEW && S.perk ? S.perk[k] | 0 : 0), gwM = () => (GWD > 0 ? 0.88 : 1) * (NEW && S.gw && S.gw.own ? 1.15 : 1) * (1 + 0.05 * pk('inc'));
   // Aktien-Bonus: bis 20 Aktien je +10 %, danach mit der Wurzel (seit 14.12.; vorher kurz logarithmisch, ganz früher +10 % ohne Grenze)
   const aktF = (a, w) => 1 + (1 + 0.1 * w) * (0.1 * Math.min(Math.max(0, a), 20) + 0.6 * Math.sqrt(Math.max(0, a - 20))), aktM = (a = S.aktien) => aktF(a, rs('w_akt')), xf = (v) => '×' + v.toFixed(v < 10 ? 2 : 1).replace('.', ',');
-  const priceM = () => gwM() * (1 + 0.1 * U('price')) * aktM() * (1 + 0.05 * rs('w_price')) * goldM();
+  const priceM = () => coopM() * gwM() * (1 + 0.1 * U('price')) * aktM() * (1 + 0.05 * rs('w_price')) * goldM();
   const upCost = (u) => Math.round(u.base * Math.pow(u.g, U(u.k)));
   const aktTotal = () => Math.floor(Math.sqrt(Math.max(0, S.life - (S.aktBase || 0)) / 2e6)); // Aktien zählen nur den Verdienst seit dem Aktien-Reset (14.12.)
   const fmt = (n) => {
@@ -2502,6 +2504,7 @@
   // ---------- Koop-Firma: 2 Spieler, gemeinsamer Spielstand in der Datenbank ----------
   // Wer zuerst da ist, ist Host: rechnet die Welt, speichert alle 20 s. Der Gast rechnet sichtbar mit, übernimmt aber jede Sekunde
   // den Stand des Hosts und schickt seine eigenen Änderungen (Geld, Erz, Felder, …) als Unterschiede zurück.
+  const FLOGO = ['⛏', '💎', '⚙', '⭐', '🔥', '🦅', '⚡', '🏔', '👑', '🐉', '🍀', '🚂'], FCOL = ['#2f7de0', '#e53935', '#43a047', '#ff8f00', '#8e24aa', '#00acc1', '#f2c21a', '#6d4c41', '#ec407a', '#37474f'];
   const CO = { role: '', firm: null, on: false, mode: '', pc: null, dc: null, last: 0, pend: {}, pendN: 0, sendT: 0, snapT: 0, saveT: 0, hbT: 0, other: null, av: null, tag: null, mit: null, relayQ: [], unack: [], dq: 0, gack: 0, relayState: '', busy: false, closed: false, lastSnap: '' };
   const capi = async (d) => { const r = await fetch('/api/arcadia', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...d, code: window.Arcadia && Arcadia.code }) }); const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || 'Fehler ' + r.status); return j; };
   const csleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
@@ -2553,8 +2556,19 @@
     if (m.k === 'd' && CO.role === 'host') { if ((m.q | 0) > CO.gack || !m.q) { coopApply(m.d); CO.gack = m.q | 0; } return; }
     if (m.k === 'c' && CO.role === 'host') { if (m.c === 'res') rStart(m.a); else if (m.c === 'ctr') ctrAccept(m.a); else if (m.c === 'ipo') { saveCloud(); doIpo(false); } return; }
   }
+  // Firmenschilder in der Welt, Helmfarbe und HUD-Chip passend zu Logo und Farbe
+  function coopStyle() { const f = CO.firm; if (!f) return; const key = f.name + '|' + f.logo + '|' + f.col; if (key === CO.styleK) return; CO.styleK = key; const col = FCOL[f.col | 0] || FCOL[0], lg = FLOGO[f.logo | 0] || FLOGO[0];
+    if (CO.capM) CO.capM.color.set(col);
+    const draw = (g, w, h) => { g.clearRect(0, 0, w, h); g.fillStyle = col; rrect(g, 6, 6, w - 12, h - 12, 26); g.fill(); g.strokeStyle = 'rgba(255,255,255,.85)'; g.lineWidth = 8; rrect(g, 10, 10, w - 20, h - 20, 22); g.stroke();
+      g.fillStyle = '#fff'; g.beginPath(); g.arc(96, h / 2, 62, 0, 7); g.fill(); g.font = '84px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(lg, 96, h / 2 + 6);
+      g.font = '700 ' + (f.name.length > 12 ? 56 : 72) + 'px Fredoka, sans-serif'; g.textAlign = 'left'; g.fillText(f.name, 180, h / 2 + 4); };
+    if (!CO.signs) { CO.signs = []; for (const [x, y, z, lv] of [[CX(0) - 1, 4.6, CZ(0) - 9.6, 0], [-24.5, 4.8, -9.9, 0]]) { const L2 = labelTex(1024, 200, () => {}), m = new T3.Mesh(new T3.PlaneGeometry(6.4, 1.25), new T3.MeshBasicMaterial({ map: L2.tex, transparent: true })); m.position.set(x, y, z); LG[lv].add(m); for (const dx of [-2.6, 2.6]) box(LG[lv], 0.12, y, 0.12, 0x3a3f4d, x + dx, y / 2, z - 0.05); CO.signs.push(L2); } }
+    for (const L2 of CO.signs) { draw(L2.g, 1024, 200); L2.tex.needsUpdate = true; }
+    const c = $('firmChip'); if (c) { c.classList.remove('hidden'); c.style.background = col; $('firmN').textContent = lg + ' ' + f.name; }
+  }
   function coopStep(dt) {
-    if (!COOP) return; const now = performance.now();
+    if (!COOP) return; const now = performance.now(); coopStyle();
+    { const on = !!coopOn(), c = $('coopBonus'); if (c && c.classList.contains('hidden') === on) { c.classList.toggle('hidden', !on); if (on) toast('Koop-Bonus aktiv: +25 % Geld und Tempo, solange ihr zusammen spielt!'); } }
     if (now > (CO.hbAt || 0)) { CO.hbAt = now + 10000; capi({ action: 'firm_host' }).then((h) => { CO.firm = h.firm || CO.firm; const me = h.host === 'me'; if ((CO.role === 'host') !== me) { if (me) { toast('Du bist jetzt Host der Firma.'); reloading = true; location.reload(); } else if (CO.role === 'host') { reloading = true; location.reload(); } } }).catch(() => {}); }
     if (CO.role === 'host') coopSave(false);
     if (!CO.mode) return;
@@ -2598,7 +2612,7 @@
   // Kollegen-Figur mit blauem Helm und Namensschild
   function coopRender(dt) {
     if (!COOP) return; const o = CO.other, on = o && CO.mode && performance.now() - o.t < 5000;
-    if (!CO.av) { CO.av = M.miner(); scene.add(CO.av.g); const cap = new T3.Mesh(new T3.SphereGeometry(0.27, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), new T3.MeshLambertMaterial({ color: 0x2f7de0 })); cap.position.y = 1.2; CO.av.g.add(cap);
+    if (!CO.av) { CO.av = M.miner(); scene.add(CO.av.g); const cap = new T3.Mesh(new T3.SphereGeometry(0.27, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), new T3.MeshLambertMaterial({ color: 0x2f7de0 })); CO.capM = cap.material; cap.position.y = 1.2; CO.av.g.add(cap);
       const L2 = labelTex(256, 64, () => {}), sp = new T3.Sprite(new T3.SpriteMaterial({ map: L2.tex, depthTest: false, transparent: true })); sp.scale.set(1.8, 0.45, 1); sp.position.y = 2.05; CO.av.g.add(sp); CO.tag = L2; CO.tagN = ''; }
     const av = CO.av; av.g.visible = !!(on && o.lv === P.lv && !(o.mit && P.ride && P.ride.k === o.mit && false)); if (!av.g.visible) return;
     if (CO.tagN !== o.n) { CO.tagN = o.n; const g = CO.tag.g; g.clearRect(0, 0, 256, 64); g.fillStyle = 'rgba(20,30,60,.75)'; rrect(g, 4, 6, 248, 52, 24); g.fill(); g.fillStyle = '#fff'; g.font = '700 32px Fredoka, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(String(o.n).slice(0, 14), 128, 33); CO.tag.tex.needsUpdate = true; }
@@ -2621,15 +2635,19 @@
       $('kCreate').onclick = () => capi({ action: 'firm_create', name: $('kName').value }).then(() => renderKoop(body)).catch(err);
       $('kJoin').onclick = () => capi({ action: 'firm_join', fcode: $('kCode').value }).then(() => renderKoop(body)).catch(err); return; }
     const mem = f.members.map((m) => `<tr><td>${m.on ? '🟢' : '⚪'} ${esc(m.name)}${m.me ? ' (du)' : ''}</td><td>${m.on ? 'online' : 'offline'}</td></tr>`).join('');
-    body.innerHTML = `<div class="big" style="font-size:26px">${esc(f.name)}</div>
+    body.innerHTML = `<div class="big" style="font-size:26px"><span style="display:inline-grid;place-items:center;width:46px;height:46px;border-radius:50%;background:${FCOL[f.col | 0]};vertical-align:middle">${FLOGO[f.logo | 0]}</span> ${esc(f.name)}</div>
       <table class="st">${mem}${f.members.length < 2 ? `<tr><td>Einladungs-Code</td><td><b style="font-size:20px;letter-spacing:2px">${esc(f.code)}</b></td></tr>` : ''}</table>
       ${f.members.length < 2 ? '<p class="note">Gib deinem Kollegen den Code – er gibt ihn bei sich unter „Koop“ ein.</p>' : ''}
       ${COOP ? '<button class="wide" id="kSolo" type="button">Zurück zum eigenen Spielstand</button>' : '<button class="wide" id="kGo" type="button" style="background:#43a047">Zur Firma</button>'}
       <div style="display:flex;gap:6px;margin-top:8px"><input id="kName" maxlength="20" value="${esc(f.name)}" style="flex:1;padding:10px;border-radius:10px;border:1px solid #ccd;font:inherit"><button id="kRen" type="button" style="padding:0 14px;border-radius:10px;border:0;font:inherit">Umbenennen</button></div>
+      <p class="note"><b>Logo</b></p><div style="display:flex;flex-wrap:wrap;gap:6px">${FLOGO.map((l, i) => `<button type="button" class="kLogo" data-i="${i}" style="width:44px;height:44px;border-radius:12px;font-size:24px;border:3px solid ${(f.logo | 0) === i ? '#203018' : 'transparent'};background:#f1f3ea">${l}</button>`).join('')}</div>
+      <p class="note"><b>Farbe</b></p><div style="display:flex;flex-wrap:wrap;gap:6px">${FCOL.map((c, i) => `<button type="button" class="kCol" data-i="${i}" style="width:36px;height:36px;border-radius:50%;background:${c};border:3px solid ${(f.col | 0) === i ? '#203018' : '#fff'}"></button>`).join('')}</div>
       <button class="wide" id="kLeave" type="button" style="margin-top:12px;background:#eee;color:#a33">Firma verlassen</button><p class="note" id="kErr" style="color:#c62828"></p>`;
     if ($('kGo')) $('kGo').onclick = () => { saveCloud(); reloading = true; location.href = '/tycoon/?firm'; };
     if ($('kSolo')) $('kSolo').onclick = () => { coopSave(true); reloading = true; location.href = '/tycoon/'; };
-    $('kRen').onclick = () => capi({ action: 'firm_rename', name: $('kName').value }).then(() => renderKoop(body)).catch(err);
+    body.querySelectorAll('.kLogo').forEach((b) => (b.onclick = () => capi({ action: 'firm_style', logo: +b.dataset.i, col: f.col | 0 }).then((r) => { if (COOP) { CO.firm = r.firm; coopStyle(); } renderKoop(body); }).catch(err)));
+    body.querySelectorAll('.kCol').forEach((b) => (b.onclick = () => capi({ action: 'firm_style', logo: f.logo | 0, col: +b.dataset.i }).then((r) => { if (COOP) { CO.firm = r.firm; coopStyle(); } renderKoop(body); }).catch(err)));
+    $('kRen').onclick = () => capi({ action: 'firm_rename', name: $('kName').value }).then((r) => { if (COOP) { CO.firm = r.firm; coopStyle(); } renderKoop(body); }).catch(err);
     $('kLeave').onclick = () => { if (!confirm('Firma wirklich verlassen? ' + (f.members.length > 1 ? 'Dein Kollege behält sie.' : 'Die Firma wird gelöscht.'))) return; capi({ action: 'firm_leave' }).then(() => { if (COOP) { reloading = true; location.href = '/tycoon/'; } else renderKoop(body); }).catch(err); };
   }
 
@@ -2680,7 +2698,7 @@
     if (dt > 0) { fpsAvg = fpsAvg * 0.95 + (1 / dt) * 0.05; if (gfx === 'auto' && Q > 0) { if (fpsAvg < 34) lowT += dt; else lowT = Math.max(0, lowT - dt); if (lowT > 4) { Q--; lowT = 0; applyQ(); } } }
     if (dev && devInf) S.money = Math.max(S.money, 1e12);
     for (let k = 0; k < TS; k++) {
-      const f = stepPower(dt);
+      const f = stepPower(dt) * coopM();
       { const f0 = COOP && CO.role === 'guest' && CO.mode ? coopFlat() : null; stepPlayer(dt); if (f0) coopDiff(f0, coopFlat()); }
       for (let i = 0; i < NZ; i++) stepZone(i, dt, f);
       stepCrates(dt, f);
