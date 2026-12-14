@@ -190,46 +190,80 @@
     g.position.set(s * (10 + w / 2 + rnd() * 4), 0, -k * 10); scene.add(g); towers.push(g); }
 
   // ---------- Figuren ----------
-  const SKIN = 0xf1c27d, JEANS = 0x2f3e6b;
-  function limb(p, r, len, c) { const g = new T3.Group(); p.add(g); cyl(g, r, r * 0.9, len, c, 0, -len / 2, 0, 12); sph(g, r, c, 0, 0, 0); return g; }
-  function makeRunner(col) { const g = new T3.Group(), b = new T3.Group(); g.add(b); const P = {}, CM = new T3.MeshLambertMaterial({ color: col }), C2 = new T3.MeshLambertMaterial({ color: 0xffffff }); P.col = CM;
-    // Beine mit Knie und Sneakern
-    for (const s of [-1, 1]) { const th = limb(b, 0.12, 0.42, JEANS); th.position.set(s * 0.14, 0.92, 0); const kn = new T3.Group(); kn.position.y = -0.42; th.add(kn); cyl(kn, 0.11, 0.095, 0.4, JEANS, 0, -0.2, 0, 12); sph(kn, 0.11, JEANS, 0, 0, 0);
-      const sh = new T3.Group(); sh.position.y = -0.44; kn.add(sh); rbox(sh, 0.22, 0.14, 0.38, 0.05, 0xffffff, 0, -0.02, 0.06); rbox(sh, 0.23, 0.05, 0.4, 0.02, 0x2a2d3a, 0, -0.09, 0.06, false); box(sh, 0.235, 0.04, 0.16, CM, 0, 0.0, 0.02, false);
-      P[s < 0 ? 'legL' : 'legR'] = th; P[s < 0 ? 'kneeL' : 'kneeR'] = kn; }
-    // Hoodie
-    rbox(b, 0.62, 0.66, 0.4, 0.14, CM, 0, 1.24, 0); rbox(b, 0.6, 0.12, 0.38, 0.05, 0x22252e, 0, 0.93, 0); rbox(b, 0.34, 0.16, 0.06, 0.04, CM, 0, 1.12, 0.2, false);
-    for (const x of [-0.07, 0.07]) cyl(b, 0.012, 0.012, 0.18, 0xffffff, x, 1.38, 0.21, 5, false);
-    sph(b, 0.24, CM, 0, 1.5, -0.14, 1.2, 0.6, 0.8); // Kapuze im Nacken
-    // Rucksack mit Spraydosen
-    rbox(b, 0.48, 0.52, 0.22, 0.08, 0xffc21a, 0, 1.24, -0.3); rbox(b, 0.36, 0.2, 0.06, 0.04, 0xe0a010, 0, 1.12, -0.42, false); for (const x of [-0.12, 0.12]) box(b, 0.05, 0.5, 0.04, 0x22252e, x, 1.3, -0.18, false);
-    for (const [x, c] of [[-0.12, 0xff4f9a], [0.02, 0x18d2c8], [0.15, 0x8a4fff]]) { cyl(b, 0.045, 0.045, 0.22, c, x, 1.56, -0.32, 8); cyl(b, 0.02, 0.02, 0.05, 0xffffff, x, 1.69, -0.32, 6, false); }
-    // Arme
-    for (const s of [-1, 1]) { const up = limb(b, 0.1, 0.3, CM); up.position.set(s * 0.38, 1.48, 0); const el = new T3.Group(); el.position.y = -0.3; up.add(el); cyl(el, 0.09, 0.08, 0.28, CM, 0, -0.14, 0, 10); sph(el, 0.09, CM, 0, 0, 0); sph(el, 0.08, SKIN, 0, -0.32, 0);
+  const SKIN = 0xf1c27d, JEANS = 0x2f4a7a, JEANS2 = 0x4a6aa0;
+  // Drehkörper aus einem Profil (r, y), wahlweise abgeflacht
+  function lathe(p, key, pts, c, x, y, z, sz = 1, sh = true) { const m = mesh(p, geo('l' + key, () => new T3.LatheGeometry(pts.map(([r, yy]) => new T3.Vector2(r, yy)), 20)), c, x, y, z, sh); m.scale.z = sz; return m; }
+  function limb(p, r1, r2, len, c) { const g = new T3.Group(); p.add(g); cyl(g, r1, r2, len, c, 0, -len / 2, 0, 12); sph(g, r1, c, 0, 0, 0); return g; }
+  function eyes(p, y, z, dx, iris, s = 1) { for (const x of [-dx, dx]) { sph(p, 0.045 * s, 0xffffff, x, y, z, 1, 1.15, 0.6, false); sph(p, 0.028 * s, iris, x, y - 0.004, z + 0.02 * s, 1, 1.1, 0.5, false); sph(p, 0.015 * s, 0x111111, x, y - 0.004, z + 0.03 * s, 1, 1, 0.5, false); sph(p, 0.008 * s, 0xffffff, x + 0.012 * s, y + 0.012 * s, z + 0.036 * s, 1, 1, 1, false); } }
+  function hand(p, y, c) { const h = new T3.Group(); h.position.y = y; p.add(h); sph(h, 0.075, c, 0, -0.04, 0, 1, 1.15, 0.85); sph(h, 0.032, c, 0.06, -0.01, 0.03, 1, 1.4, 1); return h; }
+  function shoe(p, cBody, cAcc) { const s = new T3.Group(); p.add(s); rbox(s, 0.22, 0.13, 0.36, 0.05, cBody, 0, 0, 0.05); sph(s, 0.11, cBody, 0, -0.01, 0.2, 1, 0.6, 0.8); rbox(s, 0.24, 0.05, 0.42, 0.02, 0xeeeeee, 0, -0.075, 0.06, false); box(s, 0.235, 0.035, 0.18, cAcc, 0, 0.0, 0.0, false);
+    for (let k = 0; k < 3; k++) box(s, 0.12, 0.015, 0.02, 0xffffff, 0, 0.07, 0.1 + k * 0.05, false); return s; }
+  function makeRunner(col) { const g = new T3.Group(), b = new T3.Group(); g.add(b); const P = {}, CM = new T3.MeshLambertMaterial({ color: col }); P.col = CM;
+    const DARK = 0x22252e, HAIR = 0x4a2c18;
+    // Hüfte, Beine mit Knie, umgeschlagene Jeans und Sneaker
+    rbox(b, 0.5, 0.2, 0.3, 0.08, JEANS, 0, 0.9, 0); box(b, 0.5, 0.05, 0.31, 0x3a2a1a, 0, 0.99, 0, false);
+    for (const s of [-1, 1]) { const th = limb(b, 0.125, 0.11, 0.42, JEANS); th.position.set(s * 0.13, 0.9, 0); const kn = new T3.Group(); kn.position.y = -0.42; th.add(kn); sph(kn, 0.112, JEANS, 0, 0, 0); cyl(kn, 0.108, 0.09, 0.36, JEANS, 0, -0.18, 0, 12); cyl(kn, 0.1, 0.1, 0.06, JEANS2, 0, -0.36, 0, 12, false);
+      const ft = new T3.Group(); ft.position.y = -0.44; kn.add(ft); shoe(ft, 0xffffff, CM); P[s < 0 ? 'legL' : 'legR'] = th; P[s < 0 ? 'kneeL' : 'kneeR'] = kn; }
+    // Hoodie: geformter Oberkörper, Bund, Bauchtasche, Reißverschluss, Kordeln
+    lathe(b, 'torso', [[0, 0], [0.27, 0], [0.3, 0.08], [0.31, 0.3], [0.33, 0.5], [0.3, 0.62], [0.18, 0.7], [0, 0.72]], CM, 0, 0.94, 0, 0.72);
+    cyl(b, 0.29, 0.29, 0.08, DARK, 0, 0.98, 0, 18, false).scale.z = 0.74; rbox(b, 0.36, 0.17, 0.06, 0.05, CM, 0, 1.12, 0.2, false); box(b, 0.38, 0.02, 0.065, DARK, 0, 1.2, 0.2, false);
+    box(b, 0.015, 0.5, 0.02, 0xc0c4cc, 0, 1.36, 0.232, false); for (const x of [-0.06, 0.06]) { cyl(b, 0.01, 0.01, 0.2, 0xffffff, x, 1.48, 0.235, 5, false); sph(b, 0.016, 0xffffff, x, 1.37, 0.24, 1, 1.4, 1, false); }
+    mesh(b, geo('hood', () => new T3.TorusGeometry(0.16, 0.07, 8, 16, Math.PI * 1.2)), CM, 0, 1.6, -0.06).rotation.set(Math.PI / 2 + 0.3, 0, Math.PI * 0.4);
+    // Rucksack
+    rbox(b, 0.46, 0.52, 0.22, 0.1, 0xffc21a, 0, 1.3, -0.3); rbox(b, 0.34, 0.2, 0.08, 0.05, 0xe0a010, 0, 1.16, -0.43, false); rbox(b, 0.47, 0.14, 0.24, 0.06, 0xe0a010, 0, 1.52, -0.3, false); box(b, 0.04, 0.04, 0.02, 0xc0c4cc, 0, 1.2, -0.48, false);
+    for (const x of [-0.13, 0.13]) { box(b, 0.06, 0.5, 0.03, DARK, x, 1.36, -0.17, false); box(b, 0.06, 0.03, 0.3, DARK, x, 1.6, -0.04, false); }
+    for (const [x, c] of [[-0.12, 0xff4f9a], [0.02, 0x18d2c8], [0.15, 0x8a4fff]]) { cyl(b, 0.045, 0.045, 0.22, c, x, 1.62, -0.33, 10); cyl(b, 0.035, 0.045, 0.04, 0xdddddd, x, 1.75, -0.33, 8, false); cyl(b, 0.012, 0.012, 0.03, DARK, x, 1.78, -0.33, 5, false); }
+    // Arme mit Bündchen und Händen
+    for (const s of [-1, 1]) { const up = limb(b, 0.1, 0.09, 0.3, CM); up.position.set(s * 0.37, 1.52, 0); const el = new T3.Group(); el.position.y = -0.3; up.add(el); sph(el, 0.09, CM, 0, 0, 0); cyl(el, 0.088, 0.075, 0.26, CM, 0, -0.13, 0, 10); cyl(el, 0.08, 0.08, 0.05, DARK, 0, -0.27, 0, 10, false); hand(el, -0.3, SKIN);
       P[s < 0 ? 'armL' : 'armR'] = up; P[s < 0 ? 'elL' : 'elR'] = el; }
-    P.spray = cyl(P.elR, 0.05, 0.05, 0.22, 0xff4f9a, 0, -0.36, 0.08, 8, false);
-    // Kopf: Haare, Kappe mit Schirm, Kopfhörer, Gesicht
-    cyl(b, 0.09, 0.1, 0.1, SKIN, 0, 1.6, 0, 8); const hd = new T3.Group(); hd.position.y = 1.82; b.add(hd); P.head = hd;
-    sph(hd, 0.25, SKIN, 0, 0, 0, 1, 1.02, 1); sph(hd, 0.255, 0x3a2416, 0, 0.04, -0.03, 1, 0.9, 1);
-    sph(hd, 0.26, CM, 0, 0.08, 0, 1.02, 0.62, 1.02); mesh(hd, geo('brim', () => { const g2 = new T3.CylinderGeometry(0.2, 0.2, 0.035, 16, 1, false, -Math.PI / 2, Math.PI); return g2; }), CM, 0, 0.1, 0.16); box(hd, 0.08, 0.05, 0.02, C2, 0, 0.2, 0.24, false);
-    mesh(hd, geo('phones', () => new T3.TorusGeometry(0.27, 0.025, 6, 16, Math.PI)), 0x22252e, 0, 0.02, 0, false); for (const s of [-1, 1]) cyl(hd, 0.08, 0.08, 0.07, 0x22252e, s * 0.26, -0.02, 0, 12, false).rotation.z = Math.PI / 2;
-    for (const x of [-0.08, 0.08]) { sph(hd, 0.035, 0xffffff, x, 0.0, 0.225, 1, 1.2, 0.5, false); sph(hd, 0.02, 0x1d2340, x, 0.0, 0.24, 1, 1.2, 0.5, false); }
-    box(hd, 0.1, 0.02, 0.02, 0x8a3a2a, 0, -0.1, 0.235, false);
+    P.spray = cyl(P.elR, 0.045, 0.045, 0.2, 0xff4f9a, 0.02, -0.38, 0.09, 10, false); cyl(P.elR, 0.03, 0.04, 0.04, 0xdddddd, 0.02, -0.26, 0.09, 8, false);
+    // Hals und Kopf
+    cyl(b, 0.085, 0.095, 0.12, SKIN, 0, 1.66, 0, 10); const hd = new T3.Group(); hd.position.y = 1.9; b.add(hd); P.head = hd;
+    sph(hd, 0.24, SKIN, 0, 0, 0, 1, 1.06, 0.98); for (const s of [-1, 1]) sph(hd, 0.05, SKIN, s * 0.235, -0.01, -0.01, 0.6, 1, 0.8);
+    sph(hd, 0.035, 0xe0a870, 0, -0.03, 0.235, 1, 0.9, 1, false); eyes(hd, 0.04, 0.2, 0.085, 0x3a6a2a); for (const s of [-1, 1]) { const eb = box(hd, 0.08, 0.018, 0.02, HAIR, s * 0.085, 0.11, 0.215, false); eb.rotation.z = s * -0.12; sph(hd, 0.035, 0xff9a8a, s * 0.14, -0.05, 0.19, 1, 0.6, 0.4, false); }
+    mesh(hd, geo('smile', () => new T3.TorusGeometry(0.05, 0.011, 5, 10, Math.PI)), 0x8a3a2a, 0, -0.08, 0.215, false).rotation.z = Math.PI;
+    // Haare unter der Kappe
+    sph(hd, 0.245, HAIR, 0, 0.03, -0.04, 1.02, 0.95, 1); for (const [x, y, z] of [[-0.2, -0.04, -0.1], [0.2, -0.04, -0.1], [-0.12, -0.1, -0.18], [0.12, -0.1, -0.18], [0, -0.12, -0.2]]) sph(hd, 0.07, HAIR, x, y, z, 1, 1.2, 0.8, false);
+    // Kappe mit Knopf, Schirm und Logo
+    sph(hd, 0.255, CM, 0, 0.07, 0, 1.0, 0.66, 1.0); sph(hd, 0.03, CM, 0, 0.24, 0); const br = mesh(hd, geo('brim', () => new T3.CylinderGeometry(0.21, 0.21, 0.03, 18, 1, false, -Math.PI / 2, Math.PI)), CM, 0, 0.11, 0.16); br.rotation.x = -0.12; box(hd, 0.12, 0.07, 0.02, 0xffffff, 0, 0.2, 0.22, false).rotation.x = -0.35;
+    // Kopfhörer
+    mesh(hd, geo('phones', () => new T3.TorusGeometry(0.265, 0.022, 6, 18, Math.PI)), DARK, 0, 0.02, -0.02, false); for (const s of [-1, 1]) { const cu = cyl(hd, 0.075, 0.075, 0.07, DARK, s * 0.255, -0.02, 0, 14, false); cu.rotation.z = Math.PI / 2; cyl(hd, 0.05, 0.05, 0.075, CM, s * 0.26, -0.02, 0, 14, false).rotation.z = Math.PI / 2; }
     P.b = b; return { g, P }; }
   const runner = makeRunner(SKINS[SV.skin][1]); scene.add(runner.g);
   const shadowBlob = new T3.Mesh(new T3.PlaneGeometry(1.2, 1.2), new T3.MeshBasicMaterial({ map: tex(64, 64, (g) => { const r = g.createRadialGradient(32, 32, 2, 32, 32, 30); r.addColorStop(0, 'rgba(0,0,0,.45)'); r.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64); }), transparent: true, depthWrite: false })); shadowBlob.rotation.x = -Math.PI / 2; scene.add(shadowBlob);
   const board = new T3.Group(); rbox(board, 0.8, 0.1, 2.0, 0.045, 0x18d2c8, 0, 0.14, 0); rbox(board, 0.6, 0.03, 1.5, 0.014, 0xff4f9a, 0, 0.2, 0, false); for (const z of [-0.65, 0.65]) { box(board, 0.62, 0.06, 0.16, glowM(0x8ffff6), 0, 0.05, z, false); } board.visible = false; runner.g.add(board);
-  // Bahnwärter mit Hund
-  const guard = new T3.Group(); { const b = new T3.Group(); guard.add(b); guard.userData.b = b; const U = 0x2b3d6b;
-    for (const x of [-0.17, 0.17]) { cyl(b, 0.13, 0.11, 0.85, 0x1d2340, x, 0.45, 0, 10); rbox(b, 0.24, 0.12, 0.36, 0.04, 0x111111, x, 0.06, 0.06); }
-    rbox(b, 0.74, 0.8, 0.46, 0.16, U, 0, 1.25, 0); rbox(b, 0.76, 0.5, 0.48, 0.12, 0xffc21a, 0, 1.3, 0); for (const y of [1.18, 1.38]) box(b, 0.77, 0.05, 0.49, 0xe8e8d0, 0, y, 0, false);
-    for (const s of [-1, 1]) { const a = limb(b, 0.11, 0.55, U); a.position.set(s * 0.46, 1.55, 0); a.rotation.x = -0.9; sph(a, 0.09, 0xe0ac7a, 0, -0.6, 0); }
-    sph(b, 0.27, 0xe0ac7a, 0, 1.92, 0); sph(b, 0.12, 0x8a5a3a, 0, 1.84, 0.2, 1.4, 0.5, 0.6); mesh(b, geo('gcap', () => new T3.CylinderGeometry(0.29, 0.3, 0.2, 16)), U, 0, 2.15, 0); mesh(b, geo('brim2', () => new T3.CylinderGeometry(0.22, 0.22, 0.03, 16, 1, false, -Math.PI / 2, Math.PI)), 0x111111, 0, 2.06, 0.18); box(b, 0.1, 0.08, 0.03, 0xffc21a, 0, 2.17, 0.29, false);
-    cyl(b, 0.025, 0.025, 0.14, 0xc0c0c0, 0.05, 1.82, 0.3, 6, false).rotation.x = Math.PI / 2; }
-  const dog = new T3.Group(); { const D = 0x9a6a3b, d = new T3.Group(); dog.add(d); dog.userData.b = d; sph(d, 0.24, D, 0, 0.55, 0, 1, 0.9, 1.9); sph(d, 0.2, D, 0, 0.82, 0.48); sph(d, 0.12, D, 0, 0.76, 0.66, 1, 0.8, 1.2); sph(d, 0.05, 0x111111, 0, 0.8, 0.79, 1, 1, 1, false);
-    for (const s of [-1, 1]) { sph(d, 0.08, 0x6a4520, s * 0.14, 0.98, 0.42, 0.7, 1.4, 0.5); sph(d, 0.03, 0x111111, s * 0.08, 0.88, 0.64, 1, 1, 1, false); }
-    for (const [x, z] of [[-0.12, -0.28], [0.12, -0.28], [-0.12, 0.28], [0.12, 0.28]]) cyl(d, 0.06, 0.05, 0.4, 0x7a4f25, x, 0.2, z, 8); box(d, 0.06, 0.06, 0.34, D, 0, 0.72, -0.5, false).rotation.x = -0.6; box(d, 0.42, 0.06, 0.06, 0xe53935, 0, 0.72, 0.38, false); }
+  // Bahnwärter: kräftig, Uniform mit Warnweste, Schirmmütze, Schnurrbart, Pfeife, Taschenlampe
+  const guard = new T3.Group(), GP = {}; { const b = new T3.Group(); guard.add(b); GP.b = b; const U = 0x2b3d6b, UD = 0x1d2a4a, GS = 0xe8b088;
+    rbox(b, 0.58, 0.24, 0.36, 0.1, UD, 0, 0.95, 0);
+    for (const s of [-1, 1]) { const th = limb(b, 0.14, 0.125, 0.44, UD); th.position.set(s * 0.15, 0.95, 0); const kn = new T3.Group(); kn.position.y = -0.44; th.add(kn); sph(kn, 0.125, UD, 0, 0, 0); cyl(kn, 0.12, 0.1, 0.38, UD, 0, -0.19, 0, 12); box(kn, 0.02, 0.38, 0.02, 0xffc21a, s * 0.11, -0.19, 0, false);
+      const ft = new T3.Group(); ft.position.y = -0.46; kn.add(ft); rbox(ft, 0.24, 0.13, 0.38, 0.05, 0x151515, 0, 0, 0.06); sph(ft, 0.115, 0x151515, 0, -0.01, 0.22, 1, 0.6, 0.8); GP[s < 0 ? 'legL' : 'legR'] = th; GP[s < 0 ? 'kneeL' : 'kneeR'] = kn; }
+    lathe(b, 'gtorso', [[0, 0], [0.3, 0], [0.36, 0.12], [0.39, 0.3], [0.37, 0.5], [0.33, 0.66], [0.18, 0.74], [0, 0.76]], U, 0, 0.98, 0, 0.78);
+    lathe(b, 'gvest', [[0.31, 0], [0.37, 0.12], [0.4, 0.3], [0.38, 0.5], [0.34, 0.62]], new T3.MeshLambertMaterial({ color: 0xffc21a, side: T3.DoubleSide }), 0, 1.0, 0, 0.8);
+    for (const y of [1.18, 1.38]) cyl(b, 0.405, 0.4, 0.05, 0xe8eef2, 0, y, 0, 20, false).scale.z = 0.81; rbox(b, 0.12, 0.08, 0.04, 0.012, 0xd8b040, 0.16, 1.52, 0.3, false);
+    cyl(b, 0.008, 0.008, 0.36, 0xd03030, -0.08, 1.5, 0.29, 4, false).rotation.z = 0.5; cyl(b, 0.022, 0.022, 0.1, 0xd0d0d0, -0.16, 1.36, 0.31, 8, false).rotation.x = Math.PI / 2;
+    for (const s of [-1, 1]) { const up = limb(b, 0.12, 0.105, 0.32, U); up.position.set(s * 0.46, 1.62, 0); const el = new T3.Group(); el.position.y = -0.32; up.add(el); sph(el, 0.105, U, 0, 0, 0); cyl(el, 0.1, 0.085, 0.28, U, 0, -0.14, 0, 10); hand(el, -0.32, GS); GP[s < 0 ? 'armL' : 'armR'] = up; GP[s < 0 ? 'elL' : 'elR'] = el; }
+    cyl(GP.elL, 0.05, 0.06, 0.26, 0x2a2a2a, 0, -0.42, 0.06, 10, false); mesh(GP.elL, geo('torch', () => new T3.CircleGeometry(0.05, 10)), glowM(0xfff6c0), 0, -0.56, 0.06, false).rotation.x = Math.PI / 2;
+    cyl(b, 0.1, 0.11, 0.12, GS, 0, 1.76, 0, 10); const hd = new T3.Group(); hd.position.y = 2.02; b.add(hd); GP.head = hd;
+    sph(hd, 0.26, GS, 0, 0, 0, 1.02, 1.04, 1); for (const s of [-1, 1]) sph(hd, 0.055, GS, s * 0.25, -0.02, 0, 0.6, 1, 0.8); sph(hd, 0.06, 0xd89870, 0, -0.03, 0.25, 1, 0.9, 1, false);
+    eyes(hd, 0.05, 0.215, 0.09, 0x4a3a2a); for (const s of [-1, 1]) { const eb = box(hd, 0.1, 0.03, 0.03, 0x5a5a5a, s * 0.09, 0.13, 0.23, false); eb.rotation.z = s * 0.3; }
+    for (const s of [-1, 1]) { const m = sph(hd, 0.075, 0x6a6a6a, s * 0.07, -0.1, 0.23, 1.3, 0.55, 0.6, false); m.rotation.z = s * 0.35; } box(hd, 0.12, 0.015, 0.02, 0x7a3a2a, 0, -0.17, 0.225, false); sph(hd, 0.13, GS, 0, -0.17, 0.06, 1.5, 0.8, 1.2);
+    mesh(hd, geo('gcap', () => new T3.CylinderGeometry(0.3, 0.27, 0.16, 20)), U, 0, 0.21, -0.01); cyl(hd, 0.272, 0.272, 0.05, 0x111111, 0, 0.14, -0.01, 20, false); const vz = mesh(hd, geo('brim2', () => new T3.CylinderGeometry(0.22, 0.22, 0.025, 18, 1, false, -Math.PI / 2, Math.PI)), 0x111111, 0, 0.13, 0.17); vz.rotation.x = 0.25; sph(hd, 0.045, 0xffc21a, 0, 0.21, 0.28, 1, 1, 0.4, false); }
+  // Hund: Schnauze, Schlappohren, Zunge, Halsband, Flecken, Gelenke und Schwanz
+  const dog = new T3.Group(), DP = {}; { const D = 0xb07a45, D2 = 0x7a4f25, d = new T3.Group(); dog.add(d); DP.b = d;
+    const body = lathe(d, 'dog', [[0, -0.45], [0.14, -0.42], [0.2, -0.3], [0.22, -0.05], [0.24, 0.2], [0.2, 0.38], [0, 0.45]], D, 0, 0.58, 0, 1); body.rotation.x = Math.PI / 2; body.scale.set(1, 1, 0.95);
+    sph(d, 0.12, D2, 0.1, 0.68, -0.1, 1, 0.5, 1.4, false); sph(d, 0.09, D2, -0.12, 0.64, 0.15, 1, 0.5, 1.2, false); sph(d, 0.15, 0xf0e0c0, 0, 0.5, 0.3, 1, 0.9, 1, false);
+    const nk = new T3.Group(); nk.position.set(0, 0.7, 0.36); d.add(nk); cyl(nk, 0.11, 0.14, 0.24, D, 0, 0.08, 0.02, 12).rotation.x = 0.5; cyl(nk, 0.13, 0.13, 0.05, 0xe53935, 0, 0.04, 0.0, 14, false).rotation.x = 0.5; sph(nk, 0.035, 0xffd040, 0, -0.03, 0.12, 1, 1, 0.4, false);
+    const hd = new T3.Group(); hd.position.set(0, 0.22, 0.12); nk.add(hd); DP.head = hd; sph(hd, 0.17, D, 0, 0, 0, 1, 0.95, 1.05); cyl(hd, 0.07, 0.1, 0.2, D, 0, -0.04, 0.17, 12).rotation.x = Math.PI / 2; sph(hd, 0.045, 0x111111, 0, -0.01, 0.28, 1.2, 0.9, 1, false);
+    sph(hd, 0.09, 0xf0e0c0, 0, -0.08, 0.16, 1, 0.6, 1.2, false); const tg = sph(hd, 0.045, 0xff6a8a, 0, -0.13, 0.22, 0.9, 0.35, 1.3, false); DP.tongue = tg; eyes(hd, 0.05, 0.13, 0.07, 0x3a2410, 0.9);
+    for (const s of [-1, 1]) { const ear = new T3.Group(); ear.position.set(s * 0.13, 0.1, -0.02); hd.add(ear); const e = sph(ear, 0.07, D2, 0, -0.08, 0, 0.5, 1.4, 0.9); e.rotation.z = s * 0.3; DP[s < 0 ? 'earL' : 'earR'] = ear; }
+    DP.legs = []; for (const [x, z] of [[-0.12, 0.28], [0.12, 0.28], [-0.12, -0.3], [0.12, -0.3]]) { const up = limb(d, 0.065, 0.055, 0.2, D); up.position.set(x, 0.45, z); const lo = new T3.Group(); lo.position.y = -0.2; up.add(lo); sph(lo, 0.055, D, 0, 0, 0); cyl(lo, 0.05, 0.045, 0.2, D, 0, -0.1, 0, 8); sph(lo, 0.06, 0xf0e0c0, 0, -0.22, 0.03, 1, 0.6, 1.3); DP.legs.push([up, lo]); }
+    const tl = new T3.Group(); tl.position.set(0, 0.68, -0.42); d.add(tl); DP.tail = tl; const tc = cyl(tl, 0.035, 0.02, 0.32, D, 0, 0.14, -0.06, 8); tc.rotation.x = -0.5; sph(tl, 0.03, 0xf0e0c0, 0, 0.28, -0.14, 1, 1, 1, false); }
   scene.add(guard, dog);
+  function animChasers(t, run) { const f = run ? 1 : 0.3, s = Math.sin(t * 11 * f);
+    GP.legL.rotation.x = s * 0.9; GP.legR.rotation.x = -s * 0.9; GP.kneeL.rotation.x = Math.max(0, -Math.sin(t * 11 * f)) * 1.2 + 0.1; GP.kneeR.rotation.x = Math.max(0, Math.sin(t * 11 * f)) * 1.2 + 0.1;
+    GP.armL.rotation.x = -1.3 + s * 0.2; GP.elL.rotation.x = -0.4; GP.armR.rotation.x = -s * 0.9; GP.elR.rotation.x = -1.0; GP.armR.rotation.z = 0.1; GP.b.position.y = Math.abs(Math.cos(t * 11 * f)) * 0.1; GP.b.rotation.x = 0.18; GP.head.rotation.x = -0.12;
+    const g2 = t * 15 * f; DP.legs.forEach(([up, lo], k) => { const ph = g2 + (k < 2 ? 0 : Math.PI) + (k % 2) * 0.4; up.rotation.x = Math.sin(ph) * 0.9; lo.rotation.x = Math.max(0, Math.sin(ph + 1)) * -1.0; });
+    DP.b.position.y = Math.abs(Math.sin(g2)) * 0.12; DP.b.rotation.x = Math.sin(g2) * 0.1; DP.tail.rotation.y = Math.sin(t * 20) * 0.6; DP.earL.rotation.x = DP.earR.rotation.x = Math.sin(g2) * 0.4 - 0.2; DP.tongue.position.y = -0.13 + Math.sin(g2 * 2) * 0.01; DP.head.rotation.x = Math.sin(g2) * 0.08; }
 
   // ---------- Objekte ----------
   const TRAIN_C = ['#d9483b', '#2f7de0', '#2fa65a', '#e0a020', '#8a4fff', '#e05a9a'];
@@ -427,7 +461,7 @@
       if (run && !G.air && Math.random() < dt * 14) emit(G.x + (Math.random() - 0.5) * 0.3, G.y + 0.05, z + 0.3, 0xcbb89a, 1, 1.2, 1, 0.35);
       // Wärter und Hund laufen mit
       const gv = G.guardZ < 9; guard.visible = dog.visible = gv; guard.position.set(G.x * 0.8 - 0.7, 0, z + G.guardZ * 0.7 + 0.9); dog.position.set(G.x * 0.8 + 0.8, 0, z + G.guardZ * 0.7 + 0.2); guard.rotation.y = dog.rotation.y = Math.PI;
-      guard.userData.b.position.y = Math.abs(Math.sin(t * 10)) * 0.12; guard.userData.b.rotation.x = 0.15; dog.userData.b.position.y = Math.abs(Math.sin(t * 14)) * 0.15; dog.userData.b.rotation.x = Math.sin(t * 14) * 0.12;
+      if (gv) animChasers(t, true);
       // Kamera
       const cy = 4.4 + G.y * 0.6, cz = z + 7.0 + (G.sp - 13) * 0.05; camera.position.x += (G.x * 0.55 - camera.position.x) * Math.min(1, dt * 6); camera.position.y += (cy - camera.position.y) * Math.min(1, dt * 5); camera.position.z = cz;
       if (shake > 0) { shake -= dt; camera.position.x += (Math.random() - 0.5) * shake; camera.position.y += (Math.random() - 0.5) * shake; }
@@ -439,7 +473,7 @@
       sun.position.set(G.x - 6, 16, z + 8); sun.target.position.set(G.x, 0, z - 4);
       for (const p of pows) p.g.userData.r.rotation.x = t * 3;
       const fast = run ? Math.max(0, (G.sp - 16) / 14) : 0; for (const m of lines) { m.userData.o = (m.userData.o + dt * 1.6) % 1; const a = m.userData.o * Math.PI * 2 * 7.3; m.position.set(Math.cos(a) * (2.5 + (a % 2)), 2.2 + Math.sin(a) * 1.8, z + 4 - m.userData.o * 30); m.material.opacity = fast * 0.5 * Math.sin(m.userData.o * Math.PI); }
-    } else { camera.position.set(Math.sin(t * 0.3) * 1.6, 3.4, 5.2); camera.lookAt(0, 1.3, -4); runner.g.position.set(0, 0, 0); runner.g.rotation.set(0, Math.PI * 0.82 + Math.sin(t * 0.6) * 0.25, 0); pose(P, 0, false, false, t, true); guard.visible = dog.visible = false; shadowBlob.position.set(0, 0.04, 0); shadowBlob.scale.setScalar(1); sky.position.set(0, 0, 0); for (const m of lines) m.material.opacity = 0;
+    } else { camera.position.set(Math.sin(t * 0.3) * 1.6, 3.4, 5.2); camera.lookAt(0, 1.3, -4); runner.g.position.set(0, 0, 0); runner.g.rotation.set(0, 0.35 + Math.sin(t * 0.6) * 0.35, 0); pose(P, 0, false, false, t, true); guard.visible = dog.visible = false; shadowBlob.position.set(0, 0.04, 0); shadowBlob.scale.setScalar(1); sky.position.set(0, 0, 0); for (const m of lines) m.material.opacity = 0;
       for (const m of tracks) m.position.z = 0; side.position.z = 0; for (const w of walls) w.position.z = -24; for (const w of wires) w.position.z = -24; sun.position.set(-6, 16, 8); sun.target.position.set(0, 0, -4); }
     renderer.render(scene, camera);
   }
@@ -473,7 +507,7 @@
   $('misBack').onclick = () => { hide('mis'); show('menu'); };
   addEventListener('arcadia:save', () => { const s = get('rail.save', null); if (s && (s._t || 0) > (SV._t || 0)) { SV = Object.assign(fresh(), s); SV.up = Object.assign({ mag: 0, shoe: 0, x2: 0, hb: 0 }, SV.up || {}); if (!Array.isArray(SV.mis) || SV.mis.length !== 3) SV.mis = newMis(); if (!G) menuStats(); } });
   menuStats(); requestAnimationFrame(frame);
-  if (DBG) window.__r = { get G() { return G; }, get SV() { return SV; }, act, start, obs, coins, buy, crash, bump };
+  if (DBG) window.__r = { get G() { return G; }, get SV() { return SV; }, camera, scene, renderer, guard, dog, act, start, obs, coins, buy, crash, bump };
 })();
 </script>
 </body>
