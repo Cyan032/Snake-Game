@@ -2526,6 +2526,7 @@
     }
     if (dev) $('devChip').classList.remove('hidden');
     (async () => { try { devOk = !!(window.Arcadia && Arcadia.isDev && (await Arcadia.isDev())); } catch (e) {}
+      if (devOk && !dev && !S.akt120) { S.aktien = (S.aktien | 0) + 120; S.akt120 = 1; toast('+120 Aktien gutgeschrieben'); saveCloud(); } // einmalige Gutschrift für den Haupt-Account (14.12.)
       $('devTab').classList.toggle('hidden', !devOk);
       if (!devOk && dev) { try { sessionStorage.setItem('tycoon2.dev', '0'); } catch (e) {} reloading = true; location.reload(); } })();
     addEventListener('arcadia:save', () => { if (dev) return; const b = get(KEY.save, null); if (b && b.v === 2 && (b._t || 0) > (S._t || 0) + 5000) { reloading = true; put(KEY.local, b); location.reload(); } });
