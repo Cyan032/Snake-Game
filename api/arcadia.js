@@ -23,6 +23,8 @@ const BOARDS = {
   tycoon3: { max: 1e30 }, // Erz-Tycoon ab dem Rekord-Reset: nur Verdienst ab dann (tycoon2 bleibt unbenutzt liegen)
   sol: { low: true, min: 30, max: 36000 },
   rail: { max: 1e8 },
+  // Erz-Tycoon Koop-Firmen: Eintrag unter der Firmen-ID (f:<id>), Anzeige mit Firmenname und beiden Spielern
+  tycoonfirm: { max: 1e30 },
 };
 // Bestenlisten der Version 2: nur noch Rekorde aus dem Rekord-Modus (die alten Listen bleiben unbenutzt liegen)
 const LB = 'lb2:';
@@ -105,6 +107,14 @@ function cleanName(n) {
   if (BAD.some((w) => flat.includes(w))) return null;
   return n;
 }
+function cleanFirm(n) {
+  n = String(n || '').replace(/[^\p{L}\p{N} _.&!\-]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 20);
+  if (n.length < 3) return null;
+  const flat = n.toLowerCase().replace(/[^a-zäöüß]/g, '').replace(/0/g, 'o').replace(/1/g, 'i').replace(/3/g, 'e').replace(/4/g, 'a');
+  if (BAD.some((w) => flat.includes(w))) return null;
+  return n;
+}
+const FIRMABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 function ip(req) { return String(req.headers['x-forwarded-for'] || '').split(',')[0].trim() || 'x'; }
 async function limited(key, max, sec) {
   const [n] = await redis([['INCR', key], ['EXPIRE', key, sec, 'NX']]);
@@ -149,6 +159,12 @@ module.exports = async (req, res) => {
       const uids = [...new Set(lists.flatMap((l) => (l || []).filter((_, i) => i % 2 === 0)))];
       const [names, lvs] = uids.length ? await redis([['HMGET', 'names', ...uids], ['HMGET', 'lv', ...uids]]) : [[], []];
       const nameOf = Object.fromEntries(uids.map((u, i) => [u, names[i] || '???']));
+      // Firmen (f:<id>): Firmenname und beide Spielernamen
+      const fids = uids.filter((u) => u.startsWith('f:'));
+      if (fids.length) { const fr = await redis(fids.map((f) => ['HMGET', 'firm:' + f.slice(2), 'name', 'a', 'b']));
+        const mem = [...new Set(fr.flatMap((r) => (r ? [r[1], r[2]] : [])).filter(Boolean))], mn = mem.length ? (await redis([['HMGET', 'names', ...mem]]))[0] : [];
+        const nm = Object.fromEntries(mem.map((u, i) => [u, mn[i] || '?']));
+        fids.forEach((f, i) => { const r = fr[i] || []; nameOf[f] = (r[0] || 'Firma') + ' (' + [r[1], r[2]].filter(Boolean).map((u) => nm[u]).join(' & ') + ')'; }); }
       const lvOf = Object.fromEntries(uids.map((u, i) => [u, +lvs[i] || 1]));
       const result = {};
       boards.forEach((b, i) => {
@@ -217,6 +233,70 @@ module.exports = async (req, res) => {
     }
     // Entwickler-Modus (Zombie Defense) nur für das Konto des Entwicklers
     if (action === 'dev') return send(200, { dev: name.toLowerCase() === DEV_NAME });
+    // ---------- Erz-Tycoon: Koop-Firma für 2 Spieler, der Spielstand liegt hier ----------
+    if (/^firm_/.test(action || '')) {
+      if (await limited('rlfirm:' + uid, 700, 60)) return send(429, { error: 'Zu viele Anfragen, kurz warten.' });
+      const [fid] = await redis([['HGET', 'ufirm', uid]]), FK = (id) => 'firm:' + id, str = (x, n) => (typeof x === 'string' ? x.slice(0, n) : '');
+      const newCode = async (id) => { for (let i = 0; i < 20; i++) { let c = ''; for (let k = 0; k < 5; k++) c += FIRMABC[crypto.randomInt(FIRMABC.length)]; const [ok] = await redis([['SET', 'firmcode:' + c, id, 'NX']]); if (ok) return c; } throw new Error('code'); };
+      const info = async (id) => {
+        const [r, host, seen] = await redis([['HMGET', FK(id), 'name', 'a', 'b', 'code', 't'], ['GET', FK(id) + ':host'], ['HMGET', FK(id) + ':seen', 'a', 'b']]);
+        if (!r || !r[1]) return null; const ids = [r[1], r[2]].filter(Boolean), [nm] = await redis([['HMGET', 'names', ...ids]]), now = Date.now();
+        return { id, name: r[0], code: r[3], t: +r[4] || 0, host: host ? (host === uid ? 'me' : 'other') : '', me: r[1] === uid ? 'a' : 'b',
+          members: ids.map((u, i) => ({ name: nm[i] || '?', me: u === uid, on: now - (+(seen || [])[u === r[1] ? 0 : 1] || 0) < 25000 })) };
+      };
+      if (action === 'firm_me') { if (!fid) return send(200, { firm: null }); const f = await info(fid); if (!f) { await redis([['HDEL', 'ufirm', uid]]); return send(200, { firm: null }); } return send(200, { firm: f }); }
+      if (action === 'firm_create') {
+        if (fid) return send(400, { error: 'Du bist schon in einer Firma.' });
+        const n = cleanFirm(b.name); if (!n) return send(400, { error: 'Dieser Firmenname geht nicht (3–20 Zeichen).' });
+        const id = crypto.randomBytes(6).toString('hex'), code = await newCode(id);
+        await redis([['HSET', FK(id), 'name', n, 'a', uid, 'b', '', 'code', code, 't', 0, 'save', ''], ['HSET', 'ufirm', uid, id]]);
+        return send(200, { firm: await info(id) });
+      }
+      if (action === 'firm_join') {
+        if (fid) return send(400, { error: 'Du bist schon in einer Firma.' });
+        const c = String(b.fcode || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 5), [id] = await redis([['GET', 'firmcode:' + c]]);
+        if (!id) return send(404, { error: 'Diesen Firmen-Code gibt es nicht.' });
+        const [r] = await redis([['HMGET', FK(id), 'a', 'b']]); if (!r || !r[0]) return send(404, { error: 'Diese Firma gibt es nicht mehr.' });
+        if (r[1]) return send(400, { error: 'Die Firma ist schon voll (2 Spieler).' });
+        await redis([['HSET', FK(id), 'b', uid], ['HSET', 'ufirm', uid, id]]); return send(200, { firm: await info(id) });
+      }
+      if (!fid) return send(400, { error: 'Du bist in keiner Firma.' });
+      const [mem] = await redis([['HMGET', FK(fid), 'a', 'b']]); if (!mem || (mem[0] !== uid && mem[1] !== uid)) { await redis([['HDEL', 'ufirm', uid]]); return send(400, { error: 'Du bist in keiner Firma.' }); }
+      const slot = mem[0] === uid ? 'a' : 'b', other = slot === 'a' ? mem[1] : mem[0];
+      if (action === 'firm_rename') { const n = cleanFirm(b.name); if (!n) return send(400, { error: 'Dieser Firmenname geht nicht (3–20 Zeichen).' }); await redis([['HSET', FK(fid), 'name', n]]); return send(200, { firm: await info(fid) }); }
+      if (action === 'firm_leave') {
+        const [code] = await redis([['HGET', FK(fid), 'code']]); const cmds = [['HDEL', 'ufirm', uid], ['DEL', 'firmcode:' + code]];
+        if (!other) { cmds.push(['DEL', FK(fid)], ['DEL', FK(fid) + ':host'], ['DEL', FK(fid) + ':seen'], ['ZREM', LB + 'tycoonfirm', 'f:' + fid]); await redis(cmds); return send(200, { firm: null }); }
+        await redis([...cmds, ['HSET', FK(fid), 'a', other, 'b', ''], ['DEL', FK(fid) + ':host']]); const c2 = await newCode(fid); await redis([['HSET', FK(fid), 'code', c2]]); return send(200, { firm: null });
+      }
+      if (action === 'firm_host') {
+        // Host-Sperre mit Herzschlag: frei → übernehmen, eigene → verlängern
+        await redis([['HSET', FK(fid) + ':seen', slot, Date.now()]]);
+        let [h] = await redis([['GET', FK(fid) + ':host']]);
+        if (!h || h === uid || b.release) { if (b.release) { if (h === uid) await redis([['DEL', FK(fid) + ':host']]); return send(200, { host: '' }); } await redis([['SET', FK(fid) + ':host', uid, 'EX', 25]]); h = uid; }
+        return send(200, { host: h === uid ? 'me' : 'other', firm: await info(fid) });
+      }
+      if (action === 'firm_load') { const [sv, t] = await redis([['HGET', FK(fid), 'save'], ['HGET', FK(fid), 't']]); return send(200, { save: sv || '', t: +t || 0 }); }
+      if (action === 'firm_save') {
+        const [h] = await redis([['GET', FK(fid) + ':host']]); if (h && h !== uid) return send(409, { error: 'Der Kollege ist gerade Host.' });
+        const sv = typeof b.save === 'string' ? b.save : ''; if (!sv) return send(400, { error: 'Leerer Spielstand.' }); if (sv.length > 400000) return send(413, { error: 'Spielstand zu groß.' }); const rec = Number(b.rec);
+        const cmds = [['HSET', FK(fid), 'save', sv, 't', Date.now()]]; if (Number.isFinite(rec) && rec > 0 && rec <= 1e30) cmds.push(['ZADD', LB + 'tycoonfirm', 'GT', Math.round(rec), 'f:' + fid]);
+        await redis(cmds); return send(200, { ok: 1 });
+      }
+      // Live-Verbindung: Signalisierung (WebRTC) und Ersatzweg, wie beim Zombie-Koop, aber pro Firma
+      const rk = FK(fid);
+      if (action === 'firm_offer') { await redis([['SET', rk + ':offer', str(b.offer, 20000), 'EX', 120], ['DEL', rk + ':answer']]); return send(200, { ok: 1 }); }
+      if (action === 'firm_getoffer') { const [o] = await redis([['GET', rk + ':offer']]); return send(200, { offer: o || '' }); }
+      if (action === 'firm_answer') { await redis([['SET', rk + ':answer', str(b.answer, 20000), 'EX', 120], ['DEL', rk + ':offer']]); return send(200, { ok: 1 }); }
+      if (action === 'firm_poll') { const [a] = await redis([['GET', rk + ':answer']]); if (a) await redis([['DEL', rk + ':answer']]); return send(200, { answer: a || '' }); }
+      if (action === 'firm_relay_host') { const out = await redis([['SET', rk + ':s', typeof b.state === 'string' && b.state.length <= 400000 ? b.state : '', 'EX', 30], ['LPOP', rk + ':c', 50]]); return send(200, { cmds: out[1] || [] }); }
+      if (action === 'firm_relay_guest') {
+        const cmds = Array.isArray(b.cmds) ? b.cmds.slice(0, 30).map((c) => str(c, 3000)).filter(Boolean) : [];
+        const q = [['GET', rk + ':s']]; if (cmds.length) q.push(['RPUSH', rk + ':c', ...cmds], ['EXPIRE', rk + ':c', 60]);
+        const [st] = await redis(q); return send(200, { state: st || '' });
+      }
+      return send(400, { error: 'Unbekannte Aktion.' });
+    }
     if (action === 'rename') {
       const n = cleanName(b.name);
       if (!n) return send(400, { error: 'Dieser Name geht nicht.' });

@@ -12,9 +12,11 @@
   let TS = DBG ? +(QS.get('ts') || 1) : 1;
   // Dev-Modus (nur Konto Cyan032, vom Server bestätigt): eigener lokaler Spielstand, keine Cloud, keine Rangliste, keine XP
   let devOk = false, devInf = false, devPow = false, dev = false; try { dev = sessionStorage.getItem('tycoon2.dev') === '1'; } catch (e) {}
+  const COOP = /[?&]firm\b/.test(location.search); if (COOP) dev = false; // Koop-Firma: gemeinsamer Spielstand auf dem Server
   const NEW = true; // 3.x-Inhalte (Fahrzeuge, Fabriken, Tiefen-Ebenen, Oberfläche, Granitwerk, Ruhm) für alle freigeschaltet
   const xp = (n) => { if (!dev && window.Arcadia && Arcadia.xp) Arcadia.xp(n, 'Erz-Tycoon'); };
-  const KEY = { local: 'tycoon2.local', save: 'tycoon2.save', dev: 'tycoon2.dev', rec: 'tycoon3n.rec' }; // seit der Aktien-Bremse (13.12.) neuer Schlüssel, damit alte zu hohe Werte nicht wieder hochgeladen werden
+  const KEY = { local: 'tycoon2.local', save: 'tycoon2.save', dev: 'tycoon2.dev', rec: 'tycoon3n.rec' };
+  if (COOP) Object.assign(KEY, { local: 'tycoon.coop.l', save: 'tycoon.coop.s', rec: 'tycoon.coop.r' }); // seit der Aktien-Bremse (13.12.) neuer Schlüssel, damit alte zu hohe Werte nicht wieder hochgeladen werden
 
   // ---------- Minen ----------
   const ZN = [
@@ -538,6 +540,7 @@
       if (keys.KeyW || keys.ArrowUp) mz -= 1; if (keys.KeyS || keys.ArrowDown) mz += 1; if (keys.KeyA || keys.ArrowLeft) mx -= 1; if (keys.KeyD || keys.ArrowRight) mx += 1;
       if (joy.id !== null) { const dx = joy.x - joy.x0, dy = joy.y - joy.y0, d = Math.hypot(dx, dy); if (d > 8) { const k = Math.min(1, d / 55); mx = (dx / d) * k; mz = (dy / d) * k; } }
     }
+    if (COOP && coopMitStep()) { vehUI(); return; }
     if (P.ride) { stepRide(dt, mx, mz); vehUI(); return; }
     vehBoardStep(dt);
     const ml = Math.hypot(mx, mz); P.walk = ml > 0.05;
@@ -1274,6 +1277,7 @@
     toast('Auftrag abgebrochen – die Kisten werden normal verkauft.'); saveLocal();
   }
   function ctrAccept(k) {
+    if (COOP && CO.role === 'guest' && CO.mode) coopSend({ k: 'c', c: 'ctr', a: k });
     const o = S.ctr.offers[k]; if (!o || S.ctr.cur || !CTR.built) return false;
     S.ctr.offers.splice(k, 1); S.ctr.cur = { sz: o.sz, items: o.items.map((it) => ({ p: it.p, need: it.need, got: 0 })), v: o.v, rush: o.rush, el: 0, ld: [], exc: 0 }; if (gwActive()) S.ctr.cur.gw = Math.round(o.rush * (0.75 + Math.random() * 0.35));
     CTR.gT = 1.5; sfx('up'); tip(11, 'Der LKW kommt! Die Sortier-Klappe legt passende Kisten auf die Ablage – trag sie zum Heck des LKW, bis zu 3 auf einmal.'); saveLocal(); return true;
@@ -1625,9 +1629,10 @@
   }
   function vehUI() {
     const bb = $('boardBtn'), show = !P.ride && !!VEH.near && !uiOpen; if (bb) { bb.classList.toggle('hidden', !show); if (show) { const t = 'Einsteigen: ' + VNAME[VEH.near.v.k]; if (bb.textContent !== t) bb.textContent = t; } }
-    const rb = $('rideBtn'); if (rb) rb.classList.toggle('hidden', !P.ride || P.ride.k === 'tr');
+    const rb = $('rideBtn'); if (rb) rb.classList.toggle('hidden', !(COOP && CO.mit) && (!P.ride || P.ride.k === 'tr'));
   }
   function board(v) {
+    if (COOP && v && CO.other && CO.other.rv && CO.other.rv.k === v.k) { CO.mit = v.k; VEH.near = null; toast('Du fährst bei ' + CO.other.n + ' mit – Aussteigen mit E oder dem Knopf.'); return; }
     if (!v || P.ride) return; VEH.near = null; P.walk = false; P.ride = v; v.t = 0;
     if (v.k === 'tr') { CTR.tr.wait = 99; toast('LKW: Pfeil hoch = Gas, runter = Bremse. Unter 12 s gibt es einen Eil-Bonus!'); toastT = 4; sfx('truck'); return; }
     toast({ fk: 'Gabelstapler: an Minen-Rampen oder Auftrags-Ablagen anhalten = laden, im Lager oder hinter dem Auftrags-LKW anhalten = abladen.', bo: 'Bohr-Fahrzeug: frei fahren. Vor einem Tor anhalten, dessen Minen-Aufgaben erfüllt sind, dann bohrt es sich durch (20 % billiger).', dr: 'Draisine: links/rechts fahren.' }[v.k] + ' Aussteigen mit E oder dem Knopf.'); toastT = 4.5; sfx('unlock');
@@ -1919,6 +1924,7 @@
   const fmtT = (s) => { s = Math.max(0, Math.ceil(s)); const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), x = s % 60; return h ? h + ' h ' + String(m).padStart(2, '0') + ' min' : m + ':' + String(x).padStart(2, '0'); };
   const rDone = () => { let n = 0; for (const id in RN) n += rs(id); return n; };
   function rStart(id) {
+    if (COOP && CO.role === 'guest' && CO.mode) coopSend({ k: 'c', c: 'res', a: id });
     const rk = rs(id) + 1; if (rk > RMAX || S.res.cur || !rOk(id) || !labLv()) return false;
     const c = rCost(id, rk); if (S.money < c) return false;
     S.money -= c; const dur = rDur(id, rk); S.res.cur = { id, rk, end: Date.now() + dur * 1000, dur };
@@ -2286,16 +2292,17 @@
   $('menuBtn').onclick = () => { audioOn(); openPanel(); };
   $('powChip').onclick = () => { audioOn(); openPanel('strom'); };
   $('goalChip').onclick = () => { audioOn(); openPanel('goal'); };
-  $('rideBtn').onclick = () => leaveRide();
+  $('rideBtn').onclick = () => { if (COOP && CO.mit) { CO.mit = null; P.z += 1.2; VEH.cool = 1.5; return; } leaveRide(); };
   $('boardBtn').onclick = () => { if (VEH.near) board(VEH.near.v); };
   $('pclose').onclick = closePanel;
   $('panel').addEventListener('pointerdown', (e) => { if (e.target === $('panel')) closePanel(); });
   $('ptabs').onclick = (e) => { const b = e.target.closest('button'); if (b) { tab = b.dataset.t; renderPanel(); } };
-  const TT = { dash: 'Firma', goal: 'Ziele', up: 'Büro', strom: 'Strom', st: 'Statistik', ipo: 'Börsengang', opt: 'Einstellungen', dev: 'Dev-Modus' };
+  const TT = { dash: 'Firma', goal: 'Ziele', up: 'Büro', strom: 'Strom', st: 'Statistik', ipo: 'Börsengang', koop: 'Koop-Firma', opt: 'Einstellungen', dev: 'Dev-Modus' };
   function renderPanel() {
     document.querySelectorAll('#ptabs button').forEach((b) => b.classList.toggle('on', b.dataset.t === tab));
     $('ptitle').textContent = TT[tab]; const body = $('pbody');
     if (tab === 'dev') return renderDev();
+    if (tab === 'koop') return renderKoop(body);
     if (tab === 'goal') return renderGoals(body);
     if (tab === 'dash') return renderDash(body);
     if (tab === 'up') {
@@ -2383,7 +2390,7 @@
     on('dvOff', () => { closePanel(); const r = S.rate; S.rate = Math.max(S.rate, 20); offline(Date.now() - 3 * 3600e3, true); S.rate = r; });
     on('dvReset', () => { if (!confirm('Test-Spielstand löschen?')) return; reloading = true; try { localStorage.removeItem(KEY.dev); } catch (e) {} location.reload(); });
   }
-  function doIpo(reset) { const keep = { reset, gw: S.gw, perk: S.perk, ruhm: (S.ruhm | 0) + (NEW && !reset ? 1 + Math.floor(Math.sqrt(Math.max(0, aktTotal() - S.aktien))) : 0), aktBase: S.aktBase || 0, life: S.life, aktien: reset ? S.aktien : Math.max(S.aktien, aktTotal()), up: S.up, ipo: S.ipo, tips: S.tips, res: S.res, recBase: S.recBase, ach: S.ach, q: S.q, cnt: S.cnt, achInit: S.achInit }; if (!reset) xp(60); S = fresh(keep); P.lv = 0; P.x = L.spawn[0]; P.z = L.spawn[1]; for (const r of R) { r.belt = []; r.rut = []; r.lore.load = {}; r.lore.cr = []; r.dq = []; for (const k in r.mach) if (r.mach[k].a) r.mach[k].a.n = 0; } CR[0] = []; CR[1] = []; CR[2] = []; LIFT.q = []; LIFT.up = []; FLYC.length = 0; MAIL.length = 0; CTR.rack[0] = []; CTR.rack[1] = []; CTR.carry.length = 0; CTR.slide.length = 0; for (const f of LG2.fl) f.load = null; for (const k in PAYP) PAYP[k].acc = 0; saveLocal(); saveCloud(); reloading = true; location.reload(); }
+  function doIpo(reset) { if (COOP && CO.role === 'guest') { if (CO.mode) { coopSend({ k: 'c', c: 'ipo' }); toast('Der Börsengang wird beim Host ausgeführt …'); } return; } const keep = { reset, gw: S.gw, perk: S.perk, ruhm: (S.ruhm | 0) + (NEW && !reset ? 1 + Math.floor(Math.sqrt(Math.max(0, aktTotal() - S.aktien))) : 0), aktBase: S.aktBase || 0, life: S.life, aktien: reset ? S.aktien : Math.max(S.aktien, aktTotal()), up: S.up, ipo: S.ipo, tips: S.tips, res: S.res, recBase: S.recBase, ach: S.ach, q: S.q, cnt: S.cnt, achInit: S.achInit }; if (!reset) xp(60); S = fresh(keep); P.lv = 0; P.x = L.spawn[0]; P.z = L.spawn[1]; for (const r of R) { r.belt = []; r.rut = []; r.lore.load = {}; r.lore.cr = []; r.dq = []; for (const k in r.mach) if (r.mach[k].a) r.mach[k].a.n = 0; } CR[0] = []; CR[1] = []; CR[2] = []; LIFT.q = []; LIFT.up = []; FLYC.length = 0; MAIL.length = 0; CTR.rack[0] = []; CTR.rack[1] = []; CTR.carry.length = 0; CTR.slide.length = 0; for (const f of LG2.fl) f.load = null; for (const k in PAYP) PAYP[k].acc = 0; saveLocal(); saveCloud(); reloading = true; location.reload(); }
 
   // ---------- Speichern ----------
   function snapshot() {
@@ -2412,7 +2419,7 @@
   }
   let reloading = false, pendingToast = null;
   function saveLocal() { if (reloading || GALLERY) return; S._t = Date.now(); put(dev ? KEY.dev : KEY.local, snapshot()); }
-  function saveCloud() { if (reloading || GALLERY) return; if (dev) return saveLocal(); const s = snapshot(); put(KEY.local, s); put(KEY.save, s); const r = Math.floor(S.life - (S.recBase || 0)); if (r > get(KEY.rec, 0)) put(KEY.rec, r); } // Rekord = Verdienst seit dem Rekord-Reset
+  function saveCloud(force) { if (reloading || GALLERY) return; if (COOP) { if (CO.role === 'host') { put(KEY.local, snapshot()); coopSave(!!force); } return; } if (dev) return saveLocal(); const s = snapshot(); put(KEY.local, s); put(KEY.save, s); const r = Math.floor(S.life - (S.recBase || 0)); if (r > get(KEY.rec, 0)) put(KEY.rec, r); } // Rekord = Verdienst seit dem Rekord-Reset
   function load() {
     const a = get(dev ? KEY.dev : KEY.local, null), b = dev ? null : get(KEY.save, null), sv = a && b ? ((a._t || 0) >= (b._t || 0) ? a : b) : a || b;
     if (!sv || sv.v !== 2 || !Array.isArray(sv.z)) return null;
@@ -2470,7 +2477,7 @@
     $('updReset').onclick = () => { if (!confirm('Wirklich neu starten? Geld, Minen und Maschinen sind dann weg, Aktien, Forschung und Erfolge bleiben.')) return; doIpo(true); };
   }
   function offline(prevT, force) {
-    if (dev && !force) return;
+    if (dev && !force) return; if (COOP && CO.role === 'guest') return;
     const el = (Date.now() - (prevT || Date.now())) / 1000; if (el < 60 || !(S.rate > 0)) return;
     const capS = OFFH[U('off')] * 3600, used = Math.min(el, capS), share = 0.5 + 0.05 * rs('w_off'), gain = Math.floor(S.rate * used * share); if (gain < 1) return;
     const h = Math.floor(el / 3600), m = Math.floor((el % 3600) / 60);
@@ -2490,6 +2497,140 @@
     scene.background.setHex(0x0e0c0b); scene.fog.color.setHex(0x0e0c0b); scene.fog.near = 26; scene.fog.far = 58; hemi.intensity = 0.72; sun.intensity = 0.42; sun.color.setHex(0xcfd8ff); headLamp.intensity = 1.15;
     hemi.color.setHex(th ? th.hemi : lv ? 0xffc9a8 : 0xffe6c4); hemi.groundColor.setHex(th ? th.hg : lv ? 0x2a1210 : 0x2a2018); headLamp.color.setHex(th ? th.lamp : lv ? 0xffb06a : 0xffc27a);
     for (const l of zoneLamps) l.color.setHex(th ? th.lamp : lv ? 0xff8a4a : 0xffd29a);
+  }
+
+  // ---------- Koop-Firma: 2 Spieler, gemeinsamer Spielstand in der Datenbank ----------
+  // Wer zuerst da ist, ist Host: rechnet die Welt, speichert alle 20 s. Der Gast rechnet sichtbar mit, übernimmt aber jede Sekunde
+  // den Stand des Hosts und schickt seine eigenen Änderungen (Geld, Erz, Felder, …) als Unterschiede zurück.
+  const CO = { role: '', firm: null, on: false, mode: '', pc: null, dc: null, last: 0, pend: {}, pendN: 0, sendT: 0, snapT: 0, saveT: 0, hbT: 0, other: null, av: null, tag: null, mit: null, relayQ: [], unack: [], dq: 0, gack: 0, relayState: '', busy: false, closed: false, lastSnap: '' };
+  const capi = async (d) => { const r = await fetch('/api/arcadia', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...d, code: window.Arcadia && Arcadia.code }) }); const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || 'Fehler ' + r.status); return j; };
+  const csleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
+  function coopFail(msg) { document.body.insertAdjacentHTML('beforeend', `<div style="position:fixed;inset:0;z-index:99;display:grid;place-items:center;background:rgba(10,8,6,.9);color:#fff;font:600 18px Fredoka,sans-serif;text-align:center;padding:20px"><div>${msg}<br><br><a href="/tycoon/" style="color:#ffd27a">Zurück zum eigenen Spielstand</a></div></div>`); }
+  async function coopBoot() {
+    if (!window.Arcadia || !Arcadia.code) { coopFail('Für die Koop-Firma brauchst du ein Arcadia-Konto.'); return false; }
+    try { const h = await capi({ action: 'firm_host' }); CO.firm = h.firm; CO.role = h.host === 'me' ? 'host' : 'guest';
+      const l = await capi({ action: 'firm_load' }); if (l.save) { const sv = JSON.parse(l.save); sv._t = l.t || sv._t; put(KEY.local, sv); } else { try { localStorage.removeItem(KEY.local); } catch (e) {} }
+      try { localStorage.removeItem(KEY.save); } catch (e) {}
+      return true; } catch (e) { coopFail(e.message === 'Du bist in keiner Firma.' ? 'Du bist in keiner Koop-Firma. Gründe eine im Menü unter „Koop“.' : 'Koop-Firma konnte nicht geladen werden: ' + e.message); return false; }
+  }
+  // Zahlen des Spielstands, die der Gast selbst verändern kann
+  function coopFlat() { const o = { m: S.money, lg: S.lgSell ? 1 : 0 };
+    S.z.forEach((z, i) => { for (const k of ['inP', 'inA', 'outA', 'outP', 'dkA', 'bunk', 'cash', 'hm', 'fx', 'sold']) if (z[k]) o[i + '.' + k] = +z[k] || 0;
+      z.hop.forEach((v, k) => { if (v) o[i + '.h' + k] = v; }); for (const k in z.dk) if (z.dk[k]) o[i + '.d.' + k] = z.dk[k]; for (const k in z.paid) if (z.paid[k]) o[i + '.p.' + k] = z.paid[k]; for (const k in z.lv) if (z.lv[k]) o[i + '.l.' + k] = z.lv[k]; });
+    for (const k in S.cnt) if (typeof S.cnt[k] === 'number') o['c.' + k] = S.cnt[k]; return o; }
+  function coopDiff(a, b) { for (const k of new Set([...Object.keys(a), ...Object.keys(b)])) { const d = (b[k] || 0) - (a[k] || 0); if (Math.abs(d) > 1e-9) { CO.pend[k] = (CO.pend[k] || 0) + d; CO.pendN++; } } }
+  function coopApply(d) {
+    for (const k in d) { const v = +d[k]; if (!Number.isFinite(v)) continue;
+      if (k === 'm') { S.money = Math.max(0, S.money + v); continue; } if (k === 'lg') { S.lgSell = v > 0; continue; }
+      if (k.startsWith('c.')) { const c = k.slice(2); S.cnt[c] = (S.cnt[c] || 0) + v; continue; }
+      const [is, f, sub] = k.split('.'), i = +is, z = S.z[i]; if (!z) continue;
+      if (f === 'l') { if (v > 0) { const sl = slot(i, sub); if (sl && !maxed(i, sl)) buy(i, sl); } continue; }
+      if (f === 'd') { z.dk[sub] = Math.max(0, (z.dk[sub] || 0) + v); continue; }
+      if (f === 'p') { const n = Math.max(0, (z.paid[sub] || 0) + v); if (n > 0) z.paid[sub] = n; else delete z.paid[sub]; continue; }
+      if (/^h\d$/.test(f)) { z.hop[+f[1]] = Math.max(0, (z.hop[+f[1]] || 0) + v); continue; }
+      z[f] = Math.max(0, (+z[f] || 0) + v); }
+  }
+  // Gast: Stand des Hosts übernehmen und fehlende Gebäude nachbauen
+  function coopSync(s) {
+    if (!s || !Array.isArray(s.z)) return; const prev = S, bag = S.bag; S = s; S.bag = bag; delete S.pos; delete S.plv;
+    // eigene Änderungen, die der Host noch nicht verbucht hat, wieder draufrechnen (sonst würde z. B. ein Feld doppelt gekauft)
+    CO.unack = CO.unack.filter((u) => u.q > (s.ack | 0)); for (const u of CO.unack) coopApplyLocal(u.d); coopApplyLocal(CO.pend);
+    for (let i = 0; i < NZ; i++) { const z = S.z[i], pz = prev.z[i] || { lv: {} }; if (!z) continue;
+      if (z.u && !R[i].built) { ensureLevel(LVL(i)); buildZone(i); }
+      if (!R[i].built) continue;
+      for (const sl of SLOTS[i]) { const k = sl.k, a = (pz.lv && pz.lv[k]) | 0, b = (z.lv && z.lv[k]) | 0; if (b <= a) continue;
+        if (sl.kind === 'gate') openGate(i); else if (sl.kind === 'lift') { openGate(i); if (i === 4) buildLiftHalls(); else buildDeepLift(LVL(i)); } else { setMachine(i, k); if (k === 'hb') buildHB(i); } } }
+    if (S.surf) { buildSurfHall(); surfSync(); }
+  }
+  function coopApplyLocal(d) { for (const k in d) { const v = d[k]; if (k === 'm') S.money = Math.max(0, S.money + v); else if (k.startsWith('c.')) { const c = k.slice(2); S.cnt[c] = (S.cnt[c] || 0) + v; } else if (k === 'lg') S.lgSell = v > 0; else if (/\.l\./.test(k)) { const [is, , sub] = k.split('.'), z = S.z[+is]; if (z) z.lv[sub] = Math.max(0, (z.lv[sub] | 0) + v); } else { const [is, f, sub] = k.split('.'), z = S.z[+is]; if (!z) continue; if (f === 'd') z.dk[sub] = Math.max(0, (z.dk[sub] || 0) + v); else if (f === 'p') z.paid[sub] = Math.max(0, (z.paid[sub] || 0) + v); else if (/^h\d$/.test(f)) z.hop[+f[1]] = Math.max(0, z.hop[+f[1]] + v); else z[f] = Math.max(0, (+z[f] || 0) + v); } } }
+  // Nachrichten
+  function coopMyPos() { const rd = P.ride; return { k: 'p', x: +P.x.toFixed(2), z: +P.z.toFixed(2), lv: P.lv, a: +P.ang.toFixed(2), w: P.walk ? 1 : 0, wk: P.work ? 1 : 0, rv: rd && rd.k !== 'tr' ? { k: rd.k, x: +rd.x.toFixed(2), z: +(rd.z || 0).toFixed(2), a: +(rd.ang || 0).toFixed(2), v: +(rd.v || 0).toFixed(2), lv: rd.lv || 0 } : null, mit: CO.mit || null, n: (window.Arcadia && Arcadia.name) || 'Kollege' }; }
+  function coopSend(m) { if (CO.mode === 'rtc' && CO.dc && CO.dc.readyState === 'open') { try { CO.dc.send(JSON.stringify(m)); } catch (e) {} } else if (CO.mode === 'relay') { if (CO.role === 'guest') { CO.relayQ.push(JSON.stringify(m)); if (CO.relayQ.length > 40) CO.relayQ.splice(0, CO.relayQ.length - 40); } else { if (m.k === 's') CO.lastSnap = m; else CO.relayP = m; CO.relayState = JSON.stringify({ k: 'b', p: CO.relayP || null, s: CO.lastSnap || null }); } } }
+  function coopRecv(m) { CO.last = performance.now();
+    if (m.k === 'b') { if (m.p) coopRecv(m.p); if (m.s && m.s.seq !== CO.seq) { CO.seq = m.s.seq; coopRecv(m.s); } CO.last = performance.now(); return; }
+    if (m.k === 'p') { CO.other = Object.assign(CO.other || { x: m.x, z: m.z }, m, { t: performance.now() }); if (m.rv && !(P.ride && P.ride.k === m.rv.k)) { const v = VEH[m.rv.k]; if (v) { v.x = m.rv.x; v.z = m.rv.z; v.ang = m.rv.a; v.v = m.rv.v; if (v.m) v.m.st.move = Math.abs(m.rv.v) > 0.1 || m.w; } } return; }
+    if (m.k === 's' && CO.role === 'guest') { coopSync(m.s); return; }
+    if (m.k === 'd' && CO.role === 'host') { if ((m.q | 0) > CO.gack || !m.q) { coopApply(m.d); CO.gack = m.q | 0; } return; }
+    if (m.k === 'c' && CO.role === 'host') { if (m.c === 'res') rStart(m.a); else if (m.c === 'ctr') ctrAccept(m.a); else if (m.c === 'ipo') { saveCloud(); doIpo(false); } return; }
+  }
+  function coopStep(dt) {
+    if (!COOP) return; const now = performance.now();
+    if (now > (CO.hbAt || 0)) { CO.hbAt = now + 10000; capi({ action: 'firm_host' }).then((h) => { CO.firm = h.firm || CO.firm; const me = h.host === 'me'; if ((CO.role === 'host') !== me) { if (me) { toast('Du bist jetzt Host der Firma.'); reloading = true; location.reload(); } else if (CO.role === 'host') { reloading = true; location.reload(); } } }).catch(() => {}); }
+    if (CO.role === 'host') coopSave(false);
+    if (!CO.mode) return;
+    CO.sendT -= dt; if (CO.sendT <= 0) { CO.sendT = 0.1; coopSend(coopMyPos()); if (CO.role === 'guest' && CO.pendN) { const q = ++CO.dq; coopSend({ k: 'd', d: CO.pend, q }); CO.unack.push({ q, d: CO.pend }); if (CO.unack.length > 200) CO.unack.shift(); CO.pend = {}; CO.pendN = 0; } }
+    if (CO.role === 'host') { CO.snapT -= dt; if (CO.snapT <= 0) { CO.snapT = 1; const s = snapshot(); s.seq = (CO.sq = (CO.sq || 0) + 1); s.ack = CO.gack; coopSend({ k: 's', s, seq: s.seq }); } }
+    if (now - CO.last > 8000) { toast((CO.other && CO.other.n || 'Kollege') + ' ist nicht mehr verbunden.'); coopClose(); CO.other = null; CO.hbAt = 0; setTimeout(coopConnect, 1500); }
+  }
+  function coopClose() { CO.mode = ''; CO.closed = true; try { CO.dc && CO.dc.close(); } catch (e) {} try { CO.pc && CO.pc.close(); } catch (e) {} CO.dc = CO.pc = null; }
+  const waitIce = async (pc) => { if (pc.iceGatheringState === 'complete') return; await Promise.race([new Promise((ok) => pc.addEventListener('icegatheringstatechange', () => pc.iceGatheringState === 'complete' && ok())), csleep(3000)]); };
+  function useDc(dc) { CO.dc = dc; dc.onmessage = (e) => { try { coopRecv(JSON.parse(e.data)); } catch (x) {} }; dc.onopen = () => coopUp('rtc'); dc.onclose = () => { if (CO.mode === 'rtc') CO.last = 0; }; }
+  function coopUp(mode) { if (CO.mode) return; CO.mode = mode; CO.last = performance.now(); CO.sendT = 0; CO.snapT = 0; toast('Verbunden mit deinem Kollegen!'); sfx('unlock'); if (mode === 'relay') coopRelayLoop(); }
+  async function coopConnect() {
+    if (!COOP || CO.mode) return; CO.closed = false; const my = ++CO.gen || (CO.gen = 1);
+    try {
+      if (CO.role === 'host') {
+        const pc = (CO.pc = new RTCPeerConnection({ iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] })); useDc(pc.createDataChannel('tyc', { ordered: true }));
+        await pc.setLocalDescription(await pc.createOffer()); await waitIce(pc); await capi({ action: 'firm_offer', offer: JSON.stringify(pc.localDescription) });
+        for (;;) { await csleep(2000); if (CO.mode || CO.gen !== my) return; const a = await capi({ action: 'firm_poll' }).catch(() => ({}));
+          if (a.answer) { await pc.setRemoteDescription(JSON.parse(a.answer)); setTimeout(() => { if (!CO.mode && CO.gen === my) coopUp('relay'); }, /relay/.test(location.search) ? 500 : 10000); return; }
+          if ((CO.tick = (CO.tick || 0) + 1) % 30 === 0) { await capi({ action: 'firm_offer', offer: JSON.stringify(pc.localDescription) }).catch(() => {}); } }
+      } else {
+        for (;;) { const o = await capi({ action: 'firm_getoffer' }).catch(() => ({})); if (CO.gen !== my || CO.mode) return; if (o.offer) {
+            const pc = (CO.pc = new RTCPeerConnection({ iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] })); pc.ondatachannel = (e) => useDc(e.channel);
+            await pc.setRemoteDescription(JSON.parse(o.offer)); await pc.setLocalDescription(await pc.createAnswer()); await waitIce(pc); await capi({ action: 'firm_answer', answer: JSON.stringify(pc.localDescription) });
+            setTimeout(() => { if (!CO.mode && CO.gen === my) coopUp('relay'); }, /relay/.test(location.search) ? 500 : 10000); return; }
+          await csleep(2500); }
+      }
+    } catch (e) { setTimeout(coopConnect, 4000); }
+  }
+  async function coopRelayLoop() {
+    if (CO.dc) { CO.dc.onclose = CO.dc.onmessage = CO.dc.onopen = null; } try { CO.pc && CO.pc.close(); } catch (e) {}
+    while (CO.mode === 'relay') { await csleep(350); if (CO.busy) continue; CO.busy = true;
+      try { if (CO.role === 'host') { const j = await capi({ action: 'firm_relay_host', state: CO.relayState || '' }); (j.cmds || []).forEach((m) => { try { coopRecv(JSON.parse(m)); } catch (e) {} }); }
+        else { const cmds = CO.relayQ.splice(0, 30); const j = await capi({ action: 'firm_relay_guest', cmds }); if (j.state) { try { coopRecv(JSON.parse(j.state)); } catch (e) {} } } } catch (e) {}
+      CO.busy = false; }
+  }
+  function coopSave(force) { if (!COOP || CO.role !== 'host') return; const now = Date.now(); if (!force && now - (CO.saveAt || 0) < 20000) return; CO.saveAt = now;
+    const s = snapshot(), body = JSON.stringify({ action: 'firm_save', code: window.Arcadia && Arcadia.code, save: JSON.stringify(s), rec: Math.floor(S.life) });
+    if (force && navigator.sendBeacon) { try { navigator.sendBeacon('/api/arcadia', new Blob([body], { type: 'application/json' })); return; } catch (e) {} }
+    fetch('/api/arcadia', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body, keepalive: body.length < 60000 }).catch(() => {}); }
+  // Kollegen-Figur mit blauem Helm und Namensschild
+  function coopRender(dt) {
+    if (!COOP) return; const o = CO.other, on = o && CO.mode && performance.now() - o.t < 5000;
+    if (!CO.av) { CO.av = M.miner(); scene.add(CO.av.g); const cap = new T3.Mesh(new T3.SphereGeometry(0.27, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), new T3.MeshLambertMaterial({ color: 0x2f7de0 })); cap.position.y = 1.2; CO.av.g.add(cap);
+      const L2 = labelTex(256, 64, () => {}), sp = new T3.Sprite(new T3.SpriteMaterial({ map: L2.tex, depthTest: false, transparent: true })); sp.scale.set(1.8, 0.45, 1); sp.position.y = 2.05; CO.av.g.add(sp); CO.tag = L2; CO.tagN = ''; }
+    const av = CO.av; av.g.visible = !!(on && o.lv === P.lv && !(o.mit && P.ride && P.ride.k === o.mit && false)); if (!av.g.visible) return;
+    if (CO.tagN !== o.n) { CO.tagN = o.n; const g = CO.tag.g; g.clearRect(0, 0, 256, 64); g.fillStyle = 'rgba(20,30,60,.75)'; rrect(g, 4, 6, 248, 52, 24); g.fill(); g.fillStyle = '#fff'; g.font = '700 32px Fredoka, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(String(o.n).slice(0, 14), 128, 33); CO.tag.tex.needsUpdate = true; }
+    const ride = o.rv || (o.mit && VEH[o.mit]) || null, tx = ride ? ride.x : o.x, tz = ride ? ride.z + (o.mit ? 0.5 : 0) : o.z, p = av.g.position;
+    if (Math.hypot(tx - p.x, tz - p.z) > 6) p.set(tx, 0, tz); else { p.x += (tx - p.x) * Math.min(1, dt * 12); p.z += (tz - p.z) * Math.min(1, dt * 12); }
+    p.y = ride ? ({ dr: 0.32, fk: 0.22, bo: 0.5 }[ride.k || o.mit] ?? 0.3) : 0; av.g.rotation.y = o.a; TM.animMiner(av, !!o.w && !ride, !!o.wk, dt, false, !!ride);
+  }
+  // Mitfahren: Fahrzeug, das der Kollege gerade fährt
+  function coopMitStep() { if (!CO.mit) return false; const v = VEH[CO.mit], o = CO.other; if (!v || !o || !o.rv || o.rv.k !== CO.mit) { CO.mit = null; toast('Ausgestiegen.'); return false; }
+    P.x = v.x + (CO.mit === 'dr' ? 0.4 : -0.5); P.z = CO.mit === 'dr' ? L.loreZ : v.z + 0.6; P.lv = v.lv || 0; P.walk = false; if (keys.KeyE) { keys.KeyE = false; CO.mit = null; P.z += 1.2; VEH.cool = 1.5; } return true; }
+  // Menü-Reiter „Koop“
+  async function renderKoop(body) {
+    const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+    if (!window.Arcadia || !Arcadia.code) { body.innerHTML = '<p class="note">Für eine Koop-Firma brauchst du ein Arcadia-Konto (auf der Startseite anlegen).</p>'; return; }
+    body.innerHTML = '<p class="note">Lade …</p>'; let f = null; try { f = (await capi({ action: 'firm_me' })).firm; } catch (e) { body.innerHTML = '<p class="note">Fehler: ' + esc(e.message) + '</p>'; return; }
+    if (tab !== 'koop') return; const err = (e) => { const el = $('kErr'); if (el) el.textContent = e.message; };
+    if (!f) { body.innerHTML = `<p class="note" style="margin-top:0">Gründe mit einem Kollegen eine gemeinsame Firma: eigener Spielstand, geteiltes Geld, zu zweit bauen. Die Firma läuft weiter, auch wenn der andere offline ist.</p>
+        <p class="note"><b>Neue Firma gründen</b></p><input id="kName" maxlength="20" placeholder="Firmenname" style="width:100%;padding:10px;border-radius:10px;border:1px solid #ccd;font:inherit"><button class="wide" id="kCreate" type="button" style="margin-top:6px">Firma gründen</button>
+        <p class="note"><b>Oder einer Firma beitreten</b></p><input id="kCode" maxlength="5" placeholder="Code, z. B. K7F2Q" style="width:100%;padding:10px;border-radius:10px;border:1px solid #ccd;font:inherit;text-transform:uppercase"><button class="wide" id="kJoin" type="button" style="margin-top:6px">Beitreten</button><p class="note" id="kErr" style="color:#c62828"></p>`;
+      $('kCreate').onclick = () => capi({ action: 'firm_create', name: $('kName').value }).then(() => renderKoop(body)).catch(err);
+      $('kJoin').onclick = () => capi({ action: 'firm_join', fcode: $('kCode').value }).then(() => renderKoop(body)).catch(err); return; }
+    const mem = f.members.map((m) => `<tr><td>${m.on ? '🟢' : '⚪'} ${esc(m.name)}${m.me ? ' (du)' : ''}</td><td>${m.on ? 'online' : 'offline'}</td></tr>`).join('');
+    body.innerHTML = `<div class="big" style="font-size:26px">${esc(f.name)}</div>
+      <table class="st">${mem}${f.members.length < 2 ? `<tr><td>Einladungs-Code</td><td><b style="font-size:20px;letter-spacing:2px">${esc(f.code)}</b></td></tr>` : ''}</table>
+      ${f.members.length < 2 ? '<p class="note">Gib deinem Kollegen den Code – er gibt ihn bei sich unter „Koop“ ein.</p>' : ''}
+      ${COOP ? '<button class="wide" id="kSolo" type="button">Zurück zum eigenen Spielstand</button>' : '<button class="wide" id="kGo" type="button" style="background:#43a047">Zur Firma</button>'}
+      <div style="display:flex;gap:6px;margin-top:8px"><input id="kName" maxlength="20" value="${esc(f.name)}" style="flex:1;padding:10px;border-radius:10px;border:1px solid #ccd;font:inherit"><button id="kRen" type="button" style="padding:0 14px;border-radius:10px;border:0;font:inherit">Umbenennen</button></div>
+      <button class="wide" id="kLeave" type="button" style="margin-top:12px;background:#eee;color:#a33">Firma verlassen</button><p class="note" id="kErr" style="color:#c62828"></p>`;
+    if ($('kGo')) $('kGo').onclick = () => { saveCloud(); reloading = true; location.href = '/tycoon/?firm'; };
+    if ($('kSolo')) $('kSolo').onclick = () => { coopSave(true); reloading = true; location.href = '/tycoon/'; };
+    $('kRen').onclick = () => capi({ action: 'firm_rename', name: $('kName').value }).then(() => renderKoop(body)).catch(err);
+    $('kLeave').onclick = () => { if (!confirm('Firma wirklich verlassen? ' + (f.members.length > 1 ? 'Dein Kollege behält sie.' : 'Die Firma wird gelöscht.'))) return; capi({ action: 'firm_leave' }).then(() => { if (COOP) { reloading = true; location.href = '/tycoon/'; } else renderKoop(body); }).catch(err); };
   }
 
   // ---------- Start ----------
@@ -2526,7 +2667,7 @@
     }
     if (dev) $('devChip').classList.remove('hidden');
     (async () => { try { devOk = !!(window.Arcadia && Arcadia.isDev && (await Arcadia.isDev())); } catch (e) {}
-      if (devOk && !dev && !S.akt120) { S.aktien = (S.aktien | 0) + 120; S.akt120 = 1; toast('+120 Aktien gutgeschrieben'); saveCloud(); } // einmalige Gutschrift für den Haupt-Account (14.12.)
+      if (devOk && !dev && !COOP && !S.akt120) { S.aktien = (S.aktien | 0) + 120; S.akt120 = 1; toast('+120 Aktien gutgeschrieben'); saveCloud(); } // einmalige Gutschrift für den Haupt-Account (14.12.)
       $('devTab').classList.toggle('hidden', !devOk);
       if (!devOk && dev) { try { sessionStorage.setItem('tycoon2.dev', '0'); } catch (e) {} reloading = true; location.reload(); } })();
     addEventListener('arcadia:save', () => { if (dev) return; const b = get(KEY.save, null); if (b && b.v === 2 && (b._t || 0) > (S._t || 0) + 5000) { reloading = true; put(KEY.local, b); location.reload(); } });
@@ -2540,7 +2681,7 @@
     if (dev && devInf) S.money = Math.max(S.money, 1e12);
     for (let k = 0; k < TS; k++) {
       const f = stepPower(dt);
-      stepPlayer(dt);
+      { const f0 = COOP && CO.role === 'guest' && CO.mode ? coopFlat() : null; stepPlayer(dt); if (f0) coopDiff(f0, coopFlat()); }
       for (let i = 0; i < NZ; i++) stepZone(i, dt, f);
       stepCrates(dt, f);
       stepTrains(dt, f);
@@ -2655,6 +2796,7 @@
     renderForemen();
     renderDeepHubs(dt, now);
     renderSurf(dt, now);
+    coopRender(dt); coopStep(dt);
     renderVeh(dt, now);
     { const e = EV.cur; if (e && e.m && e.lv === P.lv) { const m = e.m; if (e.k === 'gas') m.st.work = e.done || e.fix > 0; else if (e.k === 'inv') { m.st.work = e.done; if (!e.done) m.g.rotation.y += ((((Math.atan2(P.x - e.x, P.z - e.z) - m.g.rotation.y + Math.PI * 3) % (Math.PI * 2)) - Math.PI) * Math.min(1, dt * 5)); } TM.animate(m, dt, now); } }
     // Geldpakete im Rohrpost-Netz
@@ -2770,11 +2912,11 @@
     requestAnimationFrame(loop);
   }
 
-  addEventListener('pagehide', saveCloud);
+  addEventListener('pagehide', (e) => { saveCloud(e); if (COOP && CO.role === 'host' && navigator.sendBeacon) { try { navigator.sendBeacon('/api/arcadia', new Blob([JSON.stringify({ action: 'firm_host', release: 1, code: window.Arcadia && Arcadia.code })], { type: 'application/json' })); } catch (x) {} } });
   document.addEventListener('visibilitychange', () => { if (document.hidden) saveCloud(); });
   applyQ(true);
   if (GALLERY) { gallery(); return; }
-  initWorld();
-  if (DBG) window.__t = { get S() { return S; }, P, R, CR, SU, openPanel, priceM, gwPrice, BAHN, LIFT, PW, TRAIN, HOCH, FLYC, RESV, MAIL, NET, KASSE, PAYP, pathOf, rs, RN, openResearch, rStart, CTR, CT, ctrAccept, ctrCancel, genOffer, needOf, openContract, stepCtr, flapTake, EV, evStart, evEnd, evDrop, stepEvents, priceM, LG2, MKT, PR, PRX, mTaskProg, VEH, DH, dbg: { slotCost, slotReady, SLOTS, SEQ, CX, CZ, LVL, L, UPS, upCost, GATE, ZN, priceM, spd, cap, U, maxed }, hbSpeed, maxed, get TS() { return TS; }, set TS(v) { TS = v; }, beltOff: TM.beltOffset, saveLocal, saveCloud, give: (n) => { S.money += n; }, set tut(v) { S.tut = v; }, buy: (i, k) => buy(i, slot(i, k)), slot, ipo: doIpo, aktTotal, setLevel, breakDown, camT, lvOf, renderer, scene, get Q() { return Q; }, get simT() { return simT; } };
-  requestAnimationFrame(frame);
+  if (DBG) window.__t = { get S() { return S; }, CO, coopFlat, P, R, CR, SU, openPanel, priceM, gwPrice, BAHN, LIFT, PW, TRAIN, HOCH, FLYC, RESV, MAIL, NET, KASSE, PAYP, pathOf, rs, RN, openResearch, rStart, CTR, CT, ctrAccept, ctrCancel, genOffer, needOf, openContract, stepCtr, flapTake, EV, evStart, evEnd, evDrop, stepEvents, priceM, LG2, MKT, PR, PRX, mTaskProg, VEH, DH, dbg: { slotCost, slotReady, SLOTS, SEQ, CX, CZ, LVL, L, UPS, upCost, GATE, ZN, priceM, spd, cap, U, maxed }, hbSpeed, maxed, get TS() { return TS; }, set TS(v) { TS = v; }, beltOff: TM.beltOffset, saveLocal, saveCloud, give: (n) => { S.money += n; }, set tut(v) { S.tut = v; }, buy: (i, k) => buy(i, slot(i, k)), slot, ipo: doIpo, aktTotal, setLevel, breakDown, camT, lvOf, renderer, scene, get Q() { return Q; }, get simT() { return simT; } };
+  if (COOP) coopBoot().then((ok) => { if (!ok) return; initWorld(); requestAnimationFrame(frame); toast('Koop-Firma „' + (CO.firm ? CO.firm.name : '') + '“ – ' + (CO.role === 'host' ? 'du bist Host' : 'du spielst beim Host mit')); coopConnect(); });
+  else { initWorld(); requestAnimationFrame(frame); }
 })();
