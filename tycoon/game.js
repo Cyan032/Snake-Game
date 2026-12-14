@@ -142,7 +142,7 @@
 
   // ---------- Spielstand ----------
   const fresh = (keep) => ({
-    v: 2, aktBal: keep ? 1 : 0, upd3: 1, _t: Date.now(), money: keep && keep.perk ? [0, 2e4, 5e5, 1e7][keep.perk.start | 0] || 0 : 0, gw: keep && keep.gw ? Object.assign({}, keep.gw, keep.gw.own ? {} : { v: 0, r: 0, next: 180 }) : null, perk: keep && keep.perk ? keep.perk : {}, ruhm: keep ? keep.ruhm | 0 : 0, life: keep ? keep.life : 0, aktien: keep ? keep.aktien : 0, ipo: keep ? (keep.ipo || 0) + (keep.reset ? 0 : 1) : 0,
+    v: 2, aktBal: keep ? 1 : 0, upd3: 1, aktR1: 1, aktBase: keep ? keep.aktBase || 0 : 0, _t: Date.now(), money: keep && keep.perk ? [0, 2e4, 5e5, 1e7][keep.perk.start | 0] || 0 : 0, gw: keep && keep.gw ? Object.assign({}, keep.gw, keep.gw.own ? {} : { v: 0, r: 0, next: 180 }) : null, perk: keep && keep.perk ? keep.perk : {}, ruhm: keep ? keep.ruhm | 0 : 0, life: keep ? keep.life : 0, aktien: keep ? keep.aktien : 0, ipo: keep ? (keep.ipo || 0) + (keep.reset ? 0 : 1) : 0,
     up: { off: keep ? keep.up.off || 0 : 0 }, tut: keep ? 9 : 0, tips: keep ? keep.tips || 0 : 0, pos: [L.spawn[0], L.spawn[1]], plv: 0, rate: 0, bag: {}, res: keep && keep.res ? keep.res : { r: {}, cur: null }, ach: keep && keep.ach ? keep.ach : {}, q: keep && keep.q ? keep.q : null, cnt: keep && keep.cnt ? keep.cnt : {}, achInit: keep ? keep.achInit : 1, hist: [], recBase: keep ? keep.recBase || 0 : 0, ctr: { offers: [], cur: null, done: 0, offT: 0, rt: {} }, lager: [],
     z: ZN.map((zn, i) => ({ u: i === 0 ? 1 : 0, lv: { o1: 1 }, paid: {}, hop: [0, 0, 0, 0, 0, 0], inA: 0, inP: 0, outA: 0, outP: 0, dk: {}, dkA: 0, cash: 0, bunk: 0 })),
   });
@@ -153,11 +153,11 @@
   const mineT = () => 0.42 / (1 + 0.15 * U('mine')) / (1 + 0.1 * rs('b_pick'));
   // 3.4 (Dev): Granitwerk AG drückt zeitweise die Preise (GWD = Restzeit), aufgekauft gibt es +15 %; Ruhm-Bonus aus dem Prestige-Laden
   let GWD = 0; const pk = (k) => (NEW && S.perk ? S.perk[k] | 0 : 0), gwM = () => (GWD > 0 ? 0.88 : 1) * (NEW && S.gw && S.gw.own ? 1.15 : 1) * (1 + 0.05 * pk('inc'));
-  // Aktien-Bonus (seit 13.12. logarithmisch gebremst, vorher +10 % je Aktie ohne Grenze)
-  const aktM = (a = S.aktien) => 1 + 2 * (1 + 0.1 * rs('w_akt')) * Math.log2(1 + Math.max(0, a) / 10), xf = (v) => '×' + v.toFixed(v < 10 ? 2 : 1).replace('.', ',');
+  // Aktien-Bonus: bis 20 Aktien je +10 %, danach mit der Wurzel (seit 14.12.; vorher kurz logarithmisch, ganz früher +10 % ohne Grenze)
+  const aktF = (a, w) => 1 + (1 + 0.1 * w) * (0.1 * Math.min(Math.max(0, a), 20) + 0.6 * Math.sqrt(Math.max(0, a - 20))), aktM = (a = S.aktien) => aktF(a, rs('w_akt')), xf = (v) => '×' + v.toFixed(v < 10 ? 2 : 1).replace('.', ',');
   const priceM = () => gwM() * (1 + 0.1 * U('price')) * aktM() * (1 + 0.05 * rs('w_price')) * goldM();
   const upCost = (u) => Math.round(u.base * Math.pow(u.g, U(u.k)));
-  const aktTotal = () => Math.floor(Math.sqrt(S.life / 2e6));
+  const aktTotal = () => Math.floor(Math.sqrt(Math.max(0, S.life - (S.aktBase || 0)) / 2e6)); // Aktien zählen nur den Verdienst seit dem Aktien-Reset (14.12.)
   const fmt = (n) => {
     n = Math.floor(n); if (n < 1000) return String(n);
     const u = ['K', 'Mio', 'Mrd', 'Bio', 'Brd', 'Trio', 'Trd', 'Quad', 'Qrd', 'Quin', 'Qird', 'Sext', 'Sxd', 'Sept', 'Spd', 'Okt', 'Ord', 'Non', 'Nrd', 'Dez']; let i = -1; while (n >= 1000 && i < u.length - 1) { n /= 1000; i++; }
@@ -2383,7 +2383,7 @@
     on('dvOff', () => { closePanel(); const r = S.rate; S.rate = Math.max(S.rate, 20); offline(Date.now() - 3 * 3600e3, true); S.rate = r; });
     on('dvReset', () => { if (!confirm('Test-Spielstand löschen?')) return; reloading = true; try { localStorage.removeItem(KEY.dev); } catch (e) {} location.reload(); });
   }
-  function doIpo(reset) { const keep = { reset, gw: S.gw, perk: S.perk, ruhm: (S.ruhm | 0) + (NEW && !reset ? 1 + Math.floor(Math.sqrt(Math.max(0, aktTotal() - S.aktien))) : 0), life: S.life, aktien: reset ? S.aktien : Math.max(S.aktien, aktTotal()), up: S.up, ipo: S.ipo, tips: S.tips, res: S.res, recBase: S.recBase, ach: S.ach, q: S.q, cnt: S.cnt, achInit: S.achInit }; if (!reset) xp(60); S = fresh(keep); P.lv = 0; P.x = L.spawn[0]; P.z = L.spawn[1]; for (const r of R) { r.belt = []; r.rut = []; r.lore.load = {}; r.lore.cr = []; r.dq = []; for (const k in r.mach) if (r.mach[k].a) r.mach[k].a.n = 0; } CR[0] = []; CR[1] = []; CR[2] = []; LIFT.q = []; LIFT.up = []; FLYC.length = 0; MAIL.length = 0; CTR.rack[0] = []; CTR.rack[1] = []; CTR.carry.length = 0; CTR.slide.length = 0; for (const f of LG2.fl) f.load = null; for (const k in PAYP) PAYP[k].acc = 0; saveLocal(); saveCloud(); reloading = true; location.reload(); }
+  function doIpo(reset) { const keep = { reset, gw: S.gw, perk: S.perk, ruhm: (S.ruhm | 0) + (NEW && !reset ? 1 + Math.floor(Math.sqrt(Math.max(0, aktTotal() - S.aktien))) : 0), aktBase: S.aktBase || 0, life: S.life, aktien: reset ? S.aktien : Math.max(S.aktien, aktTotal()), up: S.up, ipo: S.ipo, tips: S.tips, res: S.res, recBase: S.recBase, ach: S.ach, q: S.q, cnt: S.cnt, achInit: S.achInit }; if (!reset) xp(60); S = fresh(keep); P.lv = 0; P.x = L.spawn[0]; P.z = L.spawn[1]; for (const r of R) { r.belt = []; r.rut = []; r.lore.load = {}; r.lore.cr = []; r.dq = []; for (const k in r.mach) if (r.mach[k].a) r.mach[k].a.n = 0; } CR[0] = []; CR[1] = []; CR[2] = []; LIFT.q = []; LIFT.up = []; FLYC.length = 0; MAIL.length = 0; CTR.rack[0] = []; CTR.rack[1] = []; CTR.carry.length = 0; CTR.slide.length = 0; for (const f of LG2.fl) f.load = null; for (const k in PAYP) PAYP[k].acc = 0; saveLocal(); saveCloud(); reloading = true; location.reload(); }
 
   // ---------- Speichern ----------
   function snapshot() {
@@ -2432,7 +2432,8 @@
       if ((z.lv[k] | 0) >= mx && z.paid[sl.k] > 0) { fix += z.paid[sl.k]; delete z.paid[sl.k]; } } });
     if (fix > 0) { base.money += fix; pendingToast = 'Fehler behoben – ' + fmt(fix) + ' zurückerstattet'; }
     { let back = 0; base.z.forEach((z, i) => { const l = z.lv.sp | 0; for (let n = 1; n <= l; n++) back += 700 * ZN[i].F * Math.pow(3, n - 1); back += z.paid.sp || 0; delete z.lv.sp; delete z.paid.sp; delete z.sp; });
-      if (!base.aktBal && base.aktien > 10) { const w = (base.res.r || {}).w_akt | 0, ol = 1 + (0.1 + 0.01 * w) * base.aktien, nw = 1 + 2 * (1 + 0.1 * w) * Math.log2(1 + base.aktien / 10), f = Math.min(1, nw / ol);
+      if (!sv.aktR1) { if ((base.aktien | 0) > 0) pendingToast = 'Alle Aktien wurden zurückgesetzt (du hattest ' + base.aktien + '). Geld und Spielstand bleiben – neue Aktien gibt es beim nächsten Börsengang für den Verdienst ab jetzt.'; base.aktien = 0; base.aktBase = +base.life || 0; base.aktR1 = 1; base.aktBal = 1; }
+      if (!base.aktBal && base.aktien > 10) { const w = (base.res.r || {}).w_akt | 0, ol = 1 + (0.1 + 0.01 * w) * base.aktien, nw = aktF(base.aktien, w), f = Math.min(1, nw / ol);
         // Rekord im gleichen Verhältnis kürzen wie die Bestenliste auf dem Server
         if (f < 1) base.recF = f;
         pendingToast = 'Der Aktien-Bonus wurde neu ausbalanciert: jetzt ' + xf(nw) + ' statt ' + xf(ol) + (f < 1 ? '. Dein Rekord wurde im gleichen Verhältnis angepasst.' : '.'); } base.aktBal = 1;
