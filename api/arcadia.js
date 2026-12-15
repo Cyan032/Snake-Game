@@ -201,7 +201,8 @@ module.exports = async (req, res) => {
       }
       return send(400, { error: 'Unbekannte Aktion.' });
     }
-    if (await limited('rl:' + ip(req), 60, 60)) return send(429, { error: 'Zu viele Anfragen, kurz warten.' });
+    // Koop-Firma: eigene (höhere) Grenze pro IP, weil zwei Geräte im selben WLAN eine IP teilen und die Live-Verbindung oft abfragt
+    if (/^firm_/.test(action || '') ? await limited('rlfip:' + ip(req), 3000, 60) : await limited('rl:' + ip(req), 60, 60)) return send(429, { error: 'Zu viele Anfragen, kurz warten.' });
 
     if (action === 'register') {
       const name = cleanName(b.name);
@@ -236,7 +237,9 @@ module.exports = async (req, res) => {
     if (action === 'dev') return send(200, { dev: name.toLowerCase() === DEV_NAME });
     // ---------- Erz-Tycoon: Koop-Firma für 2 Spieler, der Spielstand liegt hier ----------
     if (/^firm_/.test(action || '')) {
-      if (await limited('rlfirm:' + uid, 700, 60)) return send(429, { error: 'Zu viele Anfragen, kurz warten.' });
+      // Verbindungs-Abfragen (Ersatzweg, Aufbau) laufen mehrmals pro Sekunde und haben eine eigene, größere Grenze
+      const live = /^firm_(relay_|poll|getoffer)/.test(action);
+      if (await limited((live ? 'rlfirml:' : 'rlfirm:') + uid, live ? 1500 : 400, 60)) return send(429, { error: 'Zu viele Anfragen, kurz warten.' });
       const [fid] = await redis([['HGET', 'ufirm', uid]]), FK = (id) => 'firm:' + id, str = (x, n) => (typeof x === 'string' ? x.slice(0, n) : '');
       const newCode = async (id) => { for (let i = 0; i < 20; i++) { let c = ''; for (let k = 0; k < 5; k++) c += FIRMABC[crypto.randomInt(FIRMABC.length)]; const [ok] = await redis([['SET', 'firmcode:' + c, id, 'NX']]); if (ok) return c; } throw new Error('code'); };
       const info = async (id) => {

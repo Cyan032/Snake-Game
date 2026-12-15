@@ -477,6 +477,7 @@
       if (sl.kind === 'hb' && i === 5) toast('Hochband gebaut – die Kisten der Ebene 2 fahren jetzt über den Kisten-Aufzug und ein eigenes Band zum Bahnhof.');
     }
     const [x, z] = W(i, ...sl.pad); fxBurst(x, z); saveLocal();
+    if (COOP && CO.role === 'host' && CO.mode) coopSend({ k: 'e', i, key: sl.k, lv: sl.kind === 'gate' || sl.kind === 'lift' ? 1 : lvOf(i, sl.k) });
   }
   function openGate(i) { const r = R[i]; if (r.gateM) r.gateOpen = true; }
 
@@ -2507,6 +2508,7 @@
   const FLOGO = ['⛏', '💎', '⚙', '⭐', '🔥', '🦅', '⚡', '🏔', '👑', '🐉', '🍀', '🚂'], FCOL = ['#2f7de0', '#e53935', '#43a047', '#ff8f00', '#8e24aa', '#00acc1', '#f2c21a', '#6d4c41', '#ec407a', '#37474f'];
   const CO = { role: '', firm: null, on: false, mode: '', pc: null, dc: null, last: 0, pend: {}, pendN: 0, sendT: 0, snapT: 0, saveT: 0, hbT: 0, other: null, av: null, tag: null, mit: null, relayQ: [], unack: [], dq: 0, gack: 0, relayState: '', busy: false, closed: false, lastSnap: '' };
   const capi = async (d) => { const r = await fetch('/api/arcadia', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...d, code: window.Arcadia && Arcadia.code }) }); const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || 'Fehler ' + r.status); return j; };
+  const ICE = { iceServers: [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302', 'stun:stun2.l.google.com:19302'] }, { urls: 'stun:stun.cloudflare.com:3478' }], iceCandidatePoolSize: 4 };
   const csleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
   function coopFail(msg) { document.body.insertAdjacentHTML('beforeend', `<div style="position:fixed;inset:0;z-index:99;display:grid;place-items:center;background:rgba(10,8,6,.9);color:#fff;font:600 18px Fredoka,sans-serif;text-align:center;padding:20px"><div>${msg}<br><br><a href="/tycoon/" style="color:#ffd27a">Zurück zum eigenen Spielstand</a></div></div>`); }
   async function coopBoot() {
@@ -2536,6 +2538,9 @@
   // Gast: Stand des Hosts übernehmen und fehlende Gebäude nachbauen
   function coopSync(s) {
     if (!s || !Array.isArray(s.z)) return; const prev = S, bag = S.bag; S = s; S.bag = bag; delete S.pos; delete S.plv;
+    CO.hm = s.money; CO.hl = s.life; CO.hr = s.rate; CO.hat = performance.now();
+    // kleine Abweichungen bei Zählern behalten, damit Trichter und Bänder nicht zittern
+    S.z.forEach((z, i) => { const pz = prev.z[i]; if (!pz) return; for (const k of ['inA', 'inP', 'outA', 'outP', 'bunk']) if (Math.abs((z[k] || 0) - (pz[k] || 0)) <= 2) z[k] = pz[k]; if (Array.isArray(pz.hop)) z.hop = z.hop.map((v, k) => (Math.abs(v - (pz.hop[k] || 0)) <= 2 ? pz.hop[k] : v)); });
     // eigene Änderungen, die der Host noch nicht verbucht hat, wieder draufrechnen (sonst würde z. B. ein Feld doppelt gekauft)
     CO.unack = CO.unack.filter((u) => u.q > (s.ack | 0)); for (const u of CO.unack) coopApplyLocal(u.d); coopApplyLocal(CO.pend);
     for (let i = 0; i < NZ; i++) { const z = S.z[i], pz = prev.z[i] || { lv: {} }; if (!z) continue;
@@ -2548,10 +2553,11 @@
   function coopApplyLocal(d) { for (const k in d) { const v = d[k]; if (k === 'm') S.money = Math.max(0, S.money + v); else if (k.startsWith('c.')) { const c = k.slice(2); S.cnt[c] = (S.cnt[c] || 0) + v; } else if (k === 'lg') S.lgSell = v > 0; else if (/\.l\./.test(k)) { const [is, , sub] = k.split('.'), z = S.z[+is]; if (z) z.lv[sub] = Math.max(0, (z.lv[sub] | 0) + v); } else { const [is, f, sub] = k.split('.'), z = S.z[+is]; if (!z) continue; if (f === 'd') z.dk[sub] = Math.max(0, (z.dk[sub] || 0) + v); else if (f === 'p') z.paid[sub] = Math.max(0, (z.paid[sub] || 0) + v); else if (/^h\d$/.test(f)) z.hop[+f[1]] = Math.max(0, z.hop[+f[1]] + v); else z[f] = Math.max(0, (+z[f] || 0) + v); } } }
   // Nachrichten
   function coopMyPos() { const rd = P.ride; return { k: 'p', x: +P.x.toFixed(2), z: +P.z.toFixed(2), lv: P.lv, a: +P.ang.toFixed(2), w: P.walk ? 1 : 0, wk: P.work ? 1 : 0, rv: rd && rd.k !== 'tr' ? { k: rd.k, x: +rd.x.toFixed(2), z: +(rd.k === 'dr' ? L.loreZ : rd.z || 0).toFixed(2), a: +(rd.ang || 0).toFixed(2), v: +(rd.v || 0).toFixed(2), lv: rd.lv || 0 } : null, mit: CO.mit || null, n: (window.Arcadia && Arcadia.name) || 'Kollege' }; }
-  function coopSend(m) { if (CO.mode === 'rtc' && CO.dc && CO.dc.readyState === 'open') { try { CO.dc.send(JSON.stringify(m)); } catch (e) {} } else if (CO.mode === 'relay') { if (CO.role === 'guest') { CO.relayQ.push(JSON.stringify(m)); if (CO.relayQ.length > 40) CO.relayQ.splice(0, CO.relayQ.length - 40); } else { if (m.k === 's') CO.lastSnap = m; else CO.relayP = m; CO.relayState = JSON.stringify({ k: 'b', p: CO.relayP || null, s: CO.lastSnap || null }); } } }
+  function coopSend(m) { if (CO.mode === 'rtc' && CO.dc && CO.dc.readyState === 'open') { try { CO.dc.send(JSON.stringify(m)); } catch (e) {} } else if (CO.mode === 'relay') { if (CO.role === 'guest') { CO.relayQ.push(JSON.stringify(m)); if (CO.relayQ.length > 40) CO.relayQ.splice(0, CO.relayQ.length - 40); } else { if (m.k === 's') CO.lastSnap = m; else if (m.k === 'p') CO.relayP = m; else { const E = CO.relayE || (CO.relayE = []); E.push({ id: (CO.eid = (CO.eid || 0) + 1), m }); if (E.length > 30) E.shift(); } CO.relayState = JSON.stringify({ k: 'b', p: CO.relayP || null, s: CO.lastSnap || null, e: CO.relayE || [] }); } } }
   function coopRecv(m) { CO.last = performance.now();
-    if (m.k === 'b') { if (m.p) coopRecv(m.p); if (m.s && m.s.seq !== CO.seq) { CO.seq = m.s.seq; coopRecv(m.s); } CO.last = performance.now(); return; }
-    if (m.k === 'p') { CO.other = Object.assign(CO.other || { x: m.x, z: m.z }, m, { t: performance.now() }); if (m.rv && !(P.ride && P.ride.k === m.rv.k)) { const v = VEH[m.rv.k]; if (v) { v.x = m.rv.x; v.z = m.rv.z; v.ang = m.rv.a; v.v = m.rv.v; if (v.m) v.m.st.move = Math.abs(m.rv.v) > 0.1 || m.w; } } return; }
+    if (m.k === 'b') { if (m.p) coopRecv(m.p); for (const e of m.e || []) if (e.id > (CO.lastE || 0)) { CO.lastE = e.id; coopRecv(e.m); } if (m.s && m.s.seq !== CO.seq) { CO.seq = m.s.seq; coopRecv(m.s); } CO.last = performance.now(); return; }
+    if (m.k === 'p') { const t = performance.now(); CO.other = Object.assign(CO.other || {}, m, { t }); const B = CO.buf || (CO.buf = []); B.push({ t, x: m.x, z: m.z, a: m.a, rv: m.rv }); while (B.length > 30) B.shift(); return; }
+    if (m.k === 'e' && CO.role === 'guest') { coopBuild(m.i, m.key, m.lv); return; }
     if (m.k === 's' && CO.role === 'guest') { coopSync(m.s); return; }
     if (m.k === 'd' && CO.role === 'host') { if ((m.q | 0) > CO.gack || !m.q) { coopApply(m.d); CO.gack = m.q | 0; } return; }
     if (m.k === 'c' && CO.role === 'host') { if (m.c === 'res') rStart(m.a); else if (m.c === 'ctr') ctrAccept(m.a); else if (m.c === 'ipo') { saveCloud(); doIpo(false); } return; }
@@ -2572,35 +2578,38 @@
     if (now > (CO.hbAt || 0)) { CO.hbAt = now + 10000; capi({ action: 'firm_host' }).then((h) => { CO.firm = h.firm || CO.firm; const me = h.host === 'me'; if ((CO.role === 'host') !== me) { if (me) { toast('Du bist jetzt Host der Firma.'); reloading = true; location.reload(); } else if (CO.role === 'host') { reloading = true; location.reload(); } } }).catch(() => {}); }
     if (CO.role === 'host') coopSave(false);
     if (!CO.mode) return;
-    CO.sendT -= dt; if (CO.sendT <= 0) { CO.sendT = 0.1; coopSend(coopMyPos()); if (CO.role === 'guest' && CO.pendN) { const q = ++CO.dq; coopSend({ k: 'd', d: CO.pend, q }); CO.unack.push({ q, d: CO.pend }); if (CO.unack.length > 200) CO.unack.shift(); CO.pend = {}; CO.pendN = 0; } }
-    if (CO.role === 'host') { CO.snapT -= dt; if (CO.snapT <= 0) { CO.snapT = 1; const s = snapshot(); s.seq = (CO.sq = (CO.sq || 0) + 1); s.ack = CO.gack; coopSend({ k: 's', s, seq: s.seq }); } }
+    if (CO.mode === 'relay' && now > (CO.upAt || 0)) { CO.upAt = now + 30000; coopConnect(true); }
+    if (CO.role === 'guest' && CO.hat) { let own = CO.pend.m || 0; for (const u of CO.unack) own += u.d.m || 0; const ex = Math.max(0, CO.hr || 0) * 0.9 * Math.min(1.2, (now - CO.hat) / 1000); S.money = Math.max(0, CO.hm + own + ex); S.life = CO.hl + ex; }
+    { const c = $('coopBonus'); if (c) { const t = '👥 Koop +25 %' + (CO.mode === 'relay' ? ' · Server' : ''); if (c.textContent !== t) c.textContent = t; } }
+    CO.sendT -= dt; if (CO.sendT <= 0) { CO.sendT = P.walk || P.ride || CO.mit ? 0.05 : 0.25; coopSend(coopMyPos()); if (CO.role === 'guest' && CO.pendN) { const q = ++CO.dq; coopSend({ k: 'd', d: CO.pend, q }); CO.unack.push({ q, d: CO.pend }); if (CO.unack.length > 200) CO.unack.shift(); CO.pend = {}; CO.pendN = 0; } }
+    if (CO.role === 'host') { CO.snapT -= dt; if (CO.snapT <= 0) { CO.snapT = CO.mode === 'rtc' ? 0.5 : 1; const s = snapshot(); s.seq = (CO.sq = (CO.sq || 0) + 1); s.ack = CO.gack; coopSend({ k: 's', s, seq: s.seq }); } }
     if (now - CO.last > 8000) { toast((CO.other && CO.other.n || 'Kollege') + ' ist nicht mehr verbunden.'); coopClose(); CO.other = null; CO.hbAt = 0; setTimeout(coopConnect, 1500); }
   }
   function coopClose() { CO.mode = ''; CO.closed = true; try { CO.dc && CO.dc.close(); } catch (e) {} try { CO.pc && CO.pc.close(); } catch (e) {} CO.dc = CO.pc = null; }
   const waitIce = async (pc) => { if (pc.iceGatheringState === 'complete') return; await Promise.race([new Promise((ok) => pc.addEventListener('icegatheringstatechange', () => pc.iceGatheringState === 'complete' && ok())), csleep(3000)]); };
   function useDc(dc) { CO.dc = dc; dc.onmessage = (e) => { try { coopRecv(JSON.parse(e.data)); } catch (x) {} }; dc.onopen = () => coopUp('rtc'); dc.onclose = () => { if (CO.mode === 'rtc') CO.last = 0; }; }
-  function coopUp(mode) { if (CO.mode) return; CO.mode = mode; CO.last = performance.now(); CO.sendT = 0; CO.snapT = 0; toast('Verbunden mit deinem Kollegen!'); sfx('unlock'); if (mode === 'relay') coopRelayLoop(); }
-  async function coopConnect() {
-    if (!COOP || CO.mode) return; CO.closed = false; const my = ++CO.gen || (CO.gen = 1);
+  function coopUp(mode) { if (CO.mode === 'relay' && mode === 'rtc' && !/relay/.test(location.search)) { CO.mode = 'rtc'; CO.last = performance.now(); toast('Jetzt direkt verbunden – schneller!'); return; } if (CO.mode) return; CO.mode = mode; CO.last = performance.now(); CO.sendT = 0; CO.snapT = 0; toast('Verbunden mit deinem Kollegen!'); sfx('unlock'); if (mode === 'relay') coopRelayLoop(); }
+  async function coopConnect(up) {
+    if (!COOP || (CO.mode && !up)) return; CO.closed = false; const my = ++CO.gen || (CO.gen = 1);
     try {
       if (CO.role === 'host') {
-        const pc = (CO.pc = new RTCPeerConnection({ iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] })); useDc(pc.createDataChannel('tyc', { ordered: true }));
+        const pc = (CO.pc = new RTCPeerConnection(ICE)); useDc(pc.createDataChannel('tyc', { ordered: true }));
         await pc.setLocalDescription(await pc.createOffer()); await waitIce(pc); await capi({ action: 'firm_offer', offer: JSON.stringify(pc.localDescription) });
-        for (;;) { await csleep(2000); if (CO.mode || CO.gen !== my) return; const a = await capi({ action: 'firm_poll' }).catch(() => ({}));
-          if (a.answer) { await pc.setRemoteDescription(JSON.parse(a.answer)); setTimeout(() => { if (!CO.mode && CO.gen === my) coopUp('relay'); }, /relay/.test(location.search) ? 500 : 10000); return; }
-          if ((CO.tick = (CO.tick || 0) + 1) % 30 === 0) { await capi({ action: 'firm_offer', offer: JSON.stringify(pc.localDescription) }).catch(() => {}); } }
+        for (;;) { await csleep(800); if (CO.mode === 'rtc' || CO.gen !== my) return; const a = await capi({ action: 'firm_poll' }).catch(() => ({}));
+          if (a.answer) { await pc.setRemoteDescription(JSON.parse(a.answer)); setTimeout(() => { if (!CO.mode && CO.gen === my) coopUp('relay'); }, /relay/.test(location.search) ? 500 : 6000); return; }
+          if ((CO.tick = (CO.tick || 0) + 1) % 70 === 0) { await capi({ action: 'firm_offer', offer: JSON.stringify(pc.localDescription) }).catch(() => {}); } }
       } else {
-        for (;;) { const o = await capi({ action: 'firm_getoffer' }).catch(() => ({})); if (CO.gen !== my || CO.mode) return; if (o.offer) {
-            const pc = (CO.pc = new RTCPeerConnection({ iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] })); pc.ondatachannel = (e) => useDc(e.channel);
+        for (;;) { const o = await capi({ action: 'firm_getoffer' }).catch(() => ({})); if (CO.gen !== my || CO.mode === 'rtc') return; if (o.offer) {
+            const pc = (CO.pc = new RTCPeerConnection(ICE)); pc.ondatachannel = (e) => useDc(e.channel);
             await pc.setRemoteDescription(JSON.parse(o.offer)); await pc.setLocalDescription(await pc.createAnswer()); await waitIce(pc); await capi({ action: 'firm_answer', answer: JSON.stringify(pc.localDescription) });
-            setTimeout(() => { if (!CO.mode && CO.gen === my) coopUp('relay'); }, /relay/.test(location.search) ? 500 : 10000); return; }
-          await csleep(2500); }
+            setTimeout(() => { if (!CO.mode && CO.gen === my) coopUp('relay'); }, /relay/.test(location.search) ? 500 : 6000); return; }
+          await csleep(800); }
       }
     } catch (e) { setTimeout(coopConnect, 4000); }
   }
   async function coopRelayLoop() {
-    if (CO.dc) { CO.dc.onclose = CO.dc.onmessage = CO.dc.onopen = null; } try { CO.pc && CO.pc.close(); } catch (e) {}
-    while (CO.mode === 'relay') { await csleep(350); if (CO.busy) continue; CO.busy = true;
+    if (CO.dc) { CO.dc.onclose = CO.dc.onmessage = CO.dc.onopen = null; } try { CO.pc && CO.pc.close(); } catch (e) {} CO.dc = CO.pc = null; CO.upAt = performance.now() + 20000;
+    while (CO.mode === 'relay') { await csleep(180); if (CO.busy) continue; CO.busy = true;
       try { if (CO.role === 'host') { const j = await capi({ action: 'firm_relay_host', state: CO.relayState || '' }); (j.cmds || []).forEach((m) => { try { coopRecv(JSON.parse(m)); } catch (e) {} }); }
         else { const cmds = CO.relayQ.splice(0, 30); const j = await capi({ action: 'firm_relay_guest', cmds }); if (j.state) { try { coopRecv(JSON.parse(j.state)); } catch (e) {} } } } catch (e) {}
       CO.busy = false; }
@@ -2610,14 +2619,27 @@
     if (force && navigator.sendBeacon) { try { navigator.sendBeacon('/api/arcadia', new Blob([body], { type: 'application/json' })); return; } catch (e) {} }
     fetch('/api/arcadia', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body, keepalive: body.length < 60000 }).catch(() => {}); }
   // Kollegen-Figur mit blauem Helm und Namensschild
+  // Position des Kollegen 120 ms in der Vergangenheit, zwischen zwei Paketen interpoliert (kurz weitergerechnet, wenn eins fehlt)
+  function coopSample() { const B = CO.buf; if (!B || !B.length) return null; const T = performance.now() - 120; let i = B.length - 1; while (i > 0 && B[i - 1].t > T) i--;
+    const b = B[i], a = B[i - 1] || b; const lerp = (u, v, f) => u + (v - u) * f;
+    if (b.t <= T) { const p = B[B.length - 2] || b, q = B[B.length - 1], dtq = Math.max(16, q.t - p.t), f = Math.min(0.15, (T - q.t) / 1000) * 1000 / dtq; const ex = (u, v) => v + (v - u) * f; return { x: ex(p.x, q.x), z: ex(p.z, q.z), rv: q.rv && p.rv && p.rv.k === q.rv.k ? Object.assign({}, q.rv, { x: ex(p.rv.x, q.rv.x), z: ex(p.rv.z, q.rv.z) }) : q.rv }; }
+    if (Math.hypot(b.x - a.x, b.z - a.z) > 6) return { x: b.x, z: b.z, rv: b.rv };
+    const f = a === b ? 1 : Math.max(0, Math.min(1, (T - a.t) / Math.max(1, b.t - a.t)));
+    return { x: lerp(a.x, b.x, f), z: lerp(a.z, b.z, f), rv: b.rv && a.rv && a.rv.k === b.rv.k ? Object.assign({}, b.rv, { x: lerp(a.rv.x, b.rv.x, f), z: lerp(a.rv.z, b.rv.z, f) }) : b.rv }; }
+  // Gebäude sofort nachbauen (Ereignis vom Host oder Abgleich)
+  function coopBuild(i, k, lv) { const z = S.z[i], sl = slot(i, k); if (!z || !sl || !R[i].built) return;
+    if (sl.kind === 'gate' || sl.kind === 'lift') { if (z.lv.gate) return; z.lv.gate = 1; openGate(i); if (sl.kind === 'gate') { if (S.z[i + 1] && !S.z[i + 1].u) unlockZone(i + 1); } else { if (i === 4) buildLiftHalls(); else buildDeepLift(LVL(i)); if (S.z[i + 1] && !S.z[i + 1].u) unlockZone(i + 1); } return; }
+    if ((z.lv[k] | 0) >= lv) return; z.lv[k] = lv; setMachine(i, k); if (k === 'hb') buildHB(i); }
   function coopRender(dt) {
     if (!COOP) return; const o = CO.other, on = o && CO.mode && performance.now() - o.t < 5000;
     if (!CO.av) { CO.av = M.miner(); scene.add(CO.av.g); const cap = new T3.Mesh(new T3.SphereGeometry(0.27, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), new T3.MeshLambertMaterial({ color: 0x2f7de0 })); CO.capM = cap.material; cap.position.y = 1.2; CO.av.g.add(cap);
       const L2 = labelTex(256, 64, () => {}), sp = new T3.Sprite(new T3.SpriteMaterial({ map: L2.tex, depthTest: false, transparent: true })); sp.scale.set(1.8, 0.45, 1); sp.position.y = 2.05; CO.av.g.add(sp); CO.tag = L2; CO.tagN = ''; }
     const av = CO.av; av.g.visible = !!(on && o.lv === P.lv && !(o.mit && P.ride && P.ride.k === o.mit && false)); if (!av.g.visible) return;
     if (CO.tagN !== o.n) { CO.tagN = o.n; const g = CO.tag.g; g.clearRect(0, 0, 256, 64); g.fillStyle = 'rgba(20,30,60,.75)'; rrect(g, 4, 6, 248, 52, 24); g.fill(); g.fillStyle = '#fff'; g.font = '700 32px Fredoka, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(String(o.n).slice(0, 14), 128, 33); CO.tag.tex.needsUpdate = true; }
+    const smp = coopSample(); if (smp) { o.x = smp.x; o.z = smp.z; if (smp.rv) o.rv = smp.rv; }
+    if (o.rv && !(P.ride && P.ride.k === o.rv.k)) { const v = VEH[o.rv.k]; if (v) { v.x = o.rv.x; v.z = o.rv.z; v.ang = o.rv.a; v.v = o.rv.v; if (v.m) v.m.st.move = Math.abs(o.rv.v) > 0.1 || !!o.w; } }
     const ride = o.rv || (o.mit && VEH[o.mit]) || null, rz = ride ? ((ride.k || o.mit) === 'dr' ? L.loreZ : ride.z) : 0, tx = ride ? ride.x + (o.mit ? ((ride.k || o.mit) === 'dr' ? 0.45 : -0.4) : 0) : o.x, tz = ride ? rz + (o.mit && (ride.k || o.mit) !== 'dr' ? 0.5 : 0) : o.z, p = av.g.position;
-    if (Math.hypot(tx - p.x, tz - p.z) > 6) p.set(tx, 0, tz); else { p.x += (tx - p.x) * Math.min(1, dt * 12); p.z += (tz - p.z) * Math.min(1, dt * 12); }
+    p.x = tx; p.z = tz;
     p.y = ride ? ({ dr: 0.32, fk: 0.22, bo: 0.5 }[ride.k || o.mit] ?? 0.3) : 0; av.g.rotation.y = o.a; TM.animMiner(av, !!o.w && !ride, !!o.wk, dt, false, !!ride);
   }
   // Mitfahren: Fahrzeug, das der Kollege gerade fährt
@@ -2635,8 +2657,9 @@
       $('kCreate').onclick = () => capi({ action: 'firm_create', name: $('kName').value }).then(() => renderKoop(body)).catch(err);
       $('kJoin').onclick = () => capi({ action: 'firm_join', fcode: $('kCode').value }).then(() => renderKoop(body)).catch(err); return; }
     const mem = f.members.map((m) => `<tr><td>${m.on ? '🟢' : '⚪'} ${esc(m.name)}${m.me ? ' (du)' : ''}</td><td>${m.on ? 'online' : 'offline'}</td></tr>`).join('');
+    const conn = COOP ? `<tr><td>Verbindung</td><td>${CO.mode === 'rtc' ? '⚡ direkt' : CO.mode === 'relay' ? '🌐 über Server' : '– (Kollege nicht da)'}</td></tr>` : '';
     body.innerHTML = `<div class="big" style="font-size:26px"><span style="display:inline-grid;place-items:center;width:46px;height:46px;border-radius:50%;background:${FCOL[f.col | 0]};vertical-align:middle">${FLOGO[f.logo | 0]}</span> ${esc(f.name)}</div>
-      <table class="st">${mem}${f.members.length < 2 ? `<tr><td>Einladungs-Code</td><td><b style="font-size:20px;letter-spacing:2px">${esc(f.code)}</b></td></tr>` : ''}</table>
+      <table class="st">${mem}${conn}${f.members.length < 2 ? `<tr><td>Einladungs-Code</td><td><b style="font-size:20px;letter-spacing:2px">${esc(f.code)}</b></td></tr>` : ''}</table>
       ${f.members.length < 2 ? '<p class="note">Gib deinem Kollegen den Code – er gibt ihn bei sich unter „Koop“ ein.</p>' : ''}
       ${COOP ? '<button class="wide" id="kSolo" type="button">Zurück zum eigenen Spielstand</button>' : '<button class="wide" id="kGo" type="button" style="background:#43a047">Zur Firma</button>'}
       <div style="display:flex;gap:6px;margin-top:8px"><input id="kName" maxlength="20" value="${esc(f.name)}" style="flex:1;padding:10px;border-radius:10px;border:1px solid #ccd;font:inherit"><button id="kRen" type="button" style="padding:0 14px;border-radius:10px;border:0;font:inherit">Umbenennen</button></div>
