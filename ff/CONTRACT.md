@@ -1,6 +1,6 @@
 # Factory Flow – Schnittstellen-Vertrag
 
-> **WICHTIG – Nachtrag 1 (Gebiete/Höhlen) am Ende dieser Datei (Abschnitt 11) hat Vorrang vor allen früheren Abschnitten.**
+> **WICHTIG – Nachträge am Ende dieser Datei (Abschnitt 11 und 12) haben Vorrang vor allen früheren Abschnitten; 12 vor 11.**
 
 Gilt für alle Dateien in `ff/`. Wer davon abweichen muss, schreibt es in seinen Bericht.
 Alle Skripte sind klassische Browser-Skripte (kein `import`), die je **ein globales Objekt** setzen:
@@ -275,3 +275,40 @@ Der Nutzer wünscht: große Karte, nicht einfach ein Viereck, für jede Erz-Sort
 - `FFModels.make('lift_top' | 'lift_down' | 'farm')`, `make('lift_top')` mit `st.open` (false → Ruine/verschüttet); `FFModels.item('wheat'|'biofuel')`; Höhlen-Deko `deco('stalagmite'|'crystal'|'lamp'|'cavewall')`; Oberflächen-Deko `deco('tree'|'rock'|'bush'|'grass'|'reed')`; `FFModels.caveEntrance()` = Felshang mit Tunnelöffnung, um `lift_top` herum (3×3 + Hang dahinter).
 - main.js: Gebiets-Leiste (Oberfläche + 4 Höhlen, gesperrte mit Schloss/Preis), Tippen auf einen `lift_top`/`lift_down` → „Hinunterfahren/Hinauffahren“, Freischalten-Knopf im Info-Fenster des Höhleneingangs. HUD zeigt aktuelles Gebiet. Kamera und aktives Gebiet werden mitgespeichert.
 - Speichern: `serialize` enthält `areas: {id: {open}}` und Gebäude mit area.
+
+---
+
+## 12. Nachtrag 2 – Überarbeitung Optik, Gelände, Bohrer (hat Vorrang vor allem davor)
+
+Wünsche des Nutzers (wörtlich zusammengefasst): Berge im Hintergrund als richtige 3D-Modelle, Außenbereich der Höhle besser, Wiese besser, Pfeile auf Laufband-Kurven überarbeiten, fahrende Erze auf dem Band überarbeiten, Pflanzen auf Feldern + Traktoren/Animationen überarbeiten, Erzvorkommen und Ackerflächen **gerade/rechteckig parallel zum Raster**, Bohrer in **1×1, 2×2 und 3×3**, Höhlen etwas größer mit besser verteilten Erzvorkommen, Maschinen **fabrikmäßig** (Nieten, Schrauben, Details, Gelb-Schwarz-Warnteile, **nicht bunt**).
+
+### 12.1 Bohrer in drei Größen (sim.js, models.js, main.js)
+| id | Name | len×wid | out | Kosten $ | Strom MW | max. Förderung | frei ab |
+|---|---|---|---|---|---|---|---|
+| `drill1` | Kleiner Bohrer | 1×1 | `[0,0,0]` | 25 | 1 | 0.2 /s | Start |
+| `drill2` | Bohrer | 2×2 | `[1,0,0]` | 60 | 2 | 0.5 /s | Start |
+| `drill` | Großbohrer | 3×3 | `[2,1,0]` | 150 | 4 | 1.0 /s | Meilenstein 1 |
+- Erzsorte = häufigste Erzsorte unter der Grundfläche; mindestens **1** Erzfeld nötig (`why: 'Kein Erz'`). Förderung = max × (Anzahl Erzfelder dieser Sorte / Felder der Grundfläche). `b.ore` (Erzsorte 1..4) und `b.rate` (Stück/s bei voller Leistung) stehen am Gebäude (für Info-Fenster und Modell).
+- `drill1`, `drill2` werden **hinten** an `TYPES` angehängt (Speicherformat!). `drill` behält seine id.
+- `FFModels.make('drill1' | 'drill2' | 'drill')`; `st.ore` (1..4) darf das Modell nutzen (z. B. Erzbrocken im Trichter in Erzfarbe).
+
+### 12.2 Gelände (sim.js – der Generator; render.js zeichnet nur, was in terr/ore steht)
+- **Erzvorkommen und Ackerflächen sind Rechtecke** (achsparallel), z. B. 4×6 bis 8×12 Felder, gelegentlich zwei überlappende Rechtecke (L-Form). Keine ausgefransten Ränder. Rechtecke liegen vollständig auf bebaubarem Boden.
+- **Höhlen 64×64** (statt 48). Mehrere Kammern, durch breite Gänge (≥ 5 Felder) verbunden; Wände dürfen unregelmäßig sein, aber die Erz-Rechtecke liegen auf freiem Boden. 5–8 Erzvorkommen je Höhle, **über die ganze Höhle verteilt**, Mindestabstand zwischen Vorkommen ~4 Felder, eines nahe am Aufzug.
+- Oberfläche bleibt 96×96. Ackerflächen: 4–6 Rechtecke.
+- **Speicherversion 3.** Alte Stände (v2) werden weiter geladen: Geld, Meilenstein, Freischaltungen, offene Höhlen bleiben; Gebäude, die auf gesperrtem Gelände landen oder nicht mehr passen, werden entfernt und **erstattet**; Bohrer ohne Erz ebenso. Aufzüge/HQ neu gesetzt wie bisher.
+
+### 12.3 Optik-Richtlinie für Modelle (models.js)
+- Stil „Industrie“: gebürsteter Stahl (hell-/mittelgrau), dunkles Gussgrau, Beton, etwas Rost/Patina, **Gelb-Schwarz-Warnstreifen** an Kanten/Klappen/Gefahrenstellen, sichtbare **Nieten und Schrauben**, Bleche mit Fugen, Lüftungsgitter, Rohre, Flansche, Kabelkanäle, Treppen/Geländer, Warnleuchten. **Keine bunten Flächen**: Akzentfarbe je Gebäude nur klein (Schild, Lampe, schmaler Streifen). `ICON` bleibt als Menü-Farbe.
+- Bänder: dunkler Gummi-Belag, Stahlrahmen; Stufen nur durch schmalen Farbstreifen (I gelb, II blau, III rot) unterscheidbar. **Kurven mit echten, dem Bogen folgenden Pfeilen** (Textur/UV entlang des Bogens), Lauf-Richtung und Tempo passend.
+- Items: Erze als unregelmäßige Brocken mit Glanz-/Kristallpunkten in Erzfarbe; Barren, Platten usw. metallisch.
+- Farm: echte Pflanzenreihen (Weizen mit Ähren, sichtbare Wachstumsstufen über `st.prog`), kleiner Traktor/Erntemaschine, der/die bei `st.on` die Reihen abfährt.
+- Farben werden **für sRGB-Ausgabe** gewählt (render.js nutzt `outputEncoding = sRGBEncoding`): Material-Farben mit `color.convertSRGBToLinear()` umrechnen bzw. so wählen, dass sie im Spiel richtig aussehen. Die Galerie nutzt dieselbe Einstellung.
+- Leistung: weiterhin geteilte Geometrien/Materialien; Details lieber über zusammengeführte Geometrien (`BufferGeometryUtils` gibt es in r128 nicht global – eigene kleine Merge-Funktion) als über viele Meshes. Ziel ≤ 10 Meshes je Gebäude.
+
+### 12.4 Darstellung (render.js)
+- **Berge** am Rand der Oberfläche: echte 3D-Bergmodelle (prozedural, mehrere Gipfel, Felsflanken, Schnee/hellere Spitzen, Geröll, Wald am Fuß), die nahtlos aus dem gesperrten Rand `terr=4` wachsen – keine Klötzchen. Fels-Gruppen auf der Karte (`terr=3`) als natürliche Felsen.
+- **Höhle**: Wände als zusammenhängende, zerklüftete Felsmasse mit Überhängen/Schichten, Außenbereich (jenseits der Karte) dunkler Fels mit Tiefe statt flacher Kacheln; Höhlenboden mit Geröll/Pfützen-Variation.
+- **Wiese**: mehrere Grüntöne, weiche Flecken, Blumen, instanzierte Grasbüschel (dichter in der Nähe der Kamera bzw. sparsam), Wegspuren; Raster nur dezent.
+- **Fahrende Items**: Positionen zwischen den Sim-Ticks **glätten** (Interpolation zwischen letztem und aktuellem Tick, auch in Kurven), leichte Eigendrehung/Wackeln, kein Springen beim Übergang zwischen Bändern.
+- API bleibt; `st.ore` an `anim` für Bohrer mitgeben (`b.ore`).

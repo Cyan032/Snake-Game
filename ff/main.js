@@ -34,6 +34,7 @@
     bindInput();
     lastSave = performance.now();
     requestAnimationFrame(loop);
+    if (world.refund > 0) { const rf = world.refund; delete world.refund; setTimeout(() => hint('Die Karte wurde neu gestaltet: Gebäude, die nicht mehr passten, wurden abgebaut und mit $' + fmt(rf) + ' erstattet.', false, 9000), 1500); }
     if (DEBUG) setupDebug();
   }
 
@@ -83,6 +84,15 @@
   function unlockMs(id) { for (let i = 0; i < S.MILESTONES.length; i++) if ((S.MILESTONES[i].unlock || []).includes(id)) return i; return -1; }
   const accent = (t) => (M.ICON && M.ICON[t]) || ({ logistik: '#e0a030', abbau: '#c0703a', fertigung: '#4f8fd0', strom: '#e0c030', handel: '#4caf50' })[(S.BUILD[t] || {}).cat] || '#8a7a6a';
 
+  // Bohrer: drei Größen, Förderung je Anteil der Erzfelder
+  const isDrill = (t) => t === 'drill' || t === 'drill1' || t === 'drill2';
+  const drillMax = (t) => (S.BUILD[t] && S.BUILD[t].rate) || ({ drill1: 0.2, drill2: 0.5, drill: 1 })[t] || 0.5;
+  function oreUnder(a, x0, y0, w, h) {
+    const cnt = [0, 0, 0, 0, 0];
+    for (let y = y0; y < y0 + h; y++) for (let x = x0; x < x0 + w; x++) if (x >= 0 && y >= 0 && x < a.W && y < a.H) cnt[a.ore[y * a.W + x] || 0]++;
+    let kind = 0; for (let k = 1; k < 5; k++) if (cnt[k] > (cnt[kind] || 0) || (!kind && cnt[k])) kind = k;
+    return { kind, n: kind ? cnt[kind] : 0, total: w * h };
+  }
   // Stromnetz grob nachrechnen, nur für den Bau-Hinweis „Kein Strom hier“
   const NODE_R = { pole: 6, plant: 6, hq: 8, lift_top: 6, lift_down: 6 };
   let powCache = { ver: -1, live: null };
@@ -113,6 +123,8 @@
     merger: P('M15 10h7v4h-7z') + P('M15 11 10 5 7 7l5 5zM6 11h9v2H6zM15 13l-5 6-3-2 5-5z'),
     storage: P('M3 8l9-4 9 4v11H3z') + P('M7 12h10v2H7zM7 16h10v2H7z', 'rgba(0,0,0,.35)'),
     drill: P('M8 2h8v4H8z') + P('M7 7h10l-5 15z'),
+    drill1: P('M10 4h4v3h-4z') + P('M9 9h6l-3 11z'),
+    drill2: P('M7 3h10v3H7z') + P('M7 8h10l-5 13z') + P('M4 18h3v3H4zM17 18h3v3h-3z'),
     farm: P('M11 3h2v18h-2z') + P('M12 6c-3-2-5-1-6 1 2 1 4 1 6-1zM12 10c3-2 5-1 6 1-2 1-4 1-6-1zM12 14c-3-2-5-1-6 1 2 1 4 1 6-1z'),
     smelter: P('M12 2c4 5 6 8 6 12a6 6 0 0 1-12 0c0-3 2-5 3-7 1 2 2 3 3 3 0-3-1-5 0-8z'),
     press: P('M4 3h16v4H4zM10 7h4v5h-4z') + P('M6 12h12v3H6zM3 18h18v3H3z'),
@@ -359,12 +371,12 @@
     else {
       txt = '$' + fmt(total);
       const a = AR();
-      if (a && (t === 'drill' || t === 'farm')) {
+      if (a && isDrill(t)) {
+        const o = oreUnder(a, p0.x, p0.y, p0.w, p0.h);
+        if (o.kind) txt += ' · ' + S.ITEMS[S.ORE[o.kind]].name + ' ' + o.n + '/' + o.total + ' · ' + fmtR(drillMax(t) * 60 * o.n / o.total) + '/min';
+      } else if (a && t === 'farm') {
         const cx = p0.x + Math.floor(p0.w / 2), cy = p0.y + Math.floor(p0.h / 2);
-        if (cx >= 0 && cy >= 0 && cx < a.W && cy < a.H) {
-          if (t === 'drill') { const o = a.ore[cy * a.W + cx]; if (o) txt += ' · ' + S.ITEMS[S.ORE[o]].name; }
-          else if (a.terr && a.terr[cy * a.W + cx] === 1) txt += ' · Ackerboden';
-        }
+        if (cx >= 0 && cy >= 0 && cx < a.W && cy < a.H && a.terr && a.terr[cy * a.W + cx] === 1) txt += ' · Ackerboden';
       }
     }
     tag.textContent = txt;
@@ -464,7 +476,7 @@
     if (b.outb && b.outb.n >= 10) return ['wait', 'Ausgang voll – Band anschließen'];
     if (['smelter', 'press', 'assembler', 'plant'].includes(b.type)) { const is = inputStatus(b); if (is) return is; }
     if (['smelter', 'press', 'assembler'].includes(b.type) && !b.recipe) return ['wait', b.type === 'smelter' ? 'Wartet auf Erz' : 'Kein Rezept gewählt'];
-    if (b.type === 'drill' || b.type === 'farm') return ['wait', 'Gestaut'];
+    if (isDrill(b.type) || b.type === 'farm') return ['wait', 'Gestaut'];
     if (b.type === 'plant') return ['wait', 'Braucht Kohle oder Bio-Briketts'];
     return ['wait', 'Hat Strom · wartet auf Zutaten'];
   }
@@ -503,16 +515,16 @@
     } else {
       h += `<div class="row"><span class="st" data-k="st"></span></div>`;
       if (isBelt(b.type)) h += `<p class="muted">Tempo ${({ 1: '0,6', 2: '1,2', 3: '2,4' })[b.tier || b.type.slice(-1)]} Felder/s · trägt bis zu 3 Teile</p><div class="row"><span class="g">Auf dem Band</span><b data-k="items"></b></div>`;
-      if (b.type === 'drill') { const a = AR(); const cx = b.x + 1, cy = b.y + 1; const o = a ? a.ore[cy * a.W + cx] : 0; h += `<p class="muted">Fördert ${o ? sw(S.ORE[o]) + iname(S.ORE[o]) : '–'} · 30 pro Minute bei vollem Strom</p>`; }
+      if (isDrill(b.type)) { const a = AR(); const u = a ? oreUnder(a, b.x, b.y, b.w, b.h) : { kind: 0, n: 0, total: 1 }; const o = b.ore || u.kind; const rate = b.rate != null ? b.rate : drillMax(b.type) * u.n / u.total; h += `<p class="muted">Fördert ${o ? sw(S.ORE[o]) + iname(S.ORE[o]) : '–'} · ${fmtR(rate * 60)} pro Minute bei vollem Strom (${u.n} von ${u.total} Feldern auf Erz)</p>`; }
       if (b.type === 'farm') h += `<p class="muted">Erntet ${sw('wheat')}Weizen · 15 pro Minute bei vollem Strom</p>`;
       if (b.type === 'sell') h += `<p class="muted">Verkauft alles, was hineinläuft, zum vollen Preis.</p>`;
       if (b.type === 'storage') h += `<p class="muted">Hält eine Sorte, bis zu 300 Stück, und gibt sie vorn weiter.</p>`;
       if (b.type === 'plant') h += `<p class="muted">Liefert 30 MW, solange es Kohle (1 je 5 s) oder Bio-Briketts (1 je 10 s) hat.</p>`;
       if (b.type === 'pole') h += `<p class="muted">Versorgt Maschinen im Umkreis von 6 Feldern und verbindet sich mit Masten bis 12 Felder entfernt.</p>`;
       if (def.power > 0) h += `<div class="row"><span class="g">Strombedarf</span><b>${def.power} MW</b></div>`;
-      if (machine || b.type === 'plant' || b.type === 'storage' || b.type === 'drill' || b.type === 'farm') h += `<div class="sec"><h4>Puffer</h4><div data-k="buf"></div></div>`;
+      if (machine || b.type === 'plant' || b.type === 'storage' || isDrill(b.type) || b.type === 'farm') h += `<div class="sec"><h4>Puffer</h4><div data-k="buf"></div></div>`;
       if (b.type === 'plant') h += `<div class="row"><span class="g">Brennstoff</span><span class="pbar" style="max-width:150px"><i data-k="prog"></i></span></div>`;
-      if (machine || b.type === 'drill' || b.type === 'farm') h += `<div class="row"><span class="g">Fortschritt</span><span class="pbar g" style="max-width:150px"><i data-k="prog"></i></span></div>`;
+      if (machine || isDrill(b.type) || b.type === 'farm') h += `<div class="row"><span class="g">Fortschritt</span><span class="pbar g" style="max-width:150px"><i data-k="prog"></i></span></div>`;
       if (machine) {
         const rs = S.recipesFor(world, b.type);
         h += `<div class="sec"><h4>Rezept</h4>` + (rs.length ? rs.map((rc) => `<button class="rc${b.recipe === rc.id ? ' on' : ''}" type="button" data-rc="${rc.id}"><span class="rn">${esc(rc.name)}</span><span class="rf">${recipeLine(rc)}</span></button>`).join('') : '<p class="muted">Noch keine Rezepte freigeschaltet.</p>');
@@ -715,9 +727,9 @@
     const made = (it) => (world.stats && world.stats.made && world.stats.made[it]) || 0;
     if (world.ms >= 2) return null;
     if (world.msReady) return [7, 'Meilenstein erfüllt! Tippe oben auf den Meilenstein und dann auf „Abschließen“.'];
-    if (!has('drill', 'c_iron')) {
+    if (!['drill', 'drill1', 'drill2'].some((t) => has(t, 'c_iron'))) {
       if (area !== 'c_iron') return [1, 'Erz gibt es nur in Höhlen. Tippe links auf die Eisenhöhle (oder auf ihren Höhleneingang) und fahre hinunter.'];
-      return [2, 'Wähle unten „Abbau“ → Bohrer und setze ihn mit der Mitte auf ein rotbraunes Eisenerz-Feld.'];
+      return [2, 'Wähle unten „Abbau“ → Bohrer und setze ihn auf ein rotbraunes Eisenerz-Feld. Je mehr Felder unter dem Bohrer Erz sind, desto schneller fördert er.'];
     }
     const lift = world.list.find((b) => b.type === 'lift_down' && b.link === 'c_iron');
     const liftTop = liftTopOf('c_iron');
@@ -731,7 +743,7 @@
       return [4, 'Baue nahe dem Höhleneingang eine Schmelze (Fertigung). Ihr Eingang ist hinten.'];
     }
     if (!made('ingot_iron')) {
-      if (lift && !lift.sat && L.some((b) => b.type === 'drill' && !b.sat)) return [5, 'Der Bohrer hat keinen Strom: Baue Strommasten vom HQ bis zum Höhleneingang – der Aufzug leitet den Strom hinunter.'];
+      if (lift && !lift.sat && L.some((b) => isDrill(b.type) && !b.sat)) return [5, 'Der Bohrer hat keinen Strom: Baue Strommasten vom HQ bis zum Höhleneingang – der Aufzug leitet den Strom hinunter.'];
       return [5, 'Verbinde den Ausgang des Höhleneingangs per Band mit dem Eingang der Schmelze. Fehlt Strom, baue Strommasten (Strom).'];
     }
     const prog = world.msProg && world.msProg.ingot_iron;

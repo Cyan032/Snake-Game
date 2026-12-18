@@ -52,10 +52,11 @@ test('Startwelt: HQ, Geld, Freischaltung, Gebiete', function () {
   assert.strictEqual(w.ms, 1);
   var hq = S.at(w, 'top', 47, 47);
   assert(hq && hq.type === 'hq' && hq.x === 46 && hq.y === 46 && hq.area === 'top');
-  assert(w.unlocked.drill && w.unlocked.r_ingot_iron && !w.unlocked.press && !w.unlocked.farm);
+  assert(w.unlocked.drill1 && w.unlocked.drill2 && !w.unlocked.drill && w.unlocked.r_ingot_iron && !w.unlocked.press && !w.unlocked.farm);
+  assert(S.MILESTONES[1].unlock.indexOf('drill') >= 0);
   assert.strictEqual(S.AREAS.length, 5);
   assert(w.areas.top.open && w.areas.c_iron.open && !w.areas.c_copper.open && !w.areas.c_coal.open);
-  assert.strictEqual(w.areas.top.W, 96); assert.strictEqual(w.areas.c_coal.W, 48);
+  assert.strictEqual(w.areas.top.W, 96); assert.strictEqual(w.areas.c_coal.W, 64); assert.strictEqual(w.areas.c_coal.H, 64);
   assert.strictEqual(w.list.filter(function (b) { return b.type === 'lift_top'; }).length, 4);
   assert.strictEqual(w.list.filter(function (b) { return b.type === 'lift_down'; }).length, 4);
 });
@@ -97,11 +98,11 @@ test('Gelände: deterministisch, zusammenhängend, Erz nur in Höhlen', function
         if (C.ore[i]) {
           assert.strictEqual(C.ore[i], S.AREAS[k].ore);
           assert.strictEqual(C.terr[i], 0);
-          if (Math.hypot(i % 48 + 0.5 - L.x - 1.5, ((i / 48) | 0) + 0.5 - L.y - 1.5) <= 12) near++;
+          if (Math.hypot(i % C.W + 0.5 - L.x - 1.5, ((i / C.W) | 0) + 0.5 - L.y - 1.5) <= 12) near++;
         }
       }
       assert(near >= 12, 'zu wenig Erz nahe Aufzug: ' + near + ' seed ' + seed + ' ' + C.id);
-      for (y = L.y; y < L.y + 3; y++) for (x = L.x; x < L.x + 3; x++) assert.strictEqual(C.terr[y * 48 + x], 0);
+      for (y = L.y; y < L.y + 3; y++) for (x = L.x; x < L.x + 3; x++) assert.strictEqual(C.terr[y * C.W + x], 0);
     }
   }
 });
@@ -121,7 +122,7 @@ function flood(A, sx, sy, maxT) {
 
 test('Durchsatz: Bohrer → Band → Schmelze → Band → Verkauf (~0.5 Barren/s)', function () {
   var w = fresh(1), A = w.areas.top;
-  A.ore[54 * 96 + 37] = 1;
+  for (var oy = 53; oy < 56; oy++) for (var ox = 36; ox < 39; ox++) A.ore[oy * 96 + ox] = 1;
   P(w, 'drill', 36, 53, 0);
   line(w, 'belt1', 39, 54, 3, 0);
   var sm = P(w, 'smelter', 42, 53, 0);
@@ -137,7 +138,8 @@ test('Durchsatz: Bohrer → Band → Schmelze → Band → Verkauf (~0.5 Barren/
   assert(Math.abs((w.earned - e0) - rate * 40 * 3) < 1e-6);
   assert(Math.abs((w.money - m0) - (w.earned - e0)) < 1e-6);
   assert.strictEqual(sold(w, 'ore_iron'), 0);
-  assert.strictEqual(w.power.demand, 7);
+  // Großbohrer (4 MW) fördert 1/s, mehr als die Schmelze (4 MW) schafft → steht zeitweise still
+  assert(w.power.demand === 8 || w.power.demand === 4, 'Bedarf ' + w.power.demand);
 });
 
 test('Bandtempo-Stufen: belt1 < belt2 < belt3, max ~3×Tempo', function () {
@@ -330,10 +332,12 @@ test('canPlace-Gründe', function () {
   var w = S.createWorld(9), T = w.areas.top;
   assert.strictEqual(S.canPlace(w, 'top', 'press', 10, 10, 0).why, 'Gesperrt');
   assert.strictEqual(S.canPlace(w, 'top', 'hq', 10, 10, 0).why, 'Gesperrt');
-  assert.strictEqual(S.canPlace(w, 'top', 'drill', 94, 94, 0).why, 'Außerhalb');
+  assert.strictEqual(S.canPlace(w, 'top', 'drill', 10, 10, 0).why, 'Gesperrt', 'Großbohrer erst ab Meilenstein 1');
+  assert.strictEqual(S.canPlace(w, 'top', 'drill2', 95, 95, 0).why, 'Außerhalb');
   assert.strictEqual(S.canPlace(w, 'top', 'belt1', 1, 1, 0).why, 'Gelände gesperrt');
   assert.strictEqual(S.canPlace(w, 'top', 'belt1', 47, 47, 0).why, 'Kein Platz');
-  assert.strictEqual(S.canPlace(w, 'top', 'drill', 52, 46, 0).why, 'Kein Erz');
+  assert.strictEqual(S.canPlace(w, 'top', 'drill2', 52, 46, 0).why, 'Kein Erz');
+  assert.strictEqual(S.canPlace(w, 'top', 'drill1', 52, 46, 0).why, 'Kein Erz');
   assert.strictEqual(S.canPlace(w, 'c_coal', 'belt1', 10, 10, 0).why, 'Gebiet gesperrt');
   assert.strictEqual(S.canPlace(w, 'nix', 'belt1', 10, 10, 0).why, 'Gebiet gesperrt');
   w.unlocked.farm = true;
@@ -350,12 +354,12 @@ test('canPlace-Gründe', function () {
   // Bohrer in der Eisenhöhle auf Erz
   var C = w.areas.c_iron, spot = null;
   for (var i = 0; i < C.W * C.H && !spot; i++) {
-    var x = i % 48 - 1, y = ((i / 48) | 0) - 1;
-    if (C.ore[i] && S.canPlace(w, 'c_iron', 'drill', x, y, 0).ok) spot = [x, y];
+    var x = i % C.W, y = (i / C.W) | 0;
+    if (C.ore[i] && S.canPlace(w, 'c_iron', 'drill2', x, y, 0).ok) spot = [x, y];
   }
   assert(spot, 'Bohrerplatz in Eisenhöhle');
-  var d = S.place(w, 'c_iron', 'drill', spot[0], spot[1], 0);
-  assert(d && d.area === 'c_iron');
+  var d = S.place(w, 'c_iron', 'drill2', spot[0], spot[1], 0);
+  assert(d && d.area === 'c_iron' && d.ore === 1 && d.rate > 0);
   assert.strictEqual(S.at(w, 'c_iron', spot[0] + 1, spot[1] + 1), d);
   assert.strictEqual(S.at(w, 'top', spot[0] + 1, spot[1] + 1) === d, false);
 });
@@ -392,7 +396,7 @@ test('Höhle → Aufzug → Oberfläche (6/s, Puffer 40, Strom über Aufzug)', f
   var C = w.areas.c_iron, L = C.lift, T = w.areas.top;
   var dn = S.at(w, 'c_iron', L.x + 1, L.y + 1), up = w.blds[dn.pair];
   assert.strictEqual(dn.type, 'lift_down'); assert.strictEqual(up.type, 'lift_top'); assert.strictEqual(up.link, 'c_iron');
-  for (var x = L.x - 5; x < L.x; x++) for (var y = L.y - 1; y <= L.y + 3; y++) C.terr[y * 48 + x] = 0;
+  for (var x = L.x - 5; x < L.x; x++) for (var y = L.y - 1; y <= L.y + 3; y++) C.terr[y * C.W + x] = 0;
   var feed = line(w, 'belt3', L.x - 5, L.y + 1, 5, 0, 'c_iron');
   feed.forEach(function (b) { fill(b, 'ore_iron'); });
   run(w, 1);
@@ -423,8 +427,7 @@ test('Höhle → Aufzug → Oberfläche (6/s, Puffer 40, Strom über Aufzug)', f
   for (i = 0; i < 20; i++) { feed.forEach(function (b) { if (!b.items.length) fill(b, 'ore_iron'); }); run(w, 1); }
   assert.strictEqual(up.q.length, 40);
   // Strom über den Aufzug
-  for (x = L.x + 3; x < L.x + 7; x++) for (y = L.y; y < L.y + 3; y++) C.terr[y * 48 + x] = 0;
-  C.ore[(L.y + 1) * 48 + L.x + 5] = 1;
+  for (x = L.x + 3; x < L.x + 7; x++) for (y = L.y; y < L.y + 3; y++) { C.terr[y * C.W + x] = 0; if (x > L.x + 3) C.ore[y * C.W + x] = 1; }
   var dr = P(w, 'drill', L.x + 4, L.y, 0, 'c_iron');
   run(w, 0.5);
   assert.strictEqual(dr.sat, 0, 'ohne Verbindung zum HQ kein Strom');
@@ -502,7 +505,7 @@ test('Speichern/Laden: gleiches Verhalten, kompakt', function () {
   pl.inb.coal = 5;
   run(w, 13.37);
   var txt = JSON.stringify(S.serialize(w)), o = JSON.parse(txt);
-  assert(o.v === S.SAVE_VERSION && !o.ore && !o.grid && o.areas);
+  assert(o.v === S.SAVE_VERSION && S.SAVE_VERSION === 3 && !o.ore && !o.grid && o.areas);
   var w2 = S.deserialize(o), w3 = S.deserialize(JSON.parse(txt));
   // Test-Erz auf der Oberfläche wird nicht gespeichert (Erz kommt aus seed)
   w2.areas.top.ore[54 * 96 + 37] = 1; w3.areas.top.ore[54 * 96 + 37] = 1;
@@ -522,6 +525,221 @@ test('Speichern/Laden: gleiches Verhalten, kompakt', function () {
   var tot = function (W) { var n = 0; W.list.forEach(function (b) { if (b.items) n += b.items.length; }); return n; };
   assert(Math.abs(tot(w) - tot(w2)) <= 2, 'Items ' + tot(w) + ' vs ' + tot(w2));
   assert.strictEqual(S.deserialize({ v: 999 }), null);
+});
+
+// ---------------------------------------------------------------
+test('Bohrer in drei Größen: Kosten, Rate nach Anteil der Erzfelder, Kein Erz', function () {
+  var w = fresh(20), A = w.areas.top;
+  assert.deepStrictEqual([S.BUILD.drill1.len, S.BUILD.drill1.cost, S.BUILD.drill1.power, S.BUILD.drill1.rate], [1, 25, 1, 0.2]);
+  assert.deepStrictEqual([S.BUILD.drill2.len, S.BUILD.drill2.cost, S.BUILD.drill2.power, S.BUILD.drill2.rate], [2, 60, 2, 0.5]);
+  assert.deepStrictEqual([S.BUILD.drill.len, S.BUILD.drill.cost, S.BUILD.drill.power, S.BUILD.drill.rate], [3, 150, 4, 1]);
+  assert.deepStrictEqual(S.BUILD.drill1.outs, [[0, 0, 0]]);
+  assert.deepStrictEqual(S.BUILD.drill2.outs, [[1, 0, 0]]);
+  function ore(x, y, k) { A.ore[y * 96 + x] = k; }
+  ['drill1', 'drill2', 'drill'].forEach(function (t) { assert.strictEqual(S.canPlace(w, 'top', t, 30, 30, 0).why, 'Kein Erz'); });
+  // drill1 auf einem Erzfeld
+  ore(30, 30, 4);
+  var d1 = P(w, 'drill1', 30, 30, 0);
+  assert(d1.ore === 4 && Math.abs(d1.rate - 0.2) < 1e-12);
+  // drill2: 2× Kupfer, 1× Eisen → Kupfer, 2/4 von 0.5
+  ore(40, 30, 2); ore(41, 31, 2); ore(41, 30, 1);
+  var d2 = P(w, 'drill2', 40, 30, 0);
+  assert(d2.ore === 2 && Math.abs(d2.rate - 0.25) < 1e-12, JSON.stringify([d2.ore, d2.rate]));
+  // drill (3×3): 3 Kohlefelder am Rand, Mitte leer → 1/3
+  ore(50, 30, 3); ore(52, 32, 3); ore(50, 32, 3);
+  var d3 = P(w, 'drill', 50, 30, 0);
+  assert(d3.ore === 3 && Math.abs(d3.rate - 1 / 3) < 1e-12);
+  // Gleichstand → kleinere Erznummer
+  ore(60, 30, 2); ore(61, 30, 1);
+  assert.strictEqual(P(w, 'drill2', 60, 30, 0).ore, 1);
+  // Drehen behält Erz und Rate
+  assert(S.rotate(w, d2.id));
+  assert(d2.ore === 2 && Math.abs(d2.rate - 0.25) < 1e-12);
+  // Förderung messen: volle Felder, Ausgang auf Bänder zum Verkauf
+  var w2 = fresh(21), B = w2.areas.top, x, y;
+  for (y = 20; y < 23; y++) for (x = 10; x < 13; x++) B.ore[y * 96 + x] = 1;
+  for (y = 30; y < 32; y++) for (x = 10; x < 12; x++) B.ore[y * 96 + x] = 2;
+  B.ore[40 * 96 + 10] = 3;
+  P(w2, 'drill', 10, 20, 0); line(w2, 'belt2', 13, 21, 4, 0); P(w2, 'sell', 17, 20, 0);
+  P(w2, 'drill2', 10, 30, 0); line(w2, 'belt1', 12, 30, 4, 0); P(w2, 'sell', 16, 29, 0);
+  P(w2, 'drill1', 10, 40, 0); line(w2, 'belt1', 11, 40, 4, 0); P(w2, 'sell', 15, 39, 0);
+  P(w2, 'pole', 9, 26, 0); P(w2, 'pole', 9, 36, 0); P(w2, 'pole', 9, 45, 0); P(w2, 'pole', 9, 16, 0);
+  P(w2, 'pole', 20, 47, 0); P(w2, 'pole', 31, 47, 0); P(w2, 'pole', 41, 47, 0);
+  run(w2, 20);
+  var s0 = [sold(w2, 'ore_iron'), sold(w2, 'ore_copper'), sold(w2, 'coal')];
+  run(w2, 40);
+  var r = [(sold(w2, 'ore_iron') - s0[0]) / 40, (sold(w2, 'ore_copper') - s0[1]) / 40, (sold(w2, 'coal') - s0[2]) / 40];
+  assert(Math.abs(r[0] - 1) < 0.06 && Math.abs(r[1] - 0.5) < 0.04 && Math.abs(r[2] - 0.2) < 0.03, 'Raten ' + r);
+  assert.strictEqual(w2.power.demand, 7);
+  // Ohne Erz (nachträglich entfernt) fördert ein Bohrer nichts
+  var w3 = fresh(22), Cc = w3.areas.top;
+  Cc.ore[10 * 96 + 10] = 1;
+  var dd = P(w3, 'drill1', 10, 10, 0);
+  Cc.ore[10 * 96 + 10] = 0; w3.ver++;
+  run(w3, 10);
+  assert(dd.rate === 0 && !dd.outb && !w3.stats.made.ore_iron);
+});
+
+// Ecken eines Feld-Bereichs zählen: Rechteck = 4, L-Form = 6
+function corners(set, W, H) {
+  var n = 0;
+  for (var y = -1; y < H; y++) for (var x = -1; x < W; x++) {
+    var a = [[x, y], [x + 1, y], [x, y + 1], [x + 1, y + 1]].map(function (p) { return p[0] >= 0 && p[1] >= 0 && p[0] < W && p[1] < H && set[p[1] * W + p[0]] ? 1 : 0; });
+    var s = a[0] + a[1] + a[2] + a[3];
+    if (s === 1 || s === 3) n++;
+    else if (s === 2 && a[0] === a[3]) n += 2;
+  }
+  return n;
+}
+// Zusammenhangskomponenten (4er-Nachbarschaft) einer Feldmenge
+function comps(A, pred) {
+  var lab = new Int32Array(A.W * A.H), out = [];
+  for (var i = 0; i < A.W * A.H; i++) {
+    if (!pred(i) || lab[i]) continue;
+    var c = { cells: [], set: new Uint8Array(A.W * A.H) }, st = [i];
+    lab[i] = out.length + 1;
+    while (st.length) {
+      var j = st.pop(), x = j % A.W, y = (j / A.W) | 0;
+      c.cells.push(j); c.set[j] = 1;
+      for (var d = 0; d < 4; d++) {
+        var nx = x + S.DIR[d][0], ny = y + S.DIR[d][1], k = ny * A.W + nx;
+        if (nx < 0 || ny < 0 || nx >= A.W || ny >= A.H || lab[k] || !pred(k)) continue;
+        lab[k] = out.length + 1; st.push(k);
+      }
+    }
+    var sx = 0, sy = 0;
+    c.cells.forEach(function (j) { sx += j % A.W + 0.5; sy += ((j / A.W) | 0) + 0.5; });
+    c.cx = sx / c.cells.length; c.cy = sy / c.cells.length;
+    out.push(c);
+  }
+  return { list: out, lab: lab };
+}
+
+test('Gelände: Acker und Erz als Rechtecke, Höhlen 64×64 mit breiten Gängen, Vorkommen verteilt', function () {
+  for (var seed = 1; seed <= 25; seed++) {
+    var w = S.createWorld(seed), T = w.areas.top, i, k;
+    // Acker: 4–6 Felder, Rechteck oder L, auf freiem Boden (keine Sperre daneben, keine Gebäude)
+    var ac = comps(T, function (j) { return T.terr[j] === 1; });
+    assert(ac.list.length >= 4 && ac.list.length <= 6, 'Ackerflächen ' + ac.list.length + ' seed ' + seed);
+    ac.list.forEach(function (c) {
+      var n = corners(c.set, T.W, T.H);
+      assert(n === 4 || n === 6, 'Acker nicht rechteckig (' + n + ' Ecken) seed ' + seed);
+      c.cells.forEach(function (j) {
+        assert(!T.grid[j], 'Gebäude auf Acker');
+        for (var d = 0; d < 4; d++) assert(T.terr[j + S.DIR[d][0] + S.DIR[d][1] * T.W] <= 1, 'Acker grenzt an Sperre');
+      });
+    });
+    var inR = 0;
+    T.rects.forEach(function (r) { assert(r.w >= 3 && r.h >= 3); inR += r.w * r.h; });
+    // rects beschreibt genau den Acker
+    var mark = new Uint8Array(T.W * T.H);
+    T.rects.forEach(function (r) { for (var y = r.y; y < r.y + r.h; y++) for (var x = r.x; x < r.x + r.w; x++) mark[y * T.W + x] = 1; });
+    for (i = 0; i < T.W * T.H; i++) assert.strictEqual(mark[i], T.terr[i] === 1 ? 1 : 0, 'rects ≠ Acker');
+    for (k = 1; k < S.AREAS.length; k++) {
+      var C = w.areas[S.AREAS[k].id], L = C.lift, kind = S.AREAS[k].ore;
+      assert(C.W === 64 && C.H === 64);
+      var oc = comps(C, function (j) { return C.ore[j] > 0; });
+      assert(oc.list.length >= 5 && oc.list.length <= 8, 'Vorkommen ' + oc.list.length + ' seed ' + seed + ' ' + C.id);
+      var quad = {}, nearLift = false;
+      oc.list.forEach(function (c) {
+        var n = corners(c.set, C.W, C.H);
+        assert(n === 4 || n === 6, 'Erz nicht rechteckig (' + n + ') seed ' + seed);
+        assert(c.cells.length >= 16, 'Vorkommen zu klein');
+        quad[(c.cx < 32 ? 0 : 1) + (c.cy < 32 ? 0 : 2)] = 1;
+        c.cells.forEach(function (j) {
+          var x = j % C.W, y = (j / C.W) | 0;
+          assert(C.terr[j] === 0 && C.ore[j] === kind && !C.grid[j]);
+          if (x >= L.x - 6 && x < L.x + 9 && y >= L.y - 6 && y < L.y + 9) nearLift = true;
+          // Abstand ≥ 4 zu anderen Vorkommen
+          for (var dy = -4; dy <= 4; dy++) for (var dx = -4; dx <= 4; dx++) {
+            var xx = x + dx, yy = y + dy;
+            if (xx < 0 || yy < 0 || xx >= C.W || yy >= C.H) continue;
+            var l = oc.lab[yy * C.W + xx];
+            assert(!l || l === oc.lab[j], 'Vorkommen zu nah beieinander seed ' + seed);
+          }
+        });
+      });
+      assert(nearLift, 'kein Vorkommen am Aufzug seed ' + seed + ' ' + C.id);
+      assert(Object.keys(quad).length >= 3, 'Vorkommen nicht verteilt seed ' + seed + ' ' + C.id);
+      // Gänge ≥ 5 breit: ein 5×5-Feld erreicht vom Aufzug aus jedes Vorkommen
+      var ok = new Uint8Array(C.W * C.H), seen = new Uint8Array(C.W * C.H), st = [];
+      for (var y0 = 0; y0 + 5 <= C.H; y0++) for (var x0 = 0; x0 + 5 <= C.W; x0++) {
+        var good = true;
+        for (var yy = y0; yy < y0 + 5 && good; yy++) for (var xx = x0; xx < x0 + 5; xx++) if (C.terr[yy * C.W + xx]) { good = false; break; }
+        ok[y0 * C.W + x0] = good ? 1 : 0;
+        if (good && x0 <= L.x + 2 && x0 + 4 >= L.x && y0 <= L.y + 2 && y0 + 4 >= L.y && !st.length) { st.push(y0 * C.W + x0); seen[y0 * C.W + x0] = 1; }
+      }
+      assert(st.length, 'kein 5×5-Platz am Aufzug');
+      while (st.length) {
+        var q = st.pop(), qx = q % C.W, qy = (q / C.W) | 0;
+        for (var d = 0; d < 4; d++) {
+          var nx = qx + S.DIR[d][0], ny = qy + S.DIR[d][1], nj = ny * C.W + nx;
+          if (nx < 0 || ny < 0 || nx >= C.W || ny >= C.H || seen[nj] || !ok[nj]) continue;
+          seen[nj] = 1; st.push(nj);
+        }
+      }
+      var reach = new Uint8Array(C.W * C.H);
+      for (i = 0; i < C.W * C.H; i++) if (seen[i]) for (var ry = 0; ry < 5; ry++) for (var rx = 0; rx < 5; rx++) reach[i + ry * C.W + rx] = 1;
+      oc.list.forEach(function (c) {
+        assert(c.cells.some(function (j) { return reach[j]; }), 'Vorkommen nicht über breiten Gang erreichbar seed ' + seed + ' ' + C.id);
+      });
+    }
+  }
+});
+
+// Mit der vorherigen sim.js (Speicherversion 2) erzeugt: 2 Großbohrer in der Eisenhöhle, Bänder/Schmelze/Mast oben
+var V2_SAVE = '{"v":2,"seed":4242,"ver":9,"nextId":17,"money":4429,"earned":0,"time":5,"ms":2,"msProg":{},"msReady":0,"unlocked":["belt1","drill","smelter","sell","pole","r_ingot_iron","r_ingot_copper","press","farm","belt2"],"stats":{"sold":[],"made":[]},"areas":{"top":{"open":true},"c_iron":{"open":true},"c_copper":{"open":true},"c_coal":{"open":false},"c_stone":{"open":false}},"b":[[1,12,0,46,46,0],[2,14,0,61,52,2],[3,15,1,29,19,0,0,0,0,0,0,[0,0,0,0,0,1]],[4,14,0,41,68,3],[5,15,2,18,29,0,0,0,0,0,0,[0,0,0,0,0,1]],[6,14,0,19,37,0],[7,15,3,17,21,0,0,0,0,0,0,[0,0,0,0,0,1]],[8,14,0,49,17,1],[9,15,4,19,24,0,0,0,0,0,0,[0,0,0,0,0,1]],[10,6,1,27,3,0],[11,6,1,30,4,0],[12,0,0,44,44,0],[13,0,0,45,44,0],[14,7,0,40,47,0,0,[0,2]],[15,11,0,45,52,0],[16,0,0,45,5,0]]}';
+test('Laden eines v2-Stands: Umstellung auf neues Gelände, Erstattung', function () {
+  var o = JSON.parse(V2_SAVE);
+  // zusätzlich: Band auf gesperrtem Rand und ein Band, das mit dem Mast kollidiert
+  o.b.push([40, 0, 0, 1, 1, 0], [41, 0, 0, 45, 52, 0]);
+  o.nextId = 42;
+  var w = S.deserialize(o);
+  assert(w, 'v2 lädt');
+  assert.strictEqual(w.ms, 2);
+  assert(w.areas.c_copper.open && !w.areas.c_coal.open);
+  assert(w.unlocked.drill1 && w.unlocked.drill2 && w.unlocked.drill && w.unlocked.press && w.unlocked.farm);
+  // feste Gebäude neu gesetzt
+  var hq = w.list.filter(function (b) { return b.type === 'hq'; });
+  assert(hq.length === 1 && hq[0].x === 46 && hq[0].y === 46);
+  ['c_iron', 'c_copper', 'c_coal', 'c_stone'].forEach(function (id) {
+    var dn = w.list.filter(function (b) { return b.type === 'lift_down' && b.area === id; });
+    assert(dn.length === 1 && dn[0].x === w.areas[id].lift.x && dn[0].y === w.areas[id].lift.y);
+    assert.strictEqual(w.blds[dn[0].pair].type, 'lift_top');
+  });
+  assert.strictEqual(w.list.filter(function (b) { return b.type === 'lift_top'; }).length, 4);
+  // eigene Gebäude: übernommen oder erstattet
+  var kept = 0, refund = 0;
+  o.b.forEach(function (a) {
+    var t = S.BUILD[['belt1', 'belt2', 'belt3', 'splitter', 'merger', 'storage', 'drill', 'smelter', 'press', 'assembler', 'plant', 'pole', 'hq', 'sell', 'lift_top', 'lift_down', 'farm'][a[1]]];
+    if (t.fixed) return;
+    var b = w.blds[a[0]];
+    if (b && b.type === t.id && b.x === a[3] && b.y === a[4] && b.r === a[5]) kept++;
+    else refund += t.id === 'drill' ? 50 : t.cost;
+  });
+  assert(w.blds[12] && w.blds[13] && w.blds[15], 'Bänder und Mast am HQ bleiben');
+  assert.deepStrictEqual(w.blds[14].inb, { ore_iron: 2 });
+  assert(!w.blds[40] && !w.blds[41], 'unpassende Bänder entfernt');
+  assert(refund >= 2, 'Erstattung ' + refund);
+  assert.strictEqual(w.refund, refund);
+  assert(Math.abs(w.money - (4429 + refund)) < 1e-9, 'Geld ' + w.money);
+  assert.strictEqual(w.list.length, 9 + kept);
+  // alles Übernommene passt aufs neue Gelände, Raster stimmt
+  w.list.forEach(function (b) {
+    var A = w.areas[b.area];
+    for (var y = b.y; y < b.y + b.h; y++) for (var x = b.x; x < b.x + b.w; x++) {
+      assert(A.terr[y * A.W + x] <= 1, b.type + ' auf gesperrtem Gelände');
+      assert.strictEqual(A.grid[y * A.W + x], b.id);
+    }
+    if (b.type === 'drill' || b.type === 'drill1' || b.type === 'drill2') assert(b.rate > 0);
+  });
+  run(w, 5);
+  var o3 = JSON.parse(JSON.stringify(S.serialize(w)));
+  assert.strictEqual(o3.v, 3);
+  var w3 = S.deserialize(o3);
+  assert.strictEqual(w3.list.length, w.list.length);
+  assert.strictEqual(w3.money, Math.round(w.money * 100) / 100);
+  assert.strictEqual(S.deserialize({ v: 1, b: [] }), null);
 });
 
 test('Leistung: 300 Gebäude und 1500 Items', function () {

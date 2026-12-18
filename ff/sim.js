@@ -1,11 +1,10 @@
-/* Factory Flow – Simulation (reine Logik, kein DOM, kein THREE). Vertrag: ff/CONTRACT.md inkl. Nachtrag 1 */
+/* Factory Flow – Simulation (reine Logik, kein DOM, kein THREE). Vertrag: ff/CONTRACT.md inkl. Nachtrag 1 und 2 */
 var FFSim = (function () {
   'use strict';
 
   var DIR = [[1, 0], [0, 1], [-1, 0], [0, -1]];
-  var GAP = 1 / 3, EPS = 1e-9, SAVE_V = 2;
+  var GAP = 1 / 3, EPS = 1e-9, SAVE_V = 3;
   var MID_SPEED = 12;     // Splitter/Zusammenführer: p pro Sekunde
-  var DRILL_TIME = 2;     // 0.5 Erz/s
   var FARM_TIME = 4;      // 0.25 Weizen/s
   var ST_MAX = 300, PROD_OUT = 10, PLANT_BUF = 10, LIFT_BUF = 40, LIFT_RATE = 6;
   var FUEL = { coal: 5, biofuel: 10 };
@@ -14,10 +13,10 @@ var FFSim = (function () {
   // ---------- Gebiete ----------
   var AREAS = [
     { id: 'top', name: 'Oberfläche', W: 96, H: 96, kind: 'top', ore: 0, unlockMs: 0, unlockCost: 0 },
-    { id: 'c_iron', name: 'Eisenhöhle', W: 48, H: 48, kind: 'cave', ore: 1, unlockMs: 0, unlockCost: 0 },
-    { id: 'c_copper', name: 'Kupferhöhle', W: 48, H: 48, kind: 'cave', ore: 2, unlockMs: 1, unlockCost: 400 },
-    { id: 'c_coal', name: 'Kohlehöhle', W: 48, H: 48, kind: 'cave', ore: 3, unlockMs: 2, unlockCost: 1500 },
-    { id: 'c_stone', name: 'Kalksteinhöhle', W: 48, H: 48, kind: 'cave', ore: 4, unlockMs: 3, unlockCost: 3000 }
+    { id: 'c_iron', name: 'Eisenhöhle', W: 64, H: 64, kind: 'cave', ore: 1, unlockMs: 0, unlockCost: 0 },
+    { id: 'c_copper', name: 'Kupferhöhle', W: 64, H: 64, kind: 'cave', ore: 2, unlockMs: 1, unlockCost: 400 },
+    { id: 'c_coal', name: 'Kohlehöhle', W: 64, H: 64, kind: 'cave', ore: 3, unlockMs: 2, unlockCost: 1500 },
+    { id: 'c_stone', name: 'Kalksteinhöhle', W: 64, H: 64, kind: 'cave', ore: 4, unlockMs: 3, unlockCost: 3000 }
   ];
   var AREA_IDX = {};
   AREAS.forEach(function (a, i) { AREA_IDX[a.id] = i; });
@@ -35,7 +34,7 @@ var FFSim = (function () {
   def('splitter', 'Splitter', 1, 1, 10, 0, [[0, 0, 2]], [[0, 0, 0], [0, 0, 3], [0, 0, 1]], 'logistik', 'Verteilt Items reihum auf bis zu drei Bänder.');
   def('merger', 'Zusammenführer', 1, 1, 10, 0, [[0, 0, 2], [0, 0, 3], [0, 0, 1]], [[0, 0, 0]], 'logistik', 'Führt bis zu drei Bänder reihum zusammen.');
   def('storage', 'Lager', 2, 3, 40, 0, [[0, 1, 2]], [[1, 1, 0]], 'logistik', 'Speichert bis zu 300 Stück einer Sorte und gibt sie vorn weiter.');
-  def('drill', 'Bohrer', 3, 3, 50, 3, [], [[2, 1, 0]], 'abbau', 'Fördert 0,5 Erz/s. Das Mittelfeld muss auf Erz stehen.');
+  def('drill', 'Großbohrer', 3, 3, 150, 4, [], [[2, 1, 0]], 'abbau', 'Fördert bis zu 1 Erz/s (anteilig nach Erzfeldern unter der Fläche).', { rate: 1 });
   def('smelter', 'Schmelze', 3, 3, 60, 4, [[0, 1, 2]], [[2, 1, 0]], 'fertigung', 'Schmilzt Erz zu Barren.');
   def('press', 'Formpresse', 3, 3, 120, 5, [[0, 1, 2]], [[2, 1, 0]], 'fertigung', 'Formt Barren zu Platten, Stangen, Draht und mehr.');
   def('assembler', 'Montagewerk', 3, 3, 300, 8, [[0, 0, 2], [0, 2, 2]], [[2, 1, 0]], 'fertigung', 'Baut aus zwei Zutaten komplexe Teile.');
@@ -46,8 +45,10 @@ var FFSim = (function () {
   def('lift_top', 'Höhleneingang', 3, 3, 0, 0, [], [[2, 1, 0]], null, 'Gibt die aus der Höhle heraufgefahrenen Items aus (Puffer 40).', { range: 6, fixed: true });
   def('lift_down', 'Aufzug', 3, 3, 0, 0, [[0, 1, 2], [1, 0, 3], [1, 2, 1], [2, 1, 0]], [], null, 'Fährt bis zu 6 Items/s an die Oberfläche.', { range: 6, fixed: true });
   def('farm', 'Farm', 3, 3, 80, 2, [], [[2, 1, 0]], 'abbau', 'Erzeugt 0,25 Weizen/s. Das Mittelfeld muss auf Ackerboden stehen.');
+  def('drill1', 'Kleiner Bohrer', 1, 1, 25, 1, [], [[0, 0, 0]], 'abbau', 'Fördert bis zu 0,2 Erz/s. Muss auf einem Erzfeld stehen.', { rate: 0.2 });
+  def('drill2', 'Bohrer', 2, 2, 60, 2, [], [[1, 0, 0]], 'abbau', 'Fördert bis zu 0,5 Erz/s (anteilig nach Erzfeldern unter der Fläche).', { rate: 0.5 });
   // Reihenfolge NUR hinten erweitern (Speicherstand nutzt die Indizes)
-  var TYPES = ['belt1', 'belt2', 'belt3', 'splitter', 'merger', 'storage', 'drill', 'smelter', 'press', 'assembler', 'plant', 'pole', 'hq', 'sell', 'lift_top', 'lift_down', 'farm'];
+  var TYPES = ['belt1', 'belt2', 'belt3', 'splitter', 'merger', 'storage', 'drill', 'smelter', 'press', 'assembler', 'plant', 'pole', 'hq', 'sell', 'lift_top', 'lift_down', 'farm', 'drill1', 'drill2'];
 
   // ---------- Items ----------
   var ITEMS = {};
@@ -96,8 +97,8 @@ var FFSim = (function () {
 
   // ---------- Meilensteine ----------
   var MILESTONES = [
-    { name: 'Grundausstattung', desc: 'Bohrer, Schmelze und Bänder stehen bereit.', need: {}, reward: 0, unlock: ['belt1', 'drill', 'smelter', 'sell', 'pole', 'r_ingot_iron', 'r_ingot_copper'] },
-    { name: 'Erste Barren', desc: 'Liefere Eisenbarren ans Hauptquartier.', need: { ingot_iron: 30 }, reward: 300, unlock: ['press', 'splitter', 'merger', 'farm', 'r_plate', 'r_rod'] },
+    { name: 'Grundausstattung', desc: 'Bohrer, Schmelze und Bänder stehen bereit.', need: {}, reward: 0, unlock: ['belt1', 'drill1', 'drill2', 'smelter', 'sell', 'pole', 'r_ingot_iron', 'r_ingot_copper'] },
+    { name: 'Erste Barren', desc: 'Liefere Eisenbarren ans Hauptquartier.', need: { ingot_iron: 30 }, reward: 300, unlock: ['drill', 'press', 'splitter', 'merger', 'farm', 'r_plate', 'r_rod'] },
     { name: 'Kupferzeit', desc: 'Kupferbarren, Eisenplatten und Weizen für den Ausbau.', need: { ingot_copper: 40, plate: 30, wheat: 40 }, reward: 600, unlock: ['storage', 'belt2', 'r_wire', 'r_cable', 'r_screw', 'r_biofuel'] },
     { name: 'Kraftwerk', desc: 'Material für das erste Kraftwerk.', need: { rod: 60, screw: 150, cable: 50 }, reward: 1200, unlock: ['plant', 'r_concrete'] },
     { name: 'Fundament', desc: 'Beton und Platten für größere Hallen.', need: { concrete: 120, plate: 80 }, reward: 2500, unlock: ['assembler', 'belt3', 'r_rplate'] },
@@ -109,7 +110,8 @@ var FFSim = (function () {
   var MACH = { smelter: 1, press: 1, assembler: 1 };
   function isBelt(t) { return t === 'belt1' || t === 'belt2' || t === 'belt3'; }
   function hasItems(t) { return isBelt(t) || t === 'splitter' || t === 'merger'; }
-  function isProd(t) { return t === 'drill' || t === 'farm'; }
+  function isDrill(t) { return t === 'drill' || t === 'drill1' || t === 'drill2'; }
+  function isProd(t) { return isDrill(t) || t === 'farm'; }
   function isNode(t) { return t === 'pole' || t === 'plant' || t === 'hq' || t === 'lift_top' || t === 'lift_down'; }
 
   // ---------- Zufall ----------
@@ -144,6 +146,41 @@ var FFSim = (function () {
       }
     }
     return seen;
+  }
+
+  // ---------- Rechtecke (Ackerflächen, Erzvorkommen) ----------
+  // Zufallsmaß lo..hi (ganzzahlig)
+  function ri(R, lo, hi) { return lo + ((R() * (hi - lo + 1)) | 0); }
+  // Abstand (Lücke in Feldern) zwischen zwei Rechtecken nach Chebyshev
+  function rgap(a, b) {
+    var gx = Math.max(a.x - (b.x + b.w), b.x - (a.x + a.w)), gy = Math.max(a.y - (b.y + b.h), b.y - (a.y + a.h));
+    return Math.max(gx, gy);
+  }
+  // Rechteck oder L-Form (zweites Rechteck an einer Ecke des ersten, länger in einer Achse)
+  function shapeRects(R, x, y, w, h, lp) {
+    var o = [{ x: x, y: y, w: w, h: h }];
+    if (R() >= lp) return o;
+    var alongY = R() < 0.5, left = R() < 0.5, top = R() < 0.5, b;
+    if (alongY && w >= 4) {
+      var bw = ri(R, 3, w - 1), bh = h + ri(R, 3, 5);
+      b = { x: left ? x : x + w - bw, y: top ? y : y + h - bh, w: bw, h: bh };
+    } else if (!alongY && h >= 4) {
+      var bh2 = ri(R, 3, h - 1), bw2 = w + ri(R, 3, 5);
+      b = { x: left ? x : x + w - bw2, y: top ? y : y + h - bh2, w: bw2, h: bh2 };
+    }
+    if (b) o.push(b);
+    return o;
+  }
+  function eachCell(rs, fn) {
+    for (var q = 0; q < rs.length; q++) {
+      var r = rs[q];
+      for (var yy = r.y; yy < r.y + r.h; yy++) for (var xx = r.x; xx < r.x + r.w; xx++) if (fn(xx, yy) === false) return false;
+    }
+    return true;
+  }
+  function farFrom(rs, list, gap) {
+    for (var q = 0; q < rs.length; q++) for (var p = 0; p < list.length; p++) if (rgap(rs[q], list[p]) < gap) return false;
+    return true;
   }
 
   function genTop(A, R) {
@@ -182,13 +219,10 @@ var FFSim = (function () {
       }
     }
     function polar(ang2, d) { return [HX + Math.cos(ang2) * d, HY + Math.sin(ang2) * d]; }
-    var kl = (R() * 4) | 0, kf = (kl + 1 + ((R() * 3) | 0)) % 4, pt;
-    // Ackerboden nah am HQ (garantiert), danach See, Felsen, weitere Felder
-    pt = polar(a0 + Math.PI / 4 + kf * Math.PI / 2, 11 + R() * 2);
-    blob(1, pt[0], pt[1], 3.4);
+    var kl = (R() * 4) | 0, pt;
+    // See und Felsgruppen
     pt = polar(a0 + Math.PI / 4 + kl * Math.PI / 2, 17 + R() * 5);
     blob(2, pt[0], pt[1], 4.2 + R() * 1.5);
-    for (k = 0; k < 4; k++) { pt = polar(R() * 6.283, 13 + R() * 18); blob(1, pt[0], pt[1], 2.5 + R() * 1.5); }
     for (k = 0; k < 10; k++) { pt = polar(R() * 6.283, 11 + R() * 25); blob(3, pt[0], pt[1], 0.9 + R() * 0.9); }
     // Hang hinter jedem Eingang, Fläche und Zufahrt frei
     for (k = 0; k < 4; k++) {
@@ -224,83 +258,174 @@ var FFSim = (function () {
         break;
       }
     }
+    // Ackerflächen: 4–6 Rechtecke (manche L-förmig) auf freiem Boden, eines nah am HQ
+    var rects = [], groups = 0;
+    function fits(rs) {
+      if (!farFrom(rs, rects, 2)) return false;
+      return eachCell(rs, function (xx, yy) {
+        if (xx < 2 || yy < 2 || xx >= W - 2 || yy >= H - 2 || T[yy * W + xx] !== 0 || prot(xx + 0.5, yy + 0.5)) return false;
+        for (var d = 0; d < 4; d++) if (T[(yy + DIR[d][1]) * W + xx + DIR[d][0]] > 1) return false;
+      });
+    }
+    function put(rs) {
+      for (var q = 0; q < rs.length; q++) { rs[q].g = groups; rects.push(rs[q]); }
+      eachCell(rs, function (xx, yy) { T[yy * W + xx] = 1; });
+      groups++;
+    }
+    for (k = 0; k < 400; k++) {
+      var fw0 = ri(R, 4, 6), fh0 = ri(R, 5, 8), fa = R() * 6.283, fd = 9.5 + R() * 4;
+      if (R() < 0.5) { var t0 = fw0; fw0 = fh0; fh0 = t0; }
+      var fr = [{ x: Math.round(HX + Math.cos(fa) * fd - fw0 / 2), y: Math.round(HY + Math.sin(fa) * fd - fh0 / 2), w: fw0, h: fh0 }];
+      if (fits(fr)) { put(fr); break; }
+    }
+    if (!groups) {
+      // Notfall: kleinstes passendes Feld nahe am HQ suchen
+      var sizes = [[4, 4], [3, 3]], best = null, bd = 1e9;
+      for (var si = 0; si < sizes.length && !best; si++) for (y = HQ_Y - 14; y < HQ_Y + 14; y++) for (x = HQ_X - 14; x < HQ_X + 14; x++) {
+        var cand = [{ x: x, y: y, w: sizes[si][0], h: sizes[si][1] }], dd = Math.hypot(x + sizes[si][0] / 2 - HX, y + sizes[si][1] / 2 - HY);
+        if (dd < bd && dd <= 14 && fits(cand)) { best = cand; bd = dd; }
+      }
+      if (best) put(best);
+    }
+    var want = ri(R, 4, 6);
+    for (k = 0; k < 800 && groups < want; k++) {
+      var gw = ri(R, 4, 8), gh = ri(R, 5, 12), ga = R() * 6.283, gd = 12 + R() * 26;
+      if (R() < 0.5) { var t1 = gw; gw = gh; gh = t1; }
+      var gr = shapeRects(R, Math.round(HX + Math.cos(ga) * gd - gw / 2), Math.round(HY + Math.sin(ga) * gd - gh / 2), gw, gh, 0.3);
+      if (fits(gr)) put(gr);
+    }
+    A.rects = rects;
     return ents;
   }
 
   function genCave(A, R, kind) {
-    var W = A.W, H = A.H, T = A.terr, O = A.ore, x, y, i, k;
+    var W = A.W, H = A.H, T = A.terr, O = A.ore, i, k, j;
     T.fill(3);
-    function carve(cx, cy, rad) {
-      for (var yy = Math.max(2, Math.floor(cy - rad - 1)); yy <= Math.min(H - 3, cy + rad + 1); yy++)
-        for (var xx = Math.max(2, Math.floor(cx - rad - 1)); xx <= Math.min(W - 3, cx + rad + 1); xx++) {
+    // Kreis freischlagen; nz > 0 macht den Rand unregelmäßig (nur nach außen)
+    function disk(cx, cy, rad, nz) {
+      for (var yy = Math.max(2, Math.floor(cy - rad - nz - 1)); yy <= Math.min(H - 3, cy + rad + nz + 1); yy++)
+        for (var xx = Math.max(2, Math.floor(cx - rad - nz - 1)); xx <= Math.min(W - 3, cx + rad + nz + 1); xx++) {
           var dx = xx + 0.5 - cx, dy = yy + 0.5 - cy;
-          if (Math.sqrt(dx * dx + dy * dy) <= rad + (R() - 0.5) * 0.6) T[yy * W + xx] = 0;
+          if (dx * dx + dy * dy <= (rad + R() * nz) * (rad + R() * nz)) T[yy * W + xx] = 0;
         }
     }
-    var lx = Math.min(38, Math.max(7, Math.round(24 + (R() - 0.5) * 14 - 1.5)));
-    var ly = Math.min(38, Math.max(7, Math.round(24 + (R() - 0.5) * 14 - 1.5)));
-    var cx = lx + 1.5, cy = ly + 1.5;
+    function box(r, m) {
+      for (var yy = Math.max(2, r.y - m); yy < Math.min(H - 2, r.y + r.h + m); yy++)
+        for (var xx = Math.max(2, r.x - m); xx < Math.min(W - 2, r.x + r.w + m); xx++) T[yy * W + xx] = 0;
+    }
+    // Gang (Breite ≥ 5) von a nach b: erst waagrecht, dann senkrecht oder umgekehrt
+    function tunnel(ax, ay, bx, by) {
+      var hz = R() < 0.5, mx = hz ? bx : ax, my = hz ? ay : by;
+      var seg = [[ax, ay, mx, my], [mx, my, bx, by]];
+      for (var q = 0; q < 2; q++) {
+        var s = seg[q], n = Math.ceil(Math.hypot(s[2] - s[0], s[3] - s[1]) / 0.5);
+        for (var t = 0; t <= n; t++) {
+          var px = s[0] + (s[2] - s[0]) * t / Math.max(1, n), py = s[1] + (s[3] - s[1]) * t / Math.max(1, n);
+          disk(Math.min(W - 6, Math.max(5, px)), Math.min(H - 6, Math.max(5, py)), 3, 0.6);
+        }
+      }
+    }
+    // Kammern auf einem 3×3-Raster mit Versatz, die mittlere trägt den Aufzug
+    var cell = (W - 10) / 3, ch = [], order = [];
+    for (var gy = 0; gy < 3; gy++) for (var gx = 0; gx < 3; gx++) {
+      var c = { x: 5 + cell * (gx + 0.5) + (R() - 0.5) * cell * 0.4, y: 5 + cell * (gy + 0.5) + (R() - 0.5) * cell * 0.4, r: 4.5 + R() * 2.5 };
+      if (gx === 1 && gy === 1) ch.push(c); else order.push(c);
+    }
+    for (k = order.length - 1; k > 0; k--) { j = (R() * (k + 1)) | 0; var tmp = order[k]; order[k] = order[j]; order[j] = tmp; }
+    var drop = (R() * 3) | 0;
+    ch = ch.concat(order.slice(0, order.length - drop));
+    var lx = Math.min(W - 13, Math.max(10, Math.round(ch[0].x - 1.5))), ly = Math.min(H - 13, Math.max(10, Math.round(ch[0].y - 1.5)));
     A.lift = { x: lx, y: ly };
-    carve(cx, cy, 4.3);
-    var pts = [[cx, cy]];
-    for (var br = 0; br < 8; br++) {
-      var s = pts[(R() * pts.length) | 0], px = s[0], py = s[1], ang = R() * Math.PI * 2, steps = 8 + ((R() * 12) | 0);
-      for (var st = 0; st < steps; st++) {
-        ang += (R() - 0.5) * 0.9;
-        var nx = px + Math.cos(ang) * 1.6, ny = py + Math.sin(ang) * 1.6;
-        if (nx < 5 || nx > W - 6) { ang = Math.PI - ang; nx = px + Math.cos(ang) * 1.6; }
-        if (ny < 5 || ny > H - 6) { ang = -ang; ny = py + Math.sin(ang) * 1.6; }
-        px = Math.min(W - 6, Math.max(5, nx)); py = Math.min(H - 6, Math.max(5, ny));
-        carve(px, py, 1.5 + R() * 1.3);
-        if (R() < 0.15) carve(px, py, 2.8 + R() * 1.5);
-        pts.push([px, py]);
+    ch[0].x = lx + 1.5; ch[0].y = ly + 1.5; ch[0].r = Math.max(ch[0].r, 6);
+    for (k = 0; k < ch.length; k++) {
+      c = ch[k];
+      disk(c.x, c.y, c.r, 1.2);
+      for (j = 0; j < 3; j++) {
+        var a = R() * 6.283;
+        disk(c.x + Math.cos(a) * c.r * 0.6, c.y + Math.sin(a) * c.r * 0.6, c.r * 0.55, 1);
       }
     }
-    // Garantierte Erzkammer nah am Aufzug, per Stollen verbunden
-    var a2 = R() * Math.PI * 2, d2 = 8 + R() * 2;
-    var ox = Math.min(W - 7, Math.max(6, cx + Math.cos(a2) * d2)), oy = Math.min(H - 7, Math.max(6, cy + Math.sin(a2) * d2));
-    var n = Math.ceil(Math.hypot(ox - cx, oy - cy) / 0.7);
-    for (k = 0; k <= n; k++) carve(cx + (ox - cx) * k / n, cy + (oy - cy) * k / n, 1.6);
-    carve(ox, oy, 3.5);
-    function nearLift(xx, yy) { return xx >= lx - 1 && xx <= lx + 3 && yy >= ly - 1 && yy <= ly + 3; }
-    function blob(bx, by, rad) {
-      for (var yy = Math.floor(by - rad - 1); yy <= by + rad + 1; yy++) for (var xx = Math.floor(bx - rad - 1); xx <= bx + rad + 1; xx++) {
-        if (xx < 0 || yy < 0 || xx >= W || yy >= H) continue;
-        var j = yy * W + xx;
-        if (T[j] !== 0 || nearLift(xx, yy)) continue;
-        var dx = xx + 0.5 - bx, dy = yy + 0.5 - by;
-        if (Math.sqrt(dx * dx + dy * dy) <= rad + (R() - 0.5) * 1.0) O[j] = kind;
+    // Gänge: Spannbaum (Prim) über die Kammern plus ein zusätzlicher Gang
+    var inT = [true], best, bi, bj, d2, edges = [];
+    for (k = 1; k < ch.length; k++) inT.push(false);
+    for (var e = 1; e < ch.length; e++) {
+      best = 1e9; bi = -1; bj = -1;
+      for (i = 0; i < ch.length; i++) if (inT[i]) for (j = 0; j < ch.length; j++) if (!inT[j]) {
+        d2 = Math.hypot(ch[i].x - ch[j].x, ch[i].y - ch[j].y);
+        if (d2 < best) { best = d2; bi = i; bj = j; }
       }
+      inT[bj] = true;
+      edges.push(bi * 16 + bj, bj * 16 + bi);
+      tunnel(ch[bi].x, ch[bi].y, ch[bj].x, ch[bj].y);
     }
-    function count(bx, by, rad) {
-      var c = 0;
-      for (var j = 0; j < W * H; j++) {
-        var dx = j % W + 0.5 - bx, dy = ((j / W) | 0) + 0.5 - by;
-        if (O[j] && dx * dx + dy * dy <= rad * rad) c++;
+    best = 1e9; bi = -1;
+    for (i = 1; i < ch.length; i++) for (j = i + 1; j < ch.length; j++) {
+      if (edges.indexOf(i * 16 + j) >= 0) continue;
+      d2 = Math.hypot(ch[i].x - ch[j].x, ch[i].y - ch[j].y);
+      if (d2 < best) { best = d2; bi = i; bj = j; }
+    }
+    if (bi > 0) tunnel(ch[bi].x, ch[bi].y, ch[bj].x, ch[bj].y);
+    // Erzvorkommen: 5–8 Rechtecke, Lücke ≥ 4, das erste direkt am Aufzug
+    var liftR = { x: lx, y: ly, w: 3, h: 3 }, rects = [], groups = 0, want = ri(R, 5, 8);
+    function inMap(rs) {
+      for (var q = 0; q < rs.length; q++) if (rs[q].x < 3 || rs[q].y < 3 || rs[q].x + rs[q].w > W - 3 || rs[q].y + rs[q].h > H - 3) return false;
+      return true;
+    }
+    function put(rs, hx, hy) {
+      for (var q = 0; q < rs.length; q++) { rs[q].g = groups; rs[q].ore = kind; rects.push(rs[q]); box(rs[q], 1); }
+      var r0 = rs[0];
+      tunnel(r0.x + r0.w / 2, r0.y + r0.h / 2, hx, hy);
+      groups++;
+    }
+    function tryAt(cx, cy, lp, host) {
+      for (var t = 0; t < 14; t++) {
+        var w0 = ri(R, 4, 7), h0 = ri(R, 5, 9);
+        if (t > 8) { w0 = 4; h0 = 4; }
+        if (R() < 0.5) { var s = w0; w0 = h0; h0 = s; }
+        var rs = shapeRects(R, Math.round(cx + (R() - 0.5) * 4 - w0 / 2), Math.round(cy + (R() - 0.5) * 4 - h0 / 2), w0, h0, lp);
+        if (inMap(rs) && farFrom(rs, rects, 4) && farFrom(rs, [liftR], 2)) { put(rs, host.x, host.y); return true; }
       }
-      return c;
+      return false;
     }
-    var rad = 2.3;
-    for (k = 0; k < 8; k++) { blob(ox, oy, rad); if (count(ox, oy, rad + 1.5) >= 14) break; rad += 0.3; }
-    for (k = 0; k < 6; k++) {
-      for (var t = 0; t < 20; t++) {
-        var q = pts[(R() * pts.length) | 0];
-        if (Math.hypot(q[0] - cx, q[1] - cy) < 8) continue;
-        blob(q[0], q[1], 1.5 + R() * 1.2);
-        break;
+    for (k = 0; k < 40 && !groups; k++) {
+      var dir = DIR[(R() * 4) | 0], w1 = ri(R, 4, 6), h1 = ri(R, 5, 6), gap = 2 + ((R() * 2) | 0);
+      if (dir[0]) { var s1 = w1; w1 = Math.min(w1, h1); h1 = Math.max(s1, h1); } else { var s2 = h1; h1 = Math.min(w1, h1); w1 = Math.max(s2, w1); }
+      var fx = dir[0] > 0 ? lx + 3 + gap : dir[0] < 0 ? lx - gap - w1 : lx + 1 - (w1 >> 1) + ri(R, -1, 1);
+      var fy = dir[1] > 0 ? ly + 3 + gap : dir[1] < 0 ? ly - gap - h1 : ly + 1 - (h1 >> 1) + ri(R, -1, 1);
+      var f0 = [{ x: fx, y: fy, w: w1, h: h1 }];
+      if (inMap(f0) && farFrom(f0, [liftR], 2)) put(f0, ch[0].x, ch[0].y);
+    }
+    // Kammern der Reihe nach: immer die, die am weitesten von den bisherigen Vorkommen entfernt ist
+    var rest = ch.slice(1);
+    while (rest.length && groups < want) {
+      var bk = 0, bdist = -1;
+      for (k = 0; k < rest.length; k++) {
+        var md = 1e9;
+        for (j = 0; j < rects.length; j++) md = Math.min(md, Math.hypot(rects[j].x + rects[j].w / 2 - rest[k].x, rects[j].y + rects[j].h / 2 - rest[k].y));
+        if (md > bdist) { bdist = md; bk = k; }
       }
+      tryAt(rest[bk].x, rest[bk].y, 0.2, rest[bk]);
+      rest.splice(bk, 1);
     }
-    // Nicht erreichbare Hohlräume schließen
+    for (k = 0; k < 200 && groups < want; k++) {
+      var px = 6 + R() * (W - 12), py = 6 + R() * (H - 12), near = ch[0], nd = 1e9;
+      for (j = 0; j < ch.length; j++) { d2 = Math.hypot(ch[j].x - px, ch[j].y - py); if (d2 < nd) { nd = d2; near = ch[j]; } }
+      tryAt(px, py, 0, near);
+    }
+    eachCell(rects, function (xx, yy) { T[yy * W + xx] = 0; O[yy * W + xx] = kind; });
+    // Aufzugsfläche frei, Rand Fels, nicht erreichbare Hohlräume schließen
+    for (j = ly; j < ly + 3; j++) for (i = lx; i < lx + 3; i++) T[j * W + i] = 0;
+    for (j = 0; j < H; j++) for (i = 0; i < W; i++) if (i < 2 || j < 2 || i > W - 3 || j > H - 3) T[j * W + i] = 3;
     var seen = flood(A, lx + 1, ly + 1, 0);
     for (i = 0; i < W * H; i++) if (!seen[i]) { T[i] = 3; O[i] = 0; }
-    for (y = 0; y < H; y++) for (x = 0; x < W; x++) if (x < 1 || y < 1 || x > W - 2 || y > H - 2) T[y * W + x] = 3;
+    A.rects = rects;
   }
 
   function genAreas(seed) {
     var areas = {}, ents = null;
     for (var i = 0; i < AREAS.length; i++) {
       var d = AREAS[i], n = d.W * d.H;
-      var A = { id: d.id, name: d.name, kind: d.kind, W: d.W, H: d.H, terr: new Uint8Array(n), ore: new Uint8Array(n), grid: new Int32Array(n), open: d.unlockMs === 0 && d.unlockCost === 0, lift: null };
+      var A = { id: d.id, name: d.name, kind: d.kind, W: d.W, H: d.H, terr: new Uint8Array(n), ore: new Uint8Array(n), grid: new Int32Array(n), open: d.unlockMs === 0 && d.unlockCost === 0, lift: null, rects: [] };
       var R = rng(hash(seed >>> 0, i + 1));
       if (d.kind === 'top') ents = genTop(A, R);
       else genCave(A, R, d.ore);
@@ -313,6 +438,34 @@ var FFSim = (function () {
   function footprint(type, x, y, r) {
     var d = BUILD[type], odd = (((r | 0) % 4) + 4) % 4 & 1;
     return { x: x, y: y, w: odd ? d.wid : d.len, h: odd ? d.len : d.wid };
+  }
+  // Bohrer: häufigste Erzsorte unter der Fläche (bei Gleichstand die kleinere Nummer)
+  var SCAN = { ore: 0, n: 0 };
+  function oreScan(A, x, y, w, h) {
+    var c = [0, 0, 0, 0, 0], k;
+    for (var yy = y; yy < y + h; yy++) for (var xx = x; xx < x + w; xx++) c[A.ore[yy * A.W + xx] || 0]++;
+    SCAN.ore = 0; SCAN.n = 0;
+    for (k = 1; k < 5; k++) if (c[k] > SCAN.n) { SCAN.ore = k; SCAN.n = c[k]; }
+    return SCAN;
+  }
+  function setDrill(b) {
+    var s = oreScan(b._A, b.x, b.y, b.w, b.h);
+    b.ore = s.ore;
+    b.rate = s.n ? BUILD[b.type].rate * s.n / (b.w * b.h) : 0;
+  }
+  // Prüft Gelände, Belegung und Untergrund einer Fläche ('' = passt)
+  function siteWhy(A, type, f, self) {
+    var xx, yy, W = A.W, g;
+    if (f.x < 0 || f.y < 0 || f.x + f.w > W || f.y + f.h > A.H) return 'Außerhalb';
+    for (yy = f.y; yy < f.y + f.h; yy++) for (xx = f.x; xx < f.x + f.w; xx++)
+      if (A.terr[yy * W + xx] > 1) return 'Gelände gesperrt';
+    for (yy = f.y; yy < f.y + f.h; yy++) for (xx = f.x; xx < f.x + f.w; xx++) {
+      g = A.grid[yy * W + xx];
+      if (g && g !== self) return 'Kein Platz';
+    }
+    if (isDrill(type) && !oreScan(A, f.x, f.y, f.w, f.h).n) return 'Kein Erz';
+    if (type === 'farm' && A.terr[(f.y + (f.h >> 1)) * W + f.x + (f.w >> 1)] !== 1) return 'Kein Ackerboden';
+    return '';
   }
   function atA(A, x, y) {
     if (!A || x < 0 || y < 0 || x >= A.W || y >= A.H) return null;
@@ -361,11 +514,13 @@ var FFSim = (function () {
     if (isBelt(type)) { b.shape = 'S'; b.tier = d.tier; b._spd = d.speed; b._src = (b.r + 2) % 4; }
     if (type === 'plant') b.fuel = 0;
     if (type === 'lift_top') b.q = [];
-    b._run = false; b._rr = 0; b._wm = 0; b._wp = 0; b._want = false; b._net = -1; b._ore = 0; b._vs = 0; b._tok = 0; b._fmax = 5;
+    if (isDrill(type)) b.ore = b.rate = 0;
+    b._run = false; b._rr = 0; b._wm = 0; b._wp = 0; b._want = false; b._net = -1; b._vs = 0; b._tok = 0; b._fmax = 5;
     b._tb = []; b._tk = [];
     hide(b, '_A', A);
     hide(b, '_pb', null);
     calcPorts(b);
+    if (isDrill(type)) setDrill(b);
     for (var yy = b.y; yy < b.y + b.h; yy++) for (var xx = b.x; xx < b.x + b.w; xx++) A.grid[yy * A.W + xx] = b.id;
     w.blds[b.id] = b;
     w.list.push(b);
@@ -432,7 +587,7 @@ var FFSim = (function () {
       if (t === 'splitter' || t === 'merger' || t === 'storage' || t === 'lift_top' || t === 'lift_down') c.mid.push(b);
       else if (isProd(t) || MACH[t]) {
         c.mach.push(b);
-        if (t === 'drill') b._ore = b._A.ore[(b.y + (b.h >> 1)) * b._A.W + b.x + (b.w >> 1)];
+        if (isDrill(t)) setDrill(b);
       } else if (t === 'plant') c.plants.push(b);
       if (isNode(t)) c.nodes.push(b);
       if (t === 'hq') c.hq = b;
@@ -682,7 +837,7 @@ var FFSim = (function () {
   }
 
   function wants(b) {
-    if (b.type === 'drill') return b._ore > 0 && (!b.outb || b.outb.n < PROD_OUT);
+    if (b.ore !== undefined) return b.rate > 0 && (!b.outb || b.outb.n < PROD_OUT);
     if (b.type === 'farm') return !b.outb || b.outb.n < PROD_OUT;
     var R = b.recipe ? RECIPES[b.recipe] : null;
     if (!R) return false;
@@ -705,9 +860,9 @@ var FFSim = (function () {
       }
       b._run = true;
     }
-    b.prog += dt * sat / (R ? R.time : (b.type === 'farm' ? FARM_TIME : DRILL_TIME));
+    b.prog += R ? dt * sat / R.time : (b.type === 'farm' ? dt * sat / FARM_TIME : dt * sat * b.rate);
     if (b.prog >= 1 - 1e-9) {
-      var item = R ? R.out[0] : (b.type === 'farm' ? 'wheat' : ORE[b._ore]), n = R ? R.out[1] : 1;
+      var item = R ? R.out[0] : (b.type === 'farm' ? 'wheat' : ORE[b.ore]), n = R ? R.out[1] : 1;
       if (!b.outb) b.outb = { item: item, n: 0 };
       b.outb.n += n;
       w.stats.made[item] = (w.stats.made[item] || 0) + n;
@@ -777,15 +932,8 @@ var FFSim = (function () {
     if (!d || d.fixed || !w.unlocked[type]) return { ok: false, why: 'Gesperrt' };
     var A = w.areas[area];
     if (!A || !A.open) return { ok: false, why: 'Gebiet gesperrt' };
-    var f = footprint(type, x, y, r), xx, yy, W = A.W;
-    if (f.x < 0 || f.y < 0 || f.x + f.w > W || f.y + f.h > A.H) return { ok: false, why: 'Außerhalb' };
-    for (yy = f.y; yy < f.y + f.h; yy++) for (xx = f.x; xx < f.x + f.w; xx++)
-      if (A.terr[yy * W + xx] > 1) return { ok: false, why: 'Gelände gesperrt' };
-    for (yy = f.y; yy < f.y + f.h; yy++) for (xx = f.x; xx < f.x + f.w; xx++)
-      if (A.grid[yy * W + xx]) return { ok: false, why: 'Kein Platz' };
-    var ci = (f.y + (f.h >> 1)) * W + f.x + (f.w >> 1);
-    if (type === 'drill' && !A.ore[ci]) return { ok: false, why: 'Kein Erz' };
-    if (type === 'farm' && A.terr[ci] !== 1) return { ok: false, why: 'Kein Ackerboden' };
+    var why = siteWhy(A, type, footprint(type, x, y, r), 0);
+    if (why) return { ok: false, why: why };
     if (w.money < d.cost) return { ok: false, why: 'Zu teuer' };
     return { ok: true, why: '' };
   }
@@ -817,19 +965,13 @@ var FFSim = (function () {
     var b = w.blds[id];
     if (!b || BUILD[b.type].fixed) return false;
     var A = b._A, W = A.W, nr = (b.r + 1) % 4, f = footprint(b.type, b.x, b.y, nr), xx, yy;
-    if (f.x < 0 || f.y < 0 || f.x + f.w > W || f.y + f.h > A.H) return false;
-    for (yy = f.y; yy < f.y + f.h; yy++) for (xx = f.x; xx < f.x + f.w; xx++) {
-      var g = A.grid[yy * W + xx];
-      if ((g && g !== b.id) || A.terr[yy * W + xx] > 1) return false;
-    }
-    var ci = (f.y + (f.h >> 1)) * W + f.x + (f.w >> 1);
-    if (b.type === 'drill' && !A.ore[ci]) return false;
-    if (b.type === 'farm' && A.terr[ci] !== 1) return false;
+    if (siteWhy(A, b.type, f, b.id)) return false;
     var ox = b.x, oy = b.y, ow = b.w, oh = b.h;
     for (yy = b.y; yy < b.y + b.h; yy++) for (xx = b.x; xx < b.x + b.w; xx++) A.grid[yy * W + xx] = 0;
     b.r = nr; b.w = f.w; b.h = f.h;
     for (yy = b.y; yy < b.y + b.h; yy++) for (xx = b.x; xx < b.x + b.w; xx++) A.grid[yy * W + xx] = b.id;
     calcPorts(b);
+    if (isDrill(b.type)) setDrill(b);
     if (isBelt(b.type)) b._src = (nr + 2) % 4;
     reshape(w, A, Math.min(ox, b.x) - 1, Math.min(oy, b.y) - 1, Math.max(ox + ow, b.x + b.w), Math.max(oy + oh, b.y + b.h));
     w.ver++;
@@ -1038,18 +1180,35 @@ var FFSim = (function () {
       b: bl
     };
   }
+  // Kosten in Speicherversion 2 (für Erstattungen beim Umstellen)
+  var V2_COST = { drill: 50 };
   function deserialize(o) {
-    if (!o || o.v !== SAVE_V || !o.b) return null;
-    var w = blank(o.seed >>> 0), i, j, k;
+    if (!o || (o.v !== SAVE_V && o.v !== 2) || !o.b) return null;
+    var w = blank(o.seed >>> 0), old = o.v < SAVE_V, i, j, k;
     w.money = +o.money || 0; w.earned = +o.earned || 0; w.time = +o.time || 0;
     w.ms = o.ms | 0; w.msProg = o.msProg || {}; w.msReady = !!o.msReady;
     w.ver = (o.ver | 0) || 1;
     if (o.unlocked) for (i = 0; i < o.unlocked.length; i++) w.unlocked[o.unlocked[i]] = true;
     w.stats = { sold: uncnt(o.stats && o.stats.sold), made: uncnt(o.stats && o.stats.made) };
     if (o.areas) for (k in o.areas) if (w.areas[k]) w.areas[k].open = !!o.areas[k].open;
+    for (i = 0; i < w.ms && i < MILESTONES.length; i++) for (j = 0; j < MILESTONES[i].unlock.length; j++) w.unlocked[MILESTONES[i].unlock[j]] = true;
+    if (old) {
+      // Altes Gelände: feste Gebäude neu setzen, eigene nur übernehmen, wenn sie noch passen (sonst erstatten)
+      w.nextId = Math.max(o.nextId | 0, 1);
+      ensureFixed(w);
+      w.refund = 0;
+    }
     for (i = 0; i < o.b.length; i++) {
       var a = o.b[i], type = TYPES[a[1]], area = AREAS[a[2]] && AREAS[a[2]].id;
       if (!type || !area) continue;
+      if (old) {
+        if (BUILD[type].fixed) continue;
+        if (siteWhy(w.areas[area], type, footprint(type, a[3], a[4], a[5]), 0) || w.blds[a[0]]) {
+          var back = V2_COST[type] !== undefined ? V2_COST[type] : BUILD[type].cost;
+          w.money += back; w.refund += back;
+          continue;
+        }
+      }
       var b = addB(w, area, type, a[3], a[4], a[5], a[0]);
       b.recipe = a[6] ? RECIPE_LIST[a[6] - 1] || null : null;
       if (a[7]) b.inb = uncnt(a[7]);
