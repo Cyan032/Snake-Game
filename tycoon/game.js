@@ -2516,7 +2516,7 @@
     try { const h = await capi({ action: 'firm_host' }); CO.firm = h.firm; CO.role = h.host === 'me' ? 'host' : 'guest';
       const l = await capi({ action: 'firm_load' }); if (l.save) { const sv = JSON.parse(l.save); sv._t = l.t || sv._t;
         // einmalige Gutschrift: 800 Mrd für die Firma „P&P GmbH“ (18.12.), nur der Host bucht sie, damit sie gespeichert wird
-        if (CO.role === 'host' && CO.firm && CO.firm.name === 'P&P GmbH' && !sv.gift800) { sv.money = (+sv.money || 0) + 8e11; sv.gift800 = 1; CO.gift = 1; }
+        if (CO.role === 'host' && CO.firm && String(CO.firm.name).toLowerCase().replace(/\s+/g, '') === 'p&pgmbh' && !sv.gift800) { sv.money = (+sv.money || 0) + 8e11; sv.gift800 = 1; CO.gift = 1; }
         put(KEY.local, sv); } else { try { localStorage.removeItem(KEY.local); } catch (e) {} }
       try { localStorage.removeItem(KEY.save); } catch (e) {}
       return true; } catch (e) { coopFail(e.message === 'Du bist in keiner Firma.' ? 'Du bist in keiner Koop-Firma. Gründe eine im Menü unter „Koop“.' : 'Koop-Firma konnte nicht geladen werden: ' + e.message); return false; }
