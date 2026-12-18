@@ -47,7 +47,50 @@
     });
     return parts;
   }
-  function makeSet(parts, parent, noShadow) { return { parts: parts, cap: 0, ims: [], parent: parent, ns: noShadow }; }
+  /* Schatten-Stellvertreter: alle schattenwerfenden Teile eines Satzes als EINE Geometrie (nur Positionen, je Seite),
+     nur im Schattendurchgang gezeichnet – spart einen Draw-Call je Teil in der Schatten-Map. Im Hauptdurchgang
+     setzt onBeforeRender (wird dort, aber nicht im Schattendurchgang aufgerufen) die Zeichenmenge auf 0. */
+  var PXMAT = {};
+  function pxHide(r, s, c, geo) { geo.drawRange.count = 0; }
+  function pxShow(r, s, c, geo) { geo.drawRange.count = Infinity; }
+  function pxMat(side) { return PXMAT[side] || (PXMAT[side] = new T.MeshBasicMaterial({ side: side, colorWrite: false, depthWrite: false })); }
+  function shadowProxy(parts) {
+    if (parts._px !== undefined) return parts._px;
+    var grp = {}, out = [], k, i;
+    for (i = 0; i < parts.length; i++) {
+      var p = parts[i], mt = p.mat;
+      if (!p.cs || !p.geo || !p.geo.attributes.position) continue;
+      if (mt.alphaTest > 0 || mt.shadowSide != null || mt.morphTargets || mt.skinning || p.geo.morphAttributes && p.geo.morphAttributes.position) { parts._px = null; return null; }
+      k = mt.side | 0;
+      (grp[k] || (grp[k] = [])).push(p);
+    }
+    for (k in grp) {
+      var L = grp[k], n = 0;
+      if (L.length < 2) { parts._px = null; return null; }
+      for (i = 0; i < L.length; i++) n += L[i].geo.index ? L[i].geo.index.count : L[i].geo.attributes.position.count;
+      var arr = new Float32Array(n * 3), o = 0;
+      for (i = 0; i < L.length; i++) {
+        var g = L[i].geo, pa = g.attributes.position, ix = g.index, cnt = ix ? ix.count : pa.count, m = L[i].m.elements;
+        for (var j = 0; j < cnt; j++) {
+          var v = ix ? ix.getX(j) : j, x = pa.getX(v), y = pa.getY(v), z = pa.getZ(v);
+          arr[o++] = m[0] * x + m[4] * y + m[8] * z + m[12];
+          arr[o++] = m[1] * x + m[5] * y + m[9] * z + m[13];
+          arr[o++] = m[2] * x + m[6] * y + m[10] * z + m[14];
+        }
+      }
+      var geo = new T.BufferGeometry();
+      geo.setAttribute('position', new T.BufferAttribute(arr, 3));
+      geo.computeBoundingSphere();
+      out.push({ geo: geo, mat: pxMat(+k), m: new T.Matrix4(), cs: true, rs: false, px: true });
+    }
+    parts._px = out.length ? out : null;
+    return parts._px;
+  }
+  function makeSet(parts, parent, noShadow) {
+    var px = noShadow ? null : shadowProxy(parts);
+    if (px) parts = parts.map(function (p) { return { geo: p.geo, mat: p.mat, m: p.m, cs: false, rs: p.rs }; }).concat(px);
+    return { parts: parts, cap: 0, ims: [], parent: parent, ns: noShadow };
+  }
   function ensureCap(set, n) {
     if (n <= set.cap) return;
     var cap = Math.max(16, set.cap);
@@ -56,6 +99,7 @@
     set.ims = set.parts.map(function (p) {
       var im = new T.InstancedMesh(p.geo, p.mat, cap);
       im.castShadow = p.cs && !set.ns; im.receiveShadow = p.rs; im.frustumCulled = false; im.count = 0;
+      if (p.px) { im.onBeforeRender = pxHide; im.onAfterRender = pxShow; }
       set.parent.add(im);
       return im;
     });
@@ -396,6 +440,9 @@
     if (d <= 0.001) return lowH(x, z);
     var X = x + NO.x, Z = z + NO.z, n1 = fbm(X * 0.07, Z * 0.07, 3), r = ridged(X * 0.02, Z * 0.02, 4);
     var h = smooth(0, 5, d) * (0.4 + 1.8 * n1);
+    // steile Felswand direkt hinter dem Waldsaum: gibt auch von oben Tiefe
+    var ox = Math.max(0, -x, x - A.W, -z, z - A.H);
+    h += smooth(2.2, 9.5, d) * (3.2 + 5.5 * r + 3 * n1) * (1 - smooth(1.5, 7, ox - d));
     h += smooth(3, 15, d) * (3 + 15 * r) * (0.7 + 0.6 * n1);
     h += smooth(10, 42, d) * (8 + 42 * r * r);
     var env = smooth(8, 26, d);
@@ -450,6 +497,39 @@
     return (PAL = o);
   }
 
+  /* Relief-Schattierung für die Berge (in die Vertexfarben): Hangschattierung mit flachem Licht aus Sonnenrichtung,
+     Grate heller, Rinnen und Täler dunkler (Höhe gegen geglättete Umgebung in zwei Maßstäben) */
+  var RLD = new T.Vector3(-0.42, 0.5, 0.3).normalize();
+  function reliefShade(pos, nrm, dd, NX, NZ) {
+    var n = NX * NZ, out = new Float32Array(n), S = new Float64Array((NX + 1) * (NZ + 1)), ix, iz, i, W1 = NX + 1;
+    for (iz = 0; iz < NZ; iz++) { var row = 0; for (ix = 0; ix < NX; ix++) { row += pos[(iz * NX + ix) * 3 + 1]; S[(iz + 1) * W1 + ix + 1] = S[iz * W1 + ix + 1] + row; } }
+    function box(cx, cz, r) {
+      var x0 = Math.max(0, cx - r), x1 = Math.min(NX - 1, cx + r) + 1, z0 = Math.max(0, cz - r), z1 = Math.min(NZ - 1, cz + r) + 1;
+      return (S[z1 * W1 + x1] - S[z0 * W1 + x1] - S[z1 * W1 + x0] + S[z0 * W1 + x0]) / ((x1 - x0) * (z1 - z0));
+    }
+    for (iz = 0; iz < NZ; iz++) for (ix = 0; ix < NX; ix++) {
+      i = iz * NX + ix;
+      var f = smooth(0.4, 3.5, dd[i]);
+      if (f <= 0) { out[i] = 1; continue; }
+      var o = i * 3, h = pos[o + 1];
+      var c1 = h - box(ix, iz, 1), c2 = h - box(ix, iz, 3), c3 = h - box(ix, iz, 8);
+      var ao = 1 + clamp(c1 * 0.2, -0.26, 0.18) + clamp(c2 * 0.06, -0.2, 0.12) + clamp(c3 * 0.012, -0.12, 0.06);
+      var hs = nrm[o] * RLD.x + nrm[o + 1] * RLD.y + nrm[o + 2] * RLD.z;
+      var sh = 0.85 + 0.25 * (hs > 0 ? hs : 0);
+      out[i] = 1 + (ao * sh - 1) * f;
+    }
+    return out;
+  }
+  /* je Dreieck (flache Normale im Fragment): Flächen zur Sonne heller, abgewandte dunkler – scharfe Felsfacetten
+     statt weicher Vertexfarben; nur oberhalb der Wiese (Höhe), keine zusätzlichen Draw-Calls */
+  var RLU = { value: RLD };
+  function reliefShader(sh) {
+    sh.uniforms.rlDir = RLU;
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying float vRlY;')
+      .replace('#include <project_vertex>', '#include <project_vertex>\nvRlY = (modelMatrix * vec4(transformed, 1.0)).y;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vRlY;\nuniform vec3 rlDir;')
+      .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n{ vec3 rlN = inverseTransformDirection(normal, viewMatrix); float rlH = max(dot(rlN, rlDir), 0.0), rlF = smoothstep(0.12, 1.4, vRlY);\n  float rlS = smoothstep(0.84, 0.6, rlN.y) * rlF; vec3 rlG = vec3(min(dot(diffuseColor.rgb, vec3(0.3, 0.5, 0.2)), 0.3));\n  diffuseColor.rgb = mix(diffuseColor.rgb, rlG * vec3(1.06, 0.98, 0.88), rlS * 0.8);\n  diffuseColor.rgb *= mix(1.0, (0.56 + 0.7 * rlH) * (0.88 + 0.2 * rlN.y), rlF); }');
+  }
   function heightMesh(cave) {
     var W = A.W, H = A.H, P = pal();
     var xs = axisArr(W, cave ? 0.5 : 1, cave ? [[4, 0.5], [22, 1]] : [[42, 1]], cave ? 95 : 240);
@@ -482,6 +562,7 @@
     geo.setIndex(new T.BufferAttribute(new Uint32Array(all), 1));
     geo.computeVertexNormals();
     var nrm = geo.attributes.normal.array, colr = new Float32Array(n * 3);
+    var relief = cave ? null : reliefShade(pos, nrm, dd, NX, NZ);
     for (i = 0; i < n; i++) {
       o = i * 3;
       var X = pos[o] + NO.x, Y = pos[o + 1], Z = pos[o + 2] + NO.z, ny = nrm[o + 1], dist = dd[i], nn = fbm(X * 0.13, Z * 0.13, 2), sl = 1 - ny;
@@ -493,16 +574,16 @@
         var rr = ridged(X * 0.02, Z * 0.02, 4);
         CR.copy(P.r1).lerp(P.r2, 0.5 + 0.5 * Math.sin(Y * 1.9 + nn * 5));
         if (Math.sin(Y * 0.9 + nn * 3) > 0.7) CR.lerp(P.r3, 0.5);
-        if (Y > 18) CR.lerp(P.rh, smooth(18, 34, Y) * 0.5);
-        CR.multiplyScalar((0.45 + 0.5 * rr) * (0.7 + 0.3 * ny));
-        var ra = Math.max(smooth(0.24, 0.45, sl), smooth(9, 14, Y) * smooth(0.06, 0.18, sl), smooth(13, 18, Y));
+        if (Y > 20) CR.lerp(P.rh, smooth(20, 38, Y) * 0.4);
+        CR.multiplyScalar((0.62 + 0.3 * rr) * (0.7 + 0.3 * ny) * (0.86 + hash(i, 29, 3) * 0.28));
+        var ra = Math.max(smooth(0.24, 0.45, sl), smooth(11, 16, Y) * smooth(0.08, 0.2, sl), smooth(15, 20, Y));
         var scr = smooth(0.5, 0.7, fbm(X * 0.11 + 40, Z * 0.11, 2)) * smooth(1.5, 4, dist) * smooth(0.1, 0.28, sl) * (1 - smooth(0.5, 0.7, sl));
         CC.lerp(CR, ra);
         CC.lerp(P.sc, scr * 0.55);
-        var snl = 17 + 8 * nn, sn = smooth(snl - 2, snl + 2, Y) * (smooth(0.4, 0.68, ny) + smooth(snl + 6, snl + 14, Y) * 0.5);
+        var snl = 22 + 8 * nn, sn = smooth(snl - 1.5, snl + 1.5, Y) * (smooth(0.5, 0.75, ny) + smooth(snl + 6, snl + 14, Y) * 0.5);
         CC.lerp(P.sn, Math.min(1, sn));
         if (Y < -0.06) { CC.lerp(P.mud, smooth(-0.06, -0.2, Y)); CC.lerp(P.bed, smooth(-0.22, -0.45, Y)); }
-        CC.multiplyScalar(jit);
+        CC.multiplyScalar(jit * relief[i]);
       } else {
         CC.copy(P.c1).lerp(P.c2, nn);
         var band = Math.sin(Y * 3.4 + nn * 4 + fbm(X * 0.05, Z * 0.05, 1) * 6);
@@ -516,6 +597,7 @@
       colr[o] = CC.r; colr[o + 1] = CC.g; colr[o + 2] = CC.b;
     }
     var cAttr = new T.BufferAttribute(colr, 3), grp = new T.Group(), mat = new T.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.95, metalness: 0 });
+    if (!cave) mat.onBeforeCompile = reliefShader;
     var BB = new T.Box3();
     chunks.forEach(function (ch) {
       if (!ch.length) return;
@@ -1426,6 +1508,106 @@
     try { var m = FFModels.make(b.type); if (m && m.g) return m; } catch (e) { console.warn('FFRender make', b.type, e); }
     return fallbackModel(b);
   }
+  /* Instancing (Vertrag 14.1): unbewegliche Teile je Typ als InstancedMesh, nur dyn einzeln */
+  var instProto = {}, IDM = new T.Matrix4();
+  function staticsOf(type) {
+    if (instProto[type] !== undefined) return instProto[type];
+    var ip = null;
+    if (window.FFModels && typeof FFModels.parts === 'function') {
+      try {
+        var pr = FFModels.parts(type), st = pr && pr.statics;
+        if (pr && (st || pr.dyn)) {
+          var parts = [], lb = new T.Box3();
+          st = st || [];
+          for (var i = 0; i < st.length; i++) {
+            var q = st[i];
+            if (!q || !q.geo || !q.mat) continue;
+            parts.push({ geo: q.geo, mat: q.mat, m: (q.m && q.m.isMatrix4) ? q.m : IDM, cs: q.castShadow !== false, rs: q.receiveShadow !== false });
+            if (!q.geo.boundingBox) q.geo.computeBoundingBox();
+            lb.union(q.geo.boundingBox);
+          }
+          ip = { set: parts.length ? makeSet(parts, bldRoot) : null, lbox: lb };
+        }
+      } catch (e) { console.warn('FFRender parts', type, e); ip = null; }
+    }
+    return (instProto[type] = ip);
+  }
+  function makeInstModel(b) {
+    if (!staticsOf(b.type)) return null;
+    try { var pr = FFModels.parts(b.type); return { g: pr.dyn && pr.dyn.g ? pr.dyn.g : null, anim: pr.dyn && typeof pr.dyn.anim === 'function' ? pr.dyn.anim : null }; } catch (e) { return null; }
+  }
+  /* bewegliche Teile (dyn) der instanzierten Gebäude: die Gruppen bleiben als unsichtbare Gerüste (Ebene 1)
+     und werden animiert; je Frame landen ihre Meshes nach (Geometrie, Material) gebündelt in InstancedMeshes */
+  var dynB = new Map(), dynList = [];
+  function dynMeshes(g) {
+    var out = [];
+    g.traverse(function (o) { if (o.isMesh && !o.isInstancedMesh && !o.isSkinnedMesh) { o.layers.set(1); out.push(o); } });
+    return out;
+  }
+  function dynBucket(geo, mat, cs, rs, px) {
+    var key = px ? 'S' + geo.id + '|' + (mat.side | 0) : geo.id + '|' + mat.id + (cs ? 's' : '') + (rs ? 'r' : ''), bk = dynB.get(key);
+    if (!bk) { bk = { key: key, geo: geo, mat: px ? pxMat(mat.side | 0) : mat, cs: cs, rs: rs, px: px, im: null, cap: 0, n: 0, last: 0 }; dynB.set(key, bk); dynList.push(bk); }
+    return bk;
+  }
+  function dynPut(bk, m) {
+    if (bk.n >= bk.cap) dynGrow(bk, bk.n + 1);
+    m.matrixWorld.toArray(bk.im.instanceMatrix.array, bk.n * 16);
+    bk.n++;
+  }
+  function dynGrow(bk, need) {
+    var cap = Math.max(8, bk.cap);
+    while (cap < need) cap *= 2;
+    var im = new T.InstancedMesh(bk.geo, bk.mat, cap);
+    im.instanceMatrix.setUsage(T.DynamicDrawUsage);
+    im.frustumCulled = false; im.castShadow = bk.cs; im.receiveShadow = bk.rs; im.count = 0;
+    if (bk.px) { im.onBeforeRender = pxHide; im.onAfterRender = pxShow; }
+    if (bk.im) { im.instanceMatrix.array.set(bk.im.instanceMatrix.array.subarray(0, bk.n * 16)); bldRoot.remove(bk.im); bk.im.dispose(); }
+    bldRoot.add(im);
+    bk.im = im; bk.cap = cap;
+  }
+  /* nur Gebäude im Sichtbereich (Kugel + Schattenlänge) in die Instanzpuffer – spart Dreiecke */
+  var cullDirty = true, lastPM = new T.Matrix4(), CTR = [], cullL = [];
+  function inView(x, z, r) { SPH.center.set(x, 1.5, z); SPH.radius = r + 3; return FR.intersectsSphere(SPH); }
+  function cullInst() {
+    if (!cullDirty && lastPM.equals(PM)) return;
+    cullDirty = false; lastPM.copy(PM);
+    for (var j = 0; j < cullL.length; j++) {
+      var q = cullL[j], tr = q.tr, n = 0;
+      for (var i = 0, m = tr.length / 5; i < m; i++) {
+        var o = i * 5;
+        if (!inView(tr[o], tr[o + 2], q.rad ? q.rad[i] : q.r)) continue;
+        for (var k = 0; k < 5; k++) CTR[n * 5 + k] = tr[o + k];
+        n++;
+      }
+      CTR.length = n * 5;
+      fillSet(q.set, CTR);
+    }
+  }
+  function effVis(o, top) { while (o && o !== top) { if (!o.visible) return false; o = o.parent; } return true; }
+  function fillDyn() {
+    var i, j, bk;
+    for (i = 0; i < dynList.length; i++) dynList[i].n = 0;
+    for (i = 0; i < recList.length; i++) {
+      var rec = recList[i], dm = rec.dm;
+      if (!dm || !dm.length || !inView(rec.cx, rec.cz, rec.rad)) continue;
+      if (rec.dirty) { rec.g.updateMatrixWorld(true); rec.dirty = false; }
+      for (j = 0; j < dm.length; j++) {
+        var m = dm[j];
+        if (!m.visible || !m.geometry || !m.material || Array.isArray(m.material) || !effVis(m.parent, rec.g)) continue;
+        dynPut(dynBucket(m.geometry, m.material, false, !!m.receiveShadow, false), m);
+        if (m.castShadow && !m.material.alphaTest && m.material.shadowSide == null) dynPut(dynBucket(m.geometry, m.material, true, false, true), m);
+        else if (m.castShadow) dynPut(dynBucket(m.geometry, m.material, true, false, false), m);
+      }
+    }
+    for (i = 0; i < dynList.length; i++) {
+      bk = dynList[i];
+      if (!bk.im || (bk.n === 0 && bk.last === 0)) continue;
+      bk.im.count = bk.n; bk.last = bk.n;
+      bk.im.instanceMatrix.updateRange.offset = 0;
+      bk.im.instanceMatrix.updateRange.count = Math.max(16, bk.n * 16);
+      bk.im.instanceMatrix.needsUpdate = true;
+    }
+  }
   function removeRec(id) {
     var rec = recs[id];
     if (rec && rec.g) bldRoot.remove(rec.g);
@@ -1436,6 +1618,7 @@
     recList = [];
     for (var k in beltProto) if (beltProto[k] && beltProto[k].set) beltProto[k].set.ims.forEach(function (im) { im.count = 0; });
     for (k in pipeProto) pipeProto[k].set.ims.forEach(function (im) { im.count = 0; });
+    for (k in instProto) if (instProto[k] && instProto[k].set) instProto[k].set.ims.forEach(function (im) { im.count = 0; });
   }
   function getBelt(tier, shape) {
     var key = tier + shape;
@@ -1557,7 +1740,7 @@
   function sync() {
     lastVer = world.ver;
     var list = world.list || Object.keys(world.blds).map(function (k) { return world.blds[k]; });
-    var seen = {}, belts = {}, pipes = {}, id, dockT = null, dockS = null;
+    var seen = {}, belts = {}, pipes = {}, insts = {}, id, dockT = null, dockS = null;
     recList = [];
     for (var i = 0; i < list.length; i++) {
       var b = list[i];
@@ -1582,26 +1765,31 @@
       var k2 = b.type + '|' + b.r, rec = recs[b.id];
       if (rec && (rec.belt || rec.key !== k2)) { removeRec(b.id); rec = null; }
       if (!rec) {
-        var mdl = makeModel(b), g = new T.Group();
-        g.add(mdl.g);
+        var mdl = makeInstModel(b), isI = !!mdl, g = new T.Group(), ceM = null;
+        if (!mdl) mdl = makeModel(b);
+        if (mdl.g) g.add(mdl.g);
         if (b.type === 'lift_top' && window.FFModels && FFModels.caveEntrance) {
-          try { var ce = FFModels.caveEntrance(); if (ce) g.add(ce.g || ce); } catch (e) { console.warn('FFRender caveEntrance', e); }
+          try { var ce = FFModels.caveEntrance(); if (ce) { ce = ce.g || ce; g.add(ce); if (isI) ceM = dynMeshes(ce); } } catch (e) { console.warn('FFRender caveEntrance', e); }
         }
         g.matrixAutoUpdate = false;
-        rec = recs[b.id] = { id: b.id, key: k2, g: g, anim: typeof mdl.anim === 'function' ? mdl.anim : null, acc: 0, fluid: hasFluid(b.type), flT: -Math.random(), fl: 0, fu: null };
+        rec = recs[b.id] = { id: b.id, key: k2, g: g, inst: isI, dm: isI ? (mdl.g ? dynMeshes(mdl.g) : []).concat(ceM || []) : null, dirty: true, anim: typeof mdl.anim === 'function' ? mdl.anim : null, acc: 0, fluid: hasFluid(b.type), flT: -Math.random(), fl: 0, fu: null };
         bldRoot.add(g);
       }
       rec.b = b;
       rec.cx = cx; rec.cz = cz; rec.rad = Math.max(b.w, b.h) * 0.75 + 1.5;
-      rec.g.position.set(cx, 0, cz); rec.g.rotation.y = rot; rec.g.updateMatrix();
+      if (rec.inst) { var iq = insts[b.type] || (insts[b.type] = { tr: [], rad: [] }); iq.tr.push(cx, 0, cz, rot, 1); iq.rad.push(rec.rad); }
+      rec.g.position.set(cx, 0, cz); rec.g.rotation.y = rot; rec.g.updateMatrix(); rec.dirty = true;
       recList.push(rec);
     }
     for (id in recs) if (!seen[id]) removeRec(id);
     beltUsed = {};
     for (var bk in beltProto) if (!belts[bk] && beltProto[bk]) beltProto[bk].set.ims.forEach(function (im) { im.count = 0; });
-    for (bk in belts) { var bp = getBelt(belts[bk].tier, belts[bk].shape); fillSet(bp.set, belts[bk].tr); beltUsed[bk] = bp; }
+    cullL = [];
+    for (bk in belts) { var bp = getBelt(belts[bk].tier, belts[bk].shape); cullL.push({ set: bp.set, tr: belts[bk].tr, r: 0.8 }); beltUsed[bk] = bp; }
     for (bk in pipeProto) if (!pipes[bk]) pipeProto[bk].set.ims.forEach(function (im) { im.count = 0; });
-    for (bk in pipes) fillSet(getPipe(+bk).set, pipes[bk]);
+    for (bk in pipes) cullL.push({ set: getPipe(+bk).set, tr: pipes[bk], r: 0.8 });
+    for (bk in instProto) if (instProto[bk] && instProto[bk].set) cullL.push({ set: instProto[bk].set, tr: insts[bk] ? insts[bk].tr : [], rad: insts[bk] ? insts[bk].rad : null });
+    cullDirty = true;
     prepVeh(dockT, dockS);
     updOre();
     buildWires(list);
@@ -1664,8 +1852,10 @@
         if (b.type === 'dock_ship') ST.open = !O || O.phase !== 'locked';
       }
       try { rec.anim(rec.acc, ST); } catch (e) { console.warn('FFRender anim', b.type, e); rec.anim = null; }
-      rec.acc = 0;
+      rec.acc = 0; rec.dirty = true;
     }
+    cullInst();
+    fillDyn();
   }
 
   /* ---------- Fahrzeuge (Aufträge): LKW auf der Landstraße, Containerschiff auf dem Fluss ---------- */
@@ -2052,12 +2242,16 @@
     rng_.ring = new T.Mesh(new T.RingGeometry(0.9, 1, 72), new T.MeshBasicMaterial({ color: col(0x7fd3ff), transparent: true, opacity: 0.75, depthWrite: false }));
     [rng_.disc, rng_.ring].forEach(function (m) { m.rotation.x = -PI / 2; m.visible = false; m.renderOrder = 3; fxRoot.add(m); });
   }
-  var BOX = new T.Box3();
+  var BOX = new T.Box3(), BOX2 = new T.Box3();
   function placeHl() {
     var rec = recs[hl.id];
     if (!rec || !world.blds[hl.id]) { hl.box.visible = hl.fill.visible = false; return; }
     var b = rec.b;
-    if (rec.g) { BOX.setFromObject(rec.g); } else BOX.set(V.set(b.x, 0, b.y), V2.set(b.x + b.w, 0.35, b.y + b.h));
+    if (rec.g) {
+      BOX.setFromObject(rec.g);
+      var ip = rec.inst && instProto[b.type];
+      if (ip && !ip.lbox.isEmpty()) { rec.g.updateMatrix(); BOX2.copy(ip.lbox).applyMatrix4(rec.g.matrix); BOX.union(BOX2); }
+    } else BOX.set(V.set(b.x, 0, b.y), V2.set(b.x + b.w, 0.35, b.y + b.h));
     BOX.expandByScalar(0.06);
     BOX.getSize(V); BOX.getCenter(V2);
     hl.box.scale.copy(V); hl.box.position.copy(V2);
@@ -2206,8 +2400,8 @@
     camera.lookAt(cam.x, 0, cam.z);
     camera.updateMatrixWorld();
     var cave = A && A.kind === 'cave';
-    scene.fog.near = cave ? d * 0.9 + 6 : d * 2 + 40;
-    scene.fog.far = cave ? d * 2.0 + 26 : d * 3.6 + 150;
+    scene.fog.near = cave ? d * 0.9 + 6 : d * 2.6 + 70;
+    scene.fog.far = cave ? d * 2.0 + 26 : d * 3.9 + 175;
     // Schatten folgt dem Ziel, auf Texel gerastert gegen Flimmern
     var ext = clamp(d * 0.95, 12, 46);
     var sc = sun.shadow.camera;

@@ -24,6 +24,7 @@
   <h1>Factory Flow · Modelle</h1>
   <button id="bAnim" class="on">Animation an</button>
   <button id="bPow">Strom 50 %</button>
+  <button id="bParts" title="Gebäude aus FFModels.parts (statics als InstancedMesh + dyn) statt make">parts-Modus</button>
   <button data-v="all">Alles</button>
   <button data-v="bld">Gebäude</button>
   <button data-v="new">Höhle/Farm</button>
@@ -34,14 +35,15 @@
   <select id="sOnly"><option value="">Einzeln …</option></select>
 </div>
 <div id="info"></div>
-<div id="help">Ziehen: drehen · Rechts/2 Finger: schieben · Rad/Kneifen: Zoom · ?only=press zeigt ein Modell (auch pipes, pipe5, truck, ship, oilfield, harbor, truckdock)</div>
+<div id="help">Ziehen: drehen · Rechts/2 Finger: schieben · Rad/Kneifen: Zoom · ?only=press zeigt ein Modell (auch pipes, pipe5, truck, ship, oilfield, harbor, truckdock) · &amp;parts=1: parts-Modus</div>
 <script src="/vendor/three.min.js"></script>
-<script src="models.js?v=3"></script>
+<script src="models.js?v=4"></script>
 <script>
 (function () {
   'use strict';
   var T = THREE, M = FFModels, PI = Math.PI, HP = PI / 2;
   var Q = new URLSearchParams(location.search), ONLY = Q.get('only') || '';
+  var PM = Q.has('parts') && Q.get('parts') !== '0' && !!M.parts;
   if (ONLY) document.body.classList.add('only');
   var cv = document.getElementById('c');
   var mobile = /Mobi|Android/i.test(navigator.userAgent);
@@ -108,7 +110,7 @@
   function oilField(ox, oz, n, parent) {
     var g = new T.Group(); (parent || scene).add(g);
     for (var i = 0; i < n; i++) {
-      var m = M.make('oil_pump'); m.g.position.set(ox + 1, 0, oz + i * 2 + 1); g.add(m.g);
+      var m = mk('oil_pump'); m.g.position.set(ox + 1, 0, oz + i * 2 + 1); g.add(m.g);
       anims.push({ a: m.anim, st: { on: true, sat: 1 }, type: 'oil_pump' });
       var p = M.pipe(4 | (i ? 8 : 0) | (i < n - 1 ? 2 : 0)); p.g.position.set(ox + 2.5, 0, oz + i * 2 + 0.5); g.add(p.g);
       if (i < n - 1) { var p2 = M.pipe(2 | 8); p2.g.position.set(ox + 2.5, 0, oz + i * 2 + 1.5); g.add(p2.g); }
@@ -133,8 +135,23 @@
     return g;
   }
   var ORE = { drill: 1, drill2: 2, drill1: 3 };
+  // parts-Modus: statics je Teil als InstancedMesh (1 Instanz, wie render.js) + dyn-Gruppe
+  var _id = new T.Matrix4();
+  function mk(type) {
+    if (!PM) return M.make(type);
+    var p = M.parts(type), g = new T.Group();
+    g.name = type;
+    p.statics.forEach(function (s) {
+      var im = Q.get('parts') === 'mesh' ? new T.Mesh(s.geo, s.mat) : new T.InstancedMesh(s.geo, s.mat, 1);
+      if (im.isInstancedMesh) im.setMatrixAt(0, _id);
+      im.castShadow = s.castShadow !== false; im.receiveShadow = s.receiveShadow !== false;
+      g.add(im);
+    });
+    if (p.dyn) g.add(p.dyn.g);
+    return { g: g, anim: p.dyn ? p.dyn.anim : function () {} };
+  }
   function place(type, cx, cz, r, extra, key) {
-    var m = M.make(type);
+    var m = mk(type);
     m.g.position.set(cx, 0, cz); m.g.rotation.y = -(r || 0) * HP;
     scene.add(m.g);
     var st = Object.assign({ on: true, sat: 1, prog: 0, recipe: null, outItem: OUT[type] || null, ore: ORE[type] || 1, open: true }, extra || {});
@@ -368,9 +385,12 @@
   var bA = document.getElementById('bAnim'), bP = document.getElementById('bPow');
   bA.onclick = function () { animOn = !animOn; bA.classList.toggle('on', animOn); bA.textContent = 'Animation ' + (animOn ? 'an' : 'aus'); };
   bP.onclick = function () { half = !half; bP.classList.toggle('on', half); };
+  var bM = document.getElementById('bParts');
+  bM.classList.toggle('on', PM);
+  bM.onclick = function () { var q = new URLSearchParams(location.search); if (PM) q.delete('parts'); else q.set('parts', '1'); location.search = q.toString(); };
   var sel = document.getElementById('sOnly');
   BLD.concat(['farm', 'lift_top', 'lift_top_ruin', 'lift_down', 'cave', 'belt1', 'belt2', 'belt3', 'belts', 'items', 'ore', 'deco', 'cavedeco', 'ghost', 'water_pump', 'oil_pump', 'tank', 'refinery', 'mixer', 'filter', 'dock_truck', 'dock_ship', 'pipes', 'truck', 'ship', 'oilfield', 'truckdock', 'harbor', 'newitems', 'newdeco']).forEach(function (n) { var o = document.createElement('option'); o.value = n; o.textContent = NAMES[n] || n; sel.appendChild(o); });
-  sel.onchange = function () { if (sel.value) location.search = '?only=' + sel.value; };
+  sel.onchange = function () { if (sel.value) location.search = '?only=' + sel.value + (PM ? '&parts=1' : ''); };
 
   function resize() { var w = innerWidth, h = innerHeight; R.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); }
   addEventListener('resize', resize); resize();
@@ -415,7 +435,7 @@
     if (frames === 3) window.__g.ready = true;
     requestAnimationFrame(frame);
   }
-  window.__g = { setView: setView, cam: camS, renderer: R, scene: scene, anims: anims, groups: groups, stats: stats, ready: false, manual: false,
+  window.__g = { setView: setView, cam: camS, renderer: R, scene: scene, anims: anims, groups: groups, stats: stats, ready: false, manual: Q.has('manual'),
     step: function (n, dt) { for (var i = 0; i < n; i++) step(dt || 0.05); updCam(); R.render(scene, cam); } };
   requestAnimationFrame(frame);
 })();

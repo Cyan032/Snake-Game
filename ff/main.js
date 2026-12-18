@@ -165,7 +165,7 @@
   ];
 
   // ---------- Zustand der Bedienung ----------
-  const st = { mode: 'select', type: null, rot: 0, sel: null, hover: null, cat: lsGet('ff.cat') || 'abbau', anchor: null, path: null, drag: null };
+  const st = { mode: 'select', type: null, rot: 0, sel: null, hover: null, cat: lsGet('ff.cat') || 'abbau', anchor: null, path: null, drag: null, pipe: null, rectSel: null };
   let lastPtr = 'mouse';
   const touchy = () => lastPtr === 'touch' || lastPtr === 'pen';
 
@@ -196,6 +196,8 @@
     $('ordBody').addEventListener('click', ordersClick);
     $('areaChip').onclick = () => openAreas();
     $('menuBtn').onclick = () => openMenu();
+    $('statBtn').onclick = () => toggleStats();
+    $('mStat').onclick = () => openStats();
     $('mHelp').onclick = () => { closeModals(); $('helpModal').classList.remove('hidden'); };
     $('mTips').onclick = () => { lsSet('ff.tips', ''); tipsOff = false; closeModals(); updateTips(true); };
     $('mReset').onclick = () => confirmDlg('Wirklich neu anfangen? Deine Fabrik wird gelöscht. Der Rekord bleibt.', 'Neu anfangen', () => {
@@ -208,7 +210,7 @@
       const lbl = () => { g.textContent = 'Grafik: ' + (q === 'low' ? 'niedrig' : 'hoch'); };
       lbl(); g.onclick = () => { q = q === 'low' ? 'high' : 'low'; lsSet('ff.gfx', q); R.setQuality(q); lbl(); };
     }
-    document.querySelectorAll('.modal').forEach((m) => m.addEventListener('click', (e) => { if (e.target === m || e.target.closest('[data-close]')) m.classList.add('hidden'); }));
+    document.querySelectorAll('.modal').forEach((m) => m.addEventListener('click', (e) => { if (e.target === m || e.target.closest('[data-close]')) { m.classList.add('hidden'); if (m.id === 'dlg') dlgCancelled(); } }));
     $('tipX').onclick = () => { tipsOff = true; lsSet('ff.tips', 'off'); $('tips').classList.add('hidden'); };
     $('areaBar').onclick = (e) => { const b = e.target.closest('[data-area]'); if (b) areaClick(b.dataset.area); };
     $('areaBody').onclick = (e) => {
@@ -290,16 +292,17 @@
 
   // ---------- Modi ----------
   function setMode(m) {
+    if (st.rectSel) clearRect();
     st.mode = m; st.path = null; st.drag = null;
-    if (m !== 'build') { st.type = null; R.clearGhost(); R.showRange(0, 0, null); $('costTag').classList.add('hidden'); hint(null); }
+    if (m !== 'build') { st.type = null; st.pipe = null; R.clearGhost(); R.showRange(0, 0, null); $('costTag').classList.add('hidden'); hint(null); }
     if (m !== 'select') select(null);
-    if (m === 'remove') hint('Gebäude antippen zum Abreißen', true, 2500);
+    if (m === 'remove') hint(touchy() ? 'Antippen zum Abreißen · Rechteck ziehen für mehrere' : 'Klicken zum Abreißen · Rechteck ziehen für mehrere', true, 3000);
     hoverHL(null);
     if (typeof R.grid === 'function') R.grid(m === 'build');
     updateTools(); markTiles(); updateMB();
   }
   function enterBuild(type) {
-    setMode('build'); st.type = type;
+    setMode('build'); st.type = type; st.pipe = null;
     if (S.BUILD[type].cat && st.cat !== S.BUILD[type].cat) openCat(S.BUILD[type].cat, false);
     st.anchor = null;
     if (touchy()) { const c = R.pick(innerWidth / 2, innerHeight * 0.45); if (c) { st.anchor = c; if (isLine(type)) st.path = { s: { x: c.x, y: c.y }, e: { x: c.x, y: c.y } }; } }
@@ -313,7 +316,11 @@
     if (st.sel) select(null);
   }
   function openMenu() { closeModals(); $('menuModal').classList.remove('hidden'); }
-  function closeModals() { document.querySelectorAll('.modal').forEach((m) => m.classList.add('hidden')); }
+  function closeModals() {
+    const dlgOpen = !$('dlg').classList.contains('hidden');
+    document.querySelectorAll('.modal').forEach((m) => m.classList.add('hidden'));
+    if (dlgOpen) dlgCancelled();
+  }
   function updateTools() {
     $('tSel').classList.toggle('on', st.mode === 'select');
     $('tDel').classList.toggle('on', st.mode === 'remove');
@@ -454,6 +461,10 @@
         if (cx >= 0 && cy >= 0 && cx < a.W && cy < a.H && a.terr && a.terr[cy * a.W + cx] === 1) txt += ' · Ackerboden';
       }
     }
+    if (st.pipe && st.pipe.type === t) {
+      if (st.pipe.recipe && S.RECIPES[st.pipe.recipe]) txt += ' · ' + S.RECIPES[st.pipe.recipe].name;
+      if (st.pipe.filter) txt += ' · Filter ' + ((S.ITEMS[st.pipe.filter] || {}).name || st.pipe.filter);
+    }
     tag.textContent = txt;
     tag.classList.toggle('no', !afford || !!bad);
     tag.classList.remove('hidden');
@@ -492,7 +503,8 @@
       if (p.skip) continue;
       if (p.upgrade) { if (doUpgrade(p.upgrade, tierOf(p.type))) n++; continue; }
       if (p.replace) { const old = world.blds[p.replace]; if (old && S.remove(world, p.replace)) { if (!S.place(world, area, p.type, p.x, p.y, p.r)) S.place(world, area, old.type, old.x, old.y, old.r); else n++; } continue; }
-      if (S.place(world, area, p.type, p.x, p.y, p.r)) n++;
+      const nb = S.place(world, area, p.type, p.x, p.y, p.r);
+      if (nb) { n++; applyPipe(nb); }
     }
     if (!n && !curPlan.every((p) => p.skip)) hint('Konnte nicht bauen', false, 1500);
     if (isLine(st.type)) {
@@ -662,7 +674,10 @@
         if (b.recipe) h += `<p class="muted">Rezeptwechsel leert die Puffer.</p>`;
         h += `</div>`;
       }
-      if (!fixed(b.type)) h += `<div class="btns">${noRot(b.type) ? '' : '<button class="btn" type="button" data-a="rot">⟳ Drehen</button>'}<button class="btn red" type="button" data-a="del">Abreißen +$${fmt(def.cost || 0)}</button></div>`;
+      if (!fixed(b.type)) {
+        h += `<div class="btns"><button class="btn same" type="button" data-a="same" title="Pipette (P)">${svg(PIPE_SYM)}Gleiches bauen</button></div>`;
+        h += `<div class="btns">${noRot(b.type) ? '' : '<button class="btn" type="button" data-a="rot">⟳ Drehen</button>'}<button class="btn red" type="button" data-a="del">Abreißen +$${fmt(def.cost || 0)}</button></div>`;
+      }
     }
     $('iBody').innerHTML = h;
   }
@@ -752,6 +767,7 @@
     const act = a.dataset.a;
     if (act === 'rot') { if (!S.rotate(world, b.id)) hint('Kein Platz zum Drehen', false, 1500); infoKey = ''; }
     else if (act === 'del') { const c = (S.BUILD[b.type] || {}).cost || 0; if (S.remove(world, b.id)) { select(null); floatText(b.x + b.w / 2, b.y + b.h / 2, '+$' + fmt(c)); } }
+    else if (act === 'same') pipette(b);
     else if (act === 'ms') openMs();
     else if (act === 'orders') openOrders();
     else if (act === 'claim') claim();
@@ -952,11 +968,14 @@
   }
   let toastT = 0;
   function toast(txt) { const t = $('toast'); t.textContent = txt; t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), Math.max(2600, String(txt).length * 60)); }
-  function confirmDlg(txt, okTx, fn) {
+  let dlgNo = null;
+  function dlgCancelled() { const f = dlgNo; dlgNo = null; if (f) f(); }
+  function confirmDlg(txt, okTx, fn, onNo) {
     $('dlgBody').innerHTML = `<p class="note" style="font-size:16px;color:#fff7ec">${esc(txt)}</p><button class="wide danger" type="button" id="dOk">${esc(okTx)}</button><button class="wide sec" type="button" id="dNo">Abbrechen</button>`;
     closeModals(); $('dlg').classList.remove('hidden');
-    $('dOk').onclick = () => { $('dlg').classList.add('hidden'); fn(); };
-    $('dNo').onclick = () => $('dlg').classList.add('hidden');
+    dlgNo = onNo || null;
+    $('dOk').onclick = () => { dlgNo = null; $('dlg').classList.add('hidden'); fn(); };
+    $('dNo').onclick = () => { $('dlg').classList.add('hidden'); dlgCancelled(); };
   }
   const floats = [];
   function floatText(x, y, txt, cls) {
@@ -1082,6 +1101,180 @@
     $('tipTx').textContent = s[1];
   }
 
+  // ---------- Pipette: Gleiches bauen ----------
+  const PIPE_SYM = P('M19.5 2.5a2.1 2.1 0 0 1 3 3L19 9l1 1-1.5 1.5-1-1-7.5 7.5c-.6.6-1.3.9-2 1l-2.5.4L4 20l-1-1 .6-1.5.4-2.5c.1-.7.4-1.4 1-2L12.5 5.5l-1-1L13 3l1 1z');
+  function pipette(b) {
+    if (!b) { hint('Kein Gebäude unter dem Zeiger', false, 1500); return false; }
+    const def = S.BUILD[b.type];
+    if (!def || fixed(b.type) || !def.cat) { hint('Feste Anlagen kann man nicht nachbauen', false, 1600); return false; }
+    if (!world.unlocked[b.type]) { const i = unlockMs(b.type); hint(bName(b.type) + ' ist erst ab Meilenstein ' + (i < 0 ? '?' : i) + ' frei', false, 1800); return false; }
+    enterBuild(b.type);
+    if (!noRot(b.type)) st.rot = ((b.r | 0) % 4 + 4) % 4;
+    const rc = b.recipe && S.RECIPES[b.recipe] ? b.recipe : null;
+    const fi = b.type === 'filter' && b.filter ? b.filter : null;
+    st.pipe = { type: b.type, recipe: rc, filter: fi };
+    if (isLine(b.type) && st.path && st.path.s.x === st.path.e.x && st.path.s.y === st.path.e.y) st.path = null;
+    preview();
+    let txt = 'Gleiches bauen: ' + bName(b.type);
+    if (rc) txt += ' · Rezept ' + S.RECIPES[rc].name;
+    if (fi) txt += ' · Filter ' + ((S.ITEMS[fi] || {}).name || fi);
+    toast(txt);
+    return true;
+  }
+  function pipetteAtPointer() {
+    let b = null;
+    if (!touchy()) { const c = R.pick(ptrX, ptrY); if (c && c.inside !== false) b = bAt(c.x, c.y); }
+    if (!b && st.sel) b = world.blds[st.sel];
+    pipette(b);
+  }
+  // Nach dem Bauen Rezept/Filter des Vorbilds übernehmen
+  function applyPipe(nb) {
+    const pp = st.pipe;
+    if (!pp || !nb || nb.type !== pp.type) return;
+    try {
+      if (pp.recipe && nb.recipe !== pp.recipe && world.unlocked[pp.recipe] !== false) S.setRecipe(world, nb.id, pp.recipe);
+      if (pp.filter && fn('setFilter')) S.setFilter(world, nb.id, pp.filter);
+    } catch (e) {}
+  }
+
+  // ---------- Mehrfach-Abriss (Rechteck ziehen) ----------
+  function updateRect(a, b) {
+    const ar = AR(), W = ar ? ar.W : 96, H = ar ? ar.H : 96;
+    const x0 = Math.max(0, Math.min(a.x, b.x)), x1 = Math.min(W - 1, Math.max(a.x, b.x));
+    const y0 = Math.max(0, Math.min(a.y, b.y)), y1 = Math.min(H - 1, Math.max(a.y, b.y));
+    const old = st.rectSel;
+    if (old && old.x0 === x0 && old.x1 === x1 && old.y0 === y0 && old.y1 === y1 && old.ver === world.ver) return;
+    const ids = [];
+    let cost = 0;
+    for (const bd of world.list) {
+      if ((bd.area || 'top') !== area || fixed(bd.type)) continue;
+      if (bd.x > x1 || bd.x + bd.w - 1 < x0 || bd.y > y1 || bd.y + bd.h - 1 < y0) continue;
+      ids.push(bd.id); cost += (S.BUILD[bd.type] || {}).cost || 0;
+    }
+    st.rectSel = { x0, x1, y0, y1, ids, cost, ver: world.ver };
+    hoverHL(null);
+    const key = ids.join(',');
+    if (!old || old.key !== key) {
+      const gl = [];
+      for (let i = 0; i < ids.length && gl.length < 400; i++) { const bd = world.blds[ids[i]]; gl.push({ type: bd.type, x: bd.x, y: bd.y, r: bd.r || 0, shape: bd.shape, mask: bd.mask, ok: false }); }
+      if (gl.length) R.setGhost(gl); else R.clearGhost();
+    }
+    st.rectSel.key = key;
+    const tag = $('costTag');
+    tag.textContent = ids.length ? ids.length + ' Gebäude · +$' + fmt(cost) : 'Keine Gebäude';
+    tag.classList.toggle('no', !ids.length);
+    tag.classList.add('rm');
+    tag.classList.remove('hidden');
+    drawRect();
+  }
+  function placeRectTag() {
+    const tag = $('costTag');
+    tag.style.left = Math.min(innerWidth - 150, Math.max(0, ptrX)) + 'px';
+    tag.style.top = Math.max(60, ptrY - (touchy() ? 40 : 0)) + 'px';
+  }
+  function drawRect() {
+    const r = st.rectSel; if (!r) return;
+    const pts = [[r.x0, r.y0], [r.x1 + 1, r.y0], [r.x1 + 1, r.y1 + 1], [r.x0, r.y1 + 1]].map(([x, y]) => { try { const s = R.toScreen(x, y, 0.05); return Math.round(s.sx) + ',' + Math.round(s.sy); } catch (e) { return '0,0'; } }).join(' ');
+    $('selPoly').setAttribute('points', pts);
+    $('selRect').classList.remove('hidden');
+  }
+  function clearRect() {
+    st.rectSel = null;
+    try { R.clearGhost(); } catch (e) {}
+    $('selRect').classList.add('hidden');
+    const tag = $('costTag'); tag.classList.add('hidden'); tag.classList.remove('rm', 'no');
+  }
+  function finishRect() {
+    const sel = st.rectSel;
+    if (!sel || !sel.ids.length) { clearRect(); hint('Keine abreißbaren Gebäude im Bereich', false, 1600); return; }
+    $('costTag').classList.add('hidden');
+    const n = sel.ids.length;
+    confirmDlg(n + ' Gebäude abreißen (+$' + fmt(sel.cost) + ')?', n === 1 ? '1 Gebäude abreißen' : n + ' Gebäude abreißen', () => {
+      const m0 = world.money;
+      let k = 0;
+      for (const id of sel.ids) { const bd = world.blds[id]; if (bd && !fixed(bd.type) && S.remove(world, id)) k++; }
+      const got = world.money - m0;
+      clearRect();
+      if (k) { floatText((sel.x0 + sel.x1 + 1) / 2, (sel.y0 + sel.y1 + 1) / 2, '+$' + fmt(got)); toast(k + (k === 1 ? ' Gebäude' : ' Gebäude') + ' abgerissen · +$' + fmt(got)); }
+      if (st.sel && !world.blds[st.sel]) select(null);
+    }, () => clearRect());
+  }
+
+  // ---------- Statistik ----------
+  const earnHist = [];
+  function sampleEarn() {
+    if (!world) return;
+    const t = world.time || 0;
+    if (earnHist.length && t < earnHist[earnHist.length - 1][0]) earnHist.length = 0;
+    earnHist.push([t, world.earned || 0]);
+    while (earnHist.length > 2 && t - earnHist[0][0] > 60) earnHist.shift();
+  }
+  function earnRate() {
+    if (earnHist.length < 2) return null;
+    const a = earnHist[0], b = earnHist[earnHist.length - 1], span = b[0] - a[0];
+    return span >= 5 ? (b[1] - a[1]) / span * 60 : null;
+  }
+  const fmtT = (s) => { s = Math.floor(s || 0); const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60; return h ? h + ' h ' + m + ' min' : m + ' min ' + (s % 60) + ' s'; };
+  const fmtRate = (v) => (!v ? '–' : v >= 100 ? fmt(v) : fmtR(v));
+  function statsOpen() { return !$('statModal').classList.contains('hidden'); }
+  function openStats() { closeModals(); renderStats(); $('statModal').classList.remove('hidden'); $('statBtn').classList.add('on'); $('statBody').scrollTop = 0; }
+  function toggleStats() { if (statsOpen()) { $('statModal').classList.add('hidden'); $('statBtn').classList.remove('on'); } else openStats(); }
+  function renderStats() {
+    const body = $('statBody'), sc = body.scrollTop;
+    let rates = null;
+    if (fn('stats')) { try { rates = S.stats(world) || null; } catch (e) { rates = null; } }
+    const tot = world.stats || {}, made = tot.made || {}, sold = tot.sold || {};
+    const p = world.power || { supply: 0, demand: 0, sat: 1 };
+    const er = earnRate();
+    let h = '<div class="kpis">';
+    h += `<div class="kpi"><small>Gesamtverdienst</small><b class="gold"><i class="coin"></i>$${fmt(world.earned || 0)}</b><span>${er == null ? 'zählt für die Rangliste' : (er >= 0 ? '+' : '−') + '$' + fmt(Math.abs(er)) + ' pro Minute'}</span></div>`;
+    h += `<div class="kpi"><small>Geld</small><b><i class="coin"></i>$${fmt(world.money)}</b><span>Spielzeit ${fmtT(world.time)}</span></div>`;
+    const satP = Math.round((p.sat == null ? 1 : p.sat) * 100), low = p.demand > 0 && satP < 100;
+    h += `<div class="kpi wide2${low ? ' bad' : ''}"><small>Stromnetz (HQ)</small><b>${fmtR(p.supply || 0)} <em>MW Versorgung</em> · ${fmtR(p.demand || 0)} <em>MW Bedarf</em></b><span class="pbar${low ? ' r' : ' g'}"><i style="width:${p.supply ? Math.min(100, (p.demand || 0) / p.supply * 100) : 0}%"></i></span><span>${low ? '⚠ Nur ' + satP + ' % Strom – Maschinen laufen langsamer' : p.supply ? 'Auslastung ' + Math.round((p.demand || 0) / p.supply * 100) + ' %' : 'Kein Strom'}</span></div>`;
+    h += '</div>';
+    // Items
+    const ids = Object.keys(S.ITEMS);
+    for (const g of [made, sold].concat(rates ? [rates.made, rates.used, rates.sold] : [])) if (g) for (const it in g) if (!ids.includes(it)) ids.push(it);
+    const R3 = (g, it) => (g && g[it]) || 0;
+    const rows = ids.filter((it) => R3(made, it) || R3(sold, it) || (rates && (R3(rates.made, it) || R3(rates.used, it) || R3(rates.sold, it))));
+    h += `<h3>Waren${rates ? ' <small>pro Minute (letzte 60 s)</small>' : ''}</h3>`;
+    if (!rows.length) h += '<p class="note">Noch nichts hergestellt. Baue Bohrer und Maschinen – hier siehst du dann, was pro Minute entsteht.</p>';
+    else {
+      h += '<div class="stab">';
+      if (rates) h += '<div class="sr hd"><span>Ware</span><span>Prod.</span><span>Verbr.</span><span>Verkauf</span></div>';
+      else h += '<div class="sr hd two"><span>Ware</span><span>Hergestellt</span><span>Verkauft</span></div>';
+      for (const it of rows) {
+        const nm = `<span class="sn">${sw(it)}<span><b>${iname(it)}</b>${rates ? `<small>gesamt ${fmt(R3(made, it))} hergestellt · ${fmt(R3(sold, it))} verkauft</small>` : ''}</span></span>`;
+        if (rates) {
+          const mk = R3(rates.made, it), us = R3(rates.used, it), so = R3(rates.sold, it);
+          const short = us > mk * 1.02 + 0.05;
+          h += `<div class="sr">${nm}<span class="v pr${mk ? '' : ' z'}">${fmtRate(mk)}</span><span class="v us${short ? ' bad' : us ? '' : ' z'}"${short ? ' title="Mehr Verbrauch als Produktion"' : ''}>${fmtRate(us)}</span><span class="v so${so ? '' : ' z'}">${fmtRate(so)}</span></div>`;
+        } else h += `<div class="sr two">${nm}<span class="v pr">${fmt(R3(made, it))}</span><span class="v so">${fmt(R3(sold, it))}</span></div>`;
+      }
+      h += '</div>';
+      if (!rates) h += '<p class="note">Werte pro Minute folgen mit dem nächsten Update – bis dahin die Gesamtzahlen.</p>';
+      else h += '<p class="note">Rot = es wird mehr verbraucht als hergestellt.</p>';
+    }
+    // Gebäude
+    const cnt = {}, act = {};
+    for (const b of world.list) { cnt[b.type] = (cnt[b.type] || 0) + 1; if (b.on) act[b.type] = (act[b.type] || 0) + 1; }
+    const groups = CATS.map((c) => ({ name: c.name, types: Object.keys(S.BUILD).filter((t) => S.BUILD[t].cat === c.id && cnt[t]) }));
+    groups.push({ name: 'Feste Anlagen', types: Object.keys(S.BUILD).filter((t) => !S.BUILD[t].cat && cnt[t]) });
+    h += `<h3>Gebäude <small>${world.list.length} insgesamt</small></h3>`;
+    for (const g of groups) {
+      if (!g.types.length) continue;
+      const sum = g.types.reduce((a, t) => a + cnt[t], 0);
+      h += `<div class="sgrp"><h4>${esc(g.name)} <span>${sum}</span></h4><div class="sbl">`;
+      h += g.types.map((t) => {
+        const d = S.BUILD[t], on = (d.power > 0 || t === 'plant' || isPump(t)) ? `<small>${act[t] || 0} laufen</small>` : '';
+        return `<div class="sb"><i class="iic" style="background:${accent(t)}">${svg(symOf(t))}</i><span><b>${esc(d.name)}</b>${on}</span><em>${cnt[t]}</em></div>`;
+      }).join('');
+      h += '</div></div>';
+    }
+    body.innerHTML = h;
+    body.scrollTop = sc;
+  }
+
   // ---------- Eingaben ----------
   const ptrs = new Map();
   let one = null;     // Ein-Zeiger-Geste
@@ -1094,7 +1287,7 @@
     cv.addEventListener('pointerdown', onDown);
     cv.addEventListener('pointermove', onMove);
     cv.addEventListener('pointerup', onUp);
-    cv.addEventListener('pointercancel', (e) => { ptrs.delete(e.pointerId); one = null; if (ptrs.size < 2) two = null; });
+    cv.addEventListener('pointercancel', (e) => { ptrs.delete(e.pointerId); if (one && one.rect) clearRect(); one = null; if (ptrs.size < 2) two = null; });
     cv.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse' && !ptrs.size) { hoverHL(null); if (st.mode === 'build' && !st.drag) { st.anchor = null; preview(); } } });
     cv.addEventListener('wheel', (e) => { e.preventDefault(); const d = e.deltaMode === 1 ? e.deltaY * 30 : e.deltaY; R.zoomBy(Math.exp(Math.max(-200, Math.min(200, d)) * 0.0015)); }, { passive: false });
     addEventListener('keydown', onKey);
@@ -1110,6 +1303,7 @@
     if (ptrs.size === 2) {
       // Zwei Finger: laufende Aktion abbrechen
       if (one && one.belt) { st.path = one.prevPath; preview(); }
+      if (one && one.rect) clearRect();
       one = null; st.drag = null;
       const [a, b] = [...ptrs.values()];
       two = { mx: (a.x + b.x) / 2, my: (a.y + b.y) / 2, d: Math.hypot(b.x - a.x, b.y - a.y), ang: Math.atan2(b.y - a.y, b.x - a.x) };
@@ -1119,6 +1313,7 @@
     const touch = e.pointerType !== 'mouse';
     one = { id: e.pointerId, sx: e.clientX, sy: e.clientY, lx: e.clientX, ly: e.clientY, moved: false, btn: e.button, touch, pan: false, belt: false };
     if (!touch && (e.button === 1 || e.button === 2)) { one.pan = true; return; }
+    if (st.mode === 'remove') { one.rect = true; one.c0 = R.pick(e.clientX, e.clientY); return; }
     if (st.mode === 'build') {
       const c = R.pick(e.clientX, e.clientY);
       if (isLine(st.type)) { one.belt = true; one.prevPath = st.path; if (c) { st.path = { s: { x: c.x, y: c.y }, e: { x: c.x, y: c.y } }; st.drag = true; st.anchor = c; preview(); } }
@@ -1145,6 +1340,14 @@
       return;
     }
     if (!one.moved && Math.hypot(e.clientX - one.sx, e.clientY - one.sy) > TH) one.moved = true;
+    if (one.rect) {
+      const c = R.pick(e.clientX, e.clientY);
+      if (c && !one.c0) one.c0 = c;
+      if (one.moved && c && one.c0) updateRect(one.c0, c);
+      if (st.rectSel) placeRectTag();
+      one.lx = e.clientX; one.ly = e.clientY;
+      return;
+    }
     if (one.belt) {
       const c = R.pick(e.clientX, e.clientY);
       if (c && st.path && (c.x !== st.path.e.x || c.y !== st.path.e.y)) { st.path.e = { x: c.x, y: c.y }; preview(); }
@@ -1179,6 +1382,7 @@
     const g = one; one = null;
     if (!g.touch && g.btn === 2 && !g.moved) { if (st.mode !== 'select') cancel(); else select(null); return; }
     if (g.pan && g.moved) return;
+    if (g.rect && g.moved) { if (st.rectSel) finishRect(); return; }
     if (g.belt) {
       st.drag = null;
       if (!g.touch) confirmBuild();
@@ -1216,6 +1420,8 @@
     if (['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'KeyQ', 'KeyE'].includes(e.code)) { keys.add(e.code); if (e.code.startsWith('Arrow')) e.preventDefault(); return; }
     if (e.repeat) return;
     if (k === 'r') rotateAction();
+    else if (k === 't') toggleStats();
+    else if (k === 'p') pipetteAtPointer();
     else if (k === 'x') {
       const b = st.sel && world.blds[st.sel];
       if (st.mode === 'select' && b && !fixed(b.type)) { const c = (S.BUILD[b.type] || {}).cost || 0; if (S.remove(world, b.id)) { floatText(b.x + b.w / 2, b.y + b.h / 2, '+$' + fmt(c)); select(null); } }
@@ -1237,7 +1443,7 @@
   }
 
   // ---------- Spielschleife ----------
-  let last = 0, acc = 0, hudT = 0, tipT = 0, recT = 0, errShown = false, lastVer = -1;
+  let last = 0, acc = 0, hudT = 0, statT = 0, tipT = 0, recT = 0, errShown = false, lastVer = -1;
   function loop(now) {
     requestAnimationFrame(loop);
     const dt = last ? Math.min(0.1, (now - last) / 1000) : 0.016; last = now;
@@ -1254,6 +1460,8 @@
       updateMoney(dt);
       if (world.ver !== lastVer) { lastVer = world.ver; if (st.mode === 'build') preview(); }
       if ((hudT -= dt) <= 0) { hudT = 0.3; updateHud(); updateInfo(); if (st.mode === 'build' && curPlan) updateMB(); }
+      if ((statT -= dt) <= 0) { statT = 1; sampleEarn(); if (statsOpen()) renderStats(); $('statBtn').classList.toggle('on', statsOpen()); }
+      if (st.rectSel) drawRect();
       if ((tipT -= dt) <= 0) { tipT = 1; updateTips(); }
       if ((recT -= dt) <= 0) { recT = 5; record(); }
       if (now - lastSave > 20000) save();
@@ -1280,6 +1488,8 @@
       travel: (id, cb) => travel(id, cb),
       state() { return { mode: st.mode, type: st.type, rot: st.rot, sel: st.sel, area, path: st.path, plan: curPlan, money: world.money, ms: world.ms, msReady: world.msReady, earned: world.earned, blds: world.list.length }; },
       enterBuild, cancel, select, claim, tipStep, openOrders, plan: () => plan(), confirmBuild,
+      openStats, toggleStats, pipette: (id) => pipette(world.blds[id]), setMode,
+      rectSel: () => st.rectSel, pipe: () => st.pipe,
     };
   }
 

@@ -390,3 +390,22 @@ Wünsche des Nutzers: Öl und Grundwasser mit Pumpen, die man **überall auf der
 - **Aufträge**: HUD-Chip „Aufträge“ (LKW- und Schiff-Symbol mit Fortschritt) → Fenster mit beiden Aufträgen (benötigte Items mit Fortschritt, Belohnung, Phase-Text „LKW kommt in 4 s“, „Wird beladen“, „Hafen ab Meilenstein 3“), Knopf „Ablehnen“. Tippen auf Rampe/Kran öffnet dasselbe Info. Abschluss: Geld-Effekt + Toast.
 - Flüssigkeits-Anzeige im Info-Fenster (Netz: Inhalt/Kapazität, Flüssigkeit) für Pumpen, Rohre, Tanks, Raffinerie, Mischanlage. Zustände: „Kein Rohr angeschlossen“, „Rohr voll“, „Falsche Flüssigkeit im Rohr“.
 - Tipps/Hilfe kurz um Rohre und Aufträge ergänzen.
+
+---
+
+## 14. Nachtrag 4 – Leistung, Balance, Komfort (hat Vorrang vor allem davor)
+
+### 14.1 Instancing statischer Gebäudeteile (models.js + render.js)
+- `FFModels.parts(type) → { statics: [{ geo, mat }], dyn: { g, anim } | null }` (optional `castShadow`): `statics` = alle unbeweglichen Teile des Modells bei r = 0, im Modell-Koordinatensystem (Ursprung Mitte der Grundfläche), je Material EINE zusammengeführte Geometrie, geteilt und gecacht je `type`; `dyn` = nur die beweglichen/leuchtenden Teile mit ihrer Animation (gleiche `anim(dt, st)`-Signatur wie bei `make`). `make(type)` bleibt unverändert und funktioniert weiter (z. B. für Geister und Galerie).
+- render.js zeichnet `statics` je (type, Teil) als **ein InstancedMesh für alle Gebäude dieses Typs** (Matrix aus Position + Drehung) und hängt nur `dyn` als einzelne Gruppe an. Ziel: Draw-Calls bei 300 Gebäuden < 250. Fehlt `parts` (alte models.js), wie bisher `make` verwenden.
+- Höhleneingang-Hang (`caveEntrance`) und feste Gebäude dürfen weiter einzeln bleiben.
+
+### 14.2 Balance (sim.js)
+- Ziel-Zeiten für einen geübten Spieler (inkl. Bauzeit, grob): Meilenstein 1 ≈ 3–5 min, 2 ≈ 8–12 min, 3 ≈ 18–25 min, 4 ≈ 30–40 min, 5–6 ≈ 50–75 min, 7 ≈ 90–120 min, 8 ≈ 150 min. Anpassen über Mengen (`need`), Belohnungen, Kosten, Raten – **keine** neuen Gebäude/Items. Höhlen-Freischaltpreise prüfen.
+- Aufträge sollen sich lohnen (≈ 2× Verkauf), aber nicht den Fortschritt ersetzen.
+- Neue Funktion `FFSim.stats(world) → { made: {item: n/min}, used: {item: n/min}, sold: {item: n/min} }` – gleitender Durchschnitt über die letzten ~60 s Spielzeit (Ringpuffer, sparsam). `world.stats.made/sold` bleiben Gesamtzähler.
+
+### 14.3 Komfort (main.js)
+- **Statistik-Fenster** (Menü + HUD-Knopf): Produktion/Verbrauch/Verkauf pro Minute je Item (aus `FFSim.stats`), Gesamtverdienst, Gebäudezahlen je Typ, Strom.
+- **Pipette**: Werkzeug (Taste Q ist Kamera – nimm **P**) bzw. Knopf im Info-Fenster „Gleiches bauen“: übernimmt Typ, Drehung, Rezept/Filter des gewählten Gebäudes in den Bau-Modus; beim Bauen wird Rezept/Filter direkt gesetzt.
+- **Mehrfach-Abriss**: im Abriss-Modus über ein Rechteck ziehen → Bestätigung „N Gebäude abreißen (+$x)?“ (feste Gebäude ausgenommen).

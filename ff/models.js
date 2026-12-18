@@ -2476,6 +2476,34 @@
     return { g: g, anim: a };
   }
 
+  // parts(type) für Instancing (Vertrag 14.1): dieselbe Bauanleitung wie make(type).
+  // statics: unbewegliche Teile bei r = 0, je Material EINE Geometrie (geteilt, je type gecacht).
+  // dyn: Gruppe nur mit beweglichen/leuchtenden/farbwechselnden Teilen + anim(dt, st), oder null.
+  // make(type) = statics + dyn (gleiche Geometrien und Materialien, pixelgleich).
+  var PARTS = {};
+  function parts(type) {
+    var b = B[type];
+    if (!b) throw new Error('FFModels.parts: unbekannter Typ ' + type);
+    var c = TYPE_CACHE[type] || (TYPE_CACHE[type] = b.build());
+    var statics = PARTS[type];
+    if (!statics) {
+      statics = [];
+      // lift_top schaltet seine statischen Teile um (offen/verschüttet) → komplett in dyn
+      if (type !== 'lift_top') {
+        for (var i = 0; i < c.st.length; i++) {
+          var p = c.st[i];
+          statics.push({ geo: p.geo, mat: p.mat, cls: p.cls, castShadow: p.cls !== 'g', receiveShadow: true });
+        }
+      }
+      PARTS[type] = statics;
+    }
+    if (type === 'lift_top') { var mk = make(type); mk.g.name = type + ':dyn'; return { statics: statics, dyn: mk }; }
+    var g = new T.Group();
+    g.name = type + ':dyn';
+    var a = b.inst(c, g);
+    return { statics: statics, dyn: g.children.length ? { g: g, anim: a } : null };
+  }
+
   // ---------- Laufbänder ----------
   // Gummi-Belag mit Querrippen und Pfeilen (Periode 0.25 Felder). Kurven: u läuft entlang des Bogens
   // über 0.75 (= 3 Perioden), so bleiben Pfeile beim Übergang zur Geraden in Phase.
@@ -3248,7 +3276,7 @@
   var WIRE = { pole: [0, 2.0, 0], plant: [-0.95, 1.0, 0.95], hq: [1.1, 2.95, -1.1], lift_top: [-0.25, 2.6, 0], lift_down: [0, 3.9, 0] };
 
   window.FFModels = {
-    make: make, belt: belt, tick: tick, item: item, ore: ore, deco: deco, ghost: ghost,
+    make: make, parts: parts, belt: belt, tick: tick, item: item, ore: ore, deco: deco, ghost: ghost,
     caveEntrance: caveEntrance, ICON: ICON, ITEMS: ITEMS, WIRE: WIRE, SPEED: SPEED,
     pipe: pipe, pipeParts: pipeParts, vehicle: vehicle, FLUID: FLUID, PIPE_Y: PY
   };
