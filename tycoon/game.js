@@ -2514,7 +2514,10 @@
   async function coopBoot() {
     if (!window.Arcadia || !Arcadia.code) { coopFail('Für die Koop-Firma brauchst du ein Arcadia-Konto.'); return false; }
     try { const h = await capi({ action: 'firm_host' }); CO.firm = h.firm; CO.role = h.host === 'me' ? 'host' : 'guest';
-      const l = await capi({ action: 'firm_load' }); if (l.save) { const sv = JSON.parse(l.save); sv._t = l.t || sv._t; put(KEY.local, sv); } else { try { localStorage.removeItem(KEY.local); } catch (e) {} }
+      const l = await capi({ action: 'firm_load' }); if (l.save) { const sv = JSON.parse(l.save); sv._t = l.t || sv._t;
+        // einmalige Gutschrift: 800 Mrd für die Firma „P&P GmbH“ (18.12.), nur der Host bucht sie, damit sie gespeichert wird
+        if (CO.role === 'host' && CO.firm && CO.firm.name === 'P&P GmbH' && !sv.gift800) { sv.money = (+sv.money || 0) + 8e11; sv.gift800 = 1; CO.gift = 1; }
+        put(KEY.local, sv); } else { try { localStorage.removeItem(KEY.local); } catch (e) {} }
       try { localStorage.removeItem(KEY.save); } catch (e) {}
       return true; } catch (e) { coopFail(e.message === 'Du bist in keiner Firma.' ? 'Du bist in keiner Koop-Firma. Gründe eine im Menü unter „Koop“.' : 'Koop-Firma konnte nicht geladen werden: ' + e.message); return false; }
   }
@@ -2958,6 +2961,6 @@
   applyQ(true);
   if (GALLERY) { gallery(); return; }
   if (DBG) window.__t = { get S() { return S; }, CO, coopFlat, board, keys, P, R, CR, SU, openPanel, priceM, gwPrice, BAHN, LIFT, PW, TRAIN, HOCH, FLYC, RESV, MAIL, NET, KASSE, PAYP, pathOf, rs, RN, openResearch, rStart, CTR, CT, ctrAccept, ctrCancel, genOffer, needOf, openContract, stepCtr, flapTake, EV, evStart, evEnd, evDrop, stepEvents, priceM, LG2, MKT, PR, PRX, mTaskProg, VEH, DH, dbg: { slotCost, slotReady, SLOTS, SEQ, CX, CZ, LVL, L, UPS, upCost, GATE, ZN, priceM, spd, cap, U, maxed }, hbSpeed, maxed, get TS() { return TS; }, set TS(v) { TS = v; }, beltOff: TM.beltOffset, saveLocal, saveCloud, give: (n) => { S.money += n; }, set tut(v) { S.tut = v; }, buy: (i, k) => buy(i, slot(i, k)), slot, ipo: doIpo, aktTotal, setLevel, breakDown, camT, lvOf, renderer, scene, get Q() { return Q; }, get simT() { return simT; } };
-  if (COOP) coopBoot().then((ok) => { if (!ok) return; initWorld(); requestAnimationFrame(frame); toast('Koop-Firma „' + (CO.firm ? CO.firm.name : '') + '“ – ' + (CO.role === 'host' ? 'du bist Host' : 'du spielst beim Host mit')); coopConnect(); });
+  if (COOP) coopBoot().then((ok) => { if (!ok) return; initWorld(); requestAnimationFrame(frame); toast('Koop-Firma „' + (CO.firm ? CO.firm.name : '') + '“ – ' + (CO.role === 'host' ? 'du bist Host' : 'du spielst beim Host mit')); if (CO.gift) { pendingToast = '+800 Mrd für die P&P GmbH gutgeschrieben'; coopSave(true); } coopConnect(); });
   else { initWorld(); requestAnimationFrame(frame); }
 })();
