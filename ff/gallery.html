@@ -1,0 +1,269 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Factory Flow – Modell-Galerie</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #cfe2e8; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; }
+  canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+  #ui { position: fixed; left: 8px; top: 8px; right: 8px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; pointer-events: none; }
+  #ui > * { pointer-events: auto; }
+  h1 { margin: 0 8px 0 0; font-size: 16px; color: #3b3734; background: rgba(255,250,240,.85); padding: 6px 10px; border-radius: 10px; }
+  button { font: inherit; font-size: 14px; border: 0; border-radius: 10px; padding: 8px 12px; background: #fff8ea; color: #3b3734; box-shadow: 0 1px 3px rgba(0,0,0,.25); cursor: pointer; min-height: 36px; }
+  button.on { background: #e2892f; color: #fff; }
+  #info { position: fixed; left: 8px; bottom: 8px; font-size: 12px; color: #3b3734; background: rgba(255,250,240,.85); padding: 4px 8px; border-radius: 8px; }
+  #help { position: fixed; right: 8px; bottom: 8px; font-size: 12px; color: #3b3734; background: rgba(255,250,240,.85); padding: 4px 8px; border-radius: 8px; max-width: 46vw; }
+  @media (max-width: 600px) { #help { display: none; } }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="ui">
+  <h1>Factory Flow · Modelle</h1>
+  <button id="bAnim" class="on">Animation an</button>
+  <button id="bPow">Strom 50 %</button>
+  <button data-v="all">Alles</button>
+  <button data-v="bld">Gebäude</button>
+  <button data-v="new">Höhle/Farm</button>
+  <button data-v="belt">Bänder</button>
+  <button data-v="items">Items</button>
+  <button data-v="nat">Natur</button>
+</div>
+<div id="info"></div>
+<div id="help">Ziehen: drehen · Rechts/2 Finger: schieben · Rad/Kneifen: Zoom</div>
+<script src="/vendor/three.min.js"></script>
+<script src="models.js?v=1"></script>
+<script>
+(function () {
+  'use strict';
+  var T = THREE, M = FFModels, PI = Math.PI, HP = PI / 2;
+  var cv = document.getElementById('c');
+  var mobile = /Mobi|Android/i.test(navigator.userAgent);
+  var R = new T.WebGLRenderer({ canvas: cv, antialias: true });
+  R.setPixelRatio(Math.min(mobile ? 1.5 : 2, window.devicePixelRatio || 1));
+  R.shadowMap.enabled = true; R.shadowMap.type = T.PCFSoftShadowMap;
+  var scene = new T.Scene();
+  scene.background = new T.Color('#cfe2e8');
+  scene.fog = new T.Fog('#cfe2e8', 60, 140);
+  var cam = new T.PerspectiveCamera(40, 1, 0.1, 400);
+
+  scene.add(new T.HemisphereLight('#fff4e2', '#6f6650', 0.6));
+  var sun = new T.DirectionalLight('#fff0d6', 0.85);
+  sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
+  var sc = sun.shadow.camera; sc.left = -34; sc.right = 34; sc.top = 34; sc.bottom = -34; sc.near = 1; sc.far = 120;
+  sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.02;
+  scene.add(sun); scene.add(sun.target);
+
+  var ground = new T.Mesh(new T.PlaneGeometry(200, 200), new T.MeshStandardMaterial({ color: '#86a453', roughness: 1 }));
+  ground.rotation.x = -HP; ground.receiveShadow = true; scene.add(ground);
+  var grid = new T.GridHelper(80, 80, '#7a974a', '#7f9c4e'); grid.position.set(22, 0.002, 12); scene.add(grid);
+  var cavePad = new T.Mesh(new T.PlaneGeometry(14, 10), new T.MeshStandardMaterial({ color: '#4f4840', roughness: 1 }));
+  cavePad.rotation.x = -HP; cavePad.position.set(37, 0.004, 21); cavePad.receiveShadow = true; scene.add(cavePad);
+
+  function label(text, x, y, z, s) {
+    var c = document.createElement('canvas'), g = c.getContext('2d');
+    c.width = 512; c.height = 96;
+    g.font = 'bold 44px system-ui, sans-serif';
+    var w = Math.min(500, g.measureText(text).width + 40);
+    g.fillStyle = 'rgba(40,36,32,0.78)';
+    var x0 = (512 - w) / 2; g.beginPath(); g.moveTo(x0 + 20, 12); g.arcTo(x0 + w, 12, x0 + w, 84, 20); g.arcTo(x0 + w, 84, x0, 84, 20); g.arcTo(x0, 84, x0, 12, 20); g.arcTo(x0, 12, x0 + w, 12, 20); g.fill();
+    g.fillStyle = '#fff6e4'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, 256, 50);
+    var tex = new T.CanvasTexture(c);
+    var sp = new T.Sprite(new T.SpriteMaterial({ map: tex, depthWrite: false }));
+    s = s || 1; sp.scale.set(2.6 * s, 0.49 * s, 1); sp.position.set(x, y, z); scene.add(sp);
+    return sp;
+  }
+
+  var anims = [];
+  var DEF = { hq: [5, 5], drill: [3, 3], smelter: [3, 3], press: [3, 3], assembler: [3, 3], plant: [3, 3], sell: [3, 3], storage: [2, 3], splitter: [1, 1], merger: [1, 1], pole: [1, 1], farm: [3, 3], lift_top: [3, 3], lift_down: [3, 3] };
+  var NAMES = { hq: 'Hauptquartier', drill: 'Bohrer', smelter: 'Schmelze', press: 'Formpresse', assembler: 'Montagewerk', plant: 'Kraftwerk', sell: 'Verkauf', storage: 'Lager', splitter: 'Splitter', merger: 'Zusammenf.', pole: 'Strommast', farm: 'Farm', lift_top: 'Aufzug oben', lift_down: 'Aufzug Höhle' };
+  var OUT = { smelter: 'ingot_copper', press: 'plate', assembler: 'motor', storage: 'concrete' };
+  function place(type, cx, cz, r, extra) {
+    var m = M.make(type);
+    m.g.position.set(cx, 0, cz); m.g.rotation.y = -(r || 0) * HP;
+    m.g.traverse(function (o) { if (o.isMesh) { o.castShadow = o.castShadow; } });
+    scene.add(m.g);
+    var st = Object.assign({ on: true, sat: 1, prog: 0, recipe: null, outItem: OUT[type] || null }, extra || {});
+    anims.push({ a: m.anim, st: st });
+    return m;
+  }
+
+  // Reihe 1: Gebäude
+  var x = 0, row1 = ['hq', 'drill', 'smelter', 'press', 'assembler', 'plant', 'sell', 'storage', 'splitter', 'merger', 'pole'];
+  row1.forEach(function (t) {
+    var d = DEF[t];
+    place(t, x + d[0] / 2, 0, 0);
+    label(NAMES[t], x + d[0] / 2, t === 'pole' ? 2.6 : (d[0] >= 3 ? 3.9 : 2.2), -d[1] / 2 - 0.2, d[0] < 2 ? 0.55 : 0.9);
+    x += d[0] + 1.2;
+  });
+  // Geister
+  var gx = x + 1.5;
+  [true, false].forEach(function (ok, i) {
+    var m = M.make('drill'); var gm = M.ghost(ok);
+    m.g.traverse(function (o) { if (o.isMesh) { o.material = gm; o.castShadow = false; } });
+    m.g.position.set(gx + i * 3.6, 0, 0); scene.add(m.g);
+  });
+  label('Geist ok / nein', gx + 1.8, 3.6, -1.7, 0.9);
+
+  // Reihe 2: Bänder – je Stufe eine Schleife im Uhrzeigersinn (R-Kurven) und eine dagegen (L-Kurven)
+  var beltItems = [];
+  var CW = [[0, 0, 0], [1, 0, 0], [2, 0, 1], [2, 1, 1], [2, 2, 2], [1, 2, 2], [0, 2, 3], [0, 1, 3]];
+  var CCW = [[0, 0, 1], [0, 1, 1], [0, 2, 0], [1, 2, 0], [2, 2, 3], [2, 1, 3], [2, 0, 2], [1, 0, 2]];
+  var ITEM_IDS = Object.keys(M.ITEMS);
+  function loop(cells, ox, oz, tier, seed) {
+    var path = cells.map(function (c, i) {
+      var prev = cells[(i + cells.length - 1) % cells.length][2], r = c[2];
+      var from = (prev + 2) % 4, shape = from === (r + 2) % 4 ? 'S' : (from === (r + 3) % 4 ? 'L' : 'R');
+      var b = M.belt(tier, shape);
+      b.g.position.set(ox + c[0] + 0.5, 0, oz + c[1] + 0.5); b.g.rotation.y = -r * HP; scene.add(b.g);
+      return { x: ox + c[0] + 0.5, z: oz + c[1] + 0.5, r: r, shape: shape };
+    });
+    for (var i = 0; i < 6; i++) beltItems.push({ path: path, s: i * 8 / 6, tier: tier, id: ITEM_IDS[(seed + i * 3) % ITEM_IDS.length] });
+  }
+  for (var t = 1; t <= 3; t++) {
+    var ox = (t - 1) * 8.5;
+    loop(CW, ox, 6, t, t * 2);
+    loop(CCW, ox + 4, 6, t, t * 5);
+    label('Band ' + ['I', 'II', 'III'][t - 1] + '  (R | L)', ox + 3.5, 1.2, 5.4, 0.9);
+  }
+  // Einzelne S/L/R-Felder mit Beschriftung
+  ['S', 'L', 'R'].forEach(function (s, i) {
+    for (var t2 = 1; t2 <= 3; t2++) {
+      var b = M.belt(t2, s); b.g.position.set(27 + i * 1.6, 0, 6.5 + (t2 - 1) * 1.3); scene.add(b.g);
+    }
+    label(s, 27 + i * 1.6, 0.9, 5.6, 0.5);
+  });
+  var inst = {};
+  beltItems.forEach(function (it) { inst[it.id] = (inst[it.id] || 0) + 1; });
+  var IM = {};
+  Object.keys(inst).forEach(function (id) {
+    var d = M.item(id), im = new T.InstancedMesh(d.geo, d.mat, inst[id]);
+    im.castShadow = true; im.receiveShadow = true; im.instanceMatrix.setUsage(T.DynamicDrawUsage); scene.add(im); IM[id] = { m: im, n: 0 };
+  });
+  var _m = new T.Matrix4(), _q = new T.Quaternion(), _p = new T.Vector3(), _s = new T.Vector3(1, 1, 1), _y = new T.Vector3(0, 1, 0);
+  function itemPos(c, p) {
+    var lx, lz, a;
+    if (c.shape === 'S') { lx = -0.5 + p; lz = 0; a = 0; }
+    else {
+      var L = c.shape === 'L', cx = 0.5, cz = L ? -0.5 : 0.5, a0 = PI, a1 = L ? HP : PI * 1.5, ang = a0 + (a1 - a0) * p;
+      lx = cx + 0.5 * Math.cos(ang); lz = cz + 0.5 * Math.sin(ang);
+      var dx = -Math.sin(ang) * (a1 - a0), dz = Math.cos(ang) * (a1 - a0);
+      a = -Math.atan2(dz, dx);
+    }
+    var th = -c.r * HP, co = Math.cos(th), si = Math.sin(th);
+    return { x: c.x + lx * co + lz * si, z: c.z - lx * si + lz * co, a: a + th };
+  }
+  function updItems(dt) {
+    for (var k in IM) IM[k].n = 0;
+    beltItems.forEach(function (it) {
+      it.s = (it.s + dt * M.SPEED[it.tier]) % it.path.length;
+      var i = Math.floor(it.s), c = it.path[i], pp = itemPos(c, it.s - i);
+      _q.setFromAxisAngle(_y, pp.a); _p.set(pp.x, 0.22, pp.z);
+      var o = IM[it.id]; o.m.setMatrixAt(o.n++, _m.compose(_p, _q, _s));
+    });
+    for (k in IM) IM[k].m.instanceMatrix.needsUpdate = true;
+  }
+
+  // Reihe 3: Items (3× vergrößert auf Sockeln)
+  var ped = new T.CylinderGeometry(0.42, 0.46, 0.12, 12), pedM = new T.MeshStandardMaterial({ color: '#e6dcc6', flatShading: true });
+  ITEM_IDS.forEach(function (id, i) {
+    var px = i * 1.55, pz = 12.5;
+    var p = new T.Mesh(ped, pedM); p.position.set(px, 0.06, pz); p.receiveShadow = true; scene.add(p);
+    var d = M.item(id), m = new T.Mesh(d.geo, d.mat); m.scale.setScalar(3); m.position.set(px, 0.12, pz); m.rotation.y = 0.5; m.castShadow = true; scene.add(m);
+    var m1 = new T.Mesh(d.geo, d.mat); m1.position.set(px, 0, pz + 0.8); m1.castShadow = true; scene.add(m1);
+    label(M.ITEMS[id].name, px, 1.25, pz - 0.2, 0.5);
+  });
+
+  // Reihe 4: Erz und Deko
+  var NAT = [['ore', 1, 'Eisenerz'], ['ore', 2, 'Kupfererz'], ['ore', 3, 'Kohle'], ['ore', 4, 'Kalkstein'], ['deco', 'tree', 'Baum'], ['deco', 'tree', 'Baum'], ['deco', 'rock', 'Fels'], ['deco', 'bush', 'Busch'], ['deco', 'grass', 'Gras'], ['deco', 'reed', 'Schilf']];
+  NAT.forEach(function (n, i) {
+    var o = n[0] === 'ore' ? M.ore(n[1]) : M.deco(n[1]);
+    o.position.set(i * 1.6, 0, 17); scene.add(o);
+    if (n[0] === 'ore') { var o2 = M.ore(n[1]); o2.position.set(i * 1.6, 0, 18); scene.add(o2); }
+    label(n[2], i * 1.6, n[1] === 'tree' ? 2.3 : 1.2, 16.4, 0.5);
+  });
+
+  // Höhle und Farm (Nachtrag)
+  place('farm', 3.5, 22, 0); label('Farm', 3.5, 1.6, 20.3, 0.8);
+  var ce = M.caveEntrance(); ce.position.set(12.5, 0, 22); scene.add(ce);
+  place('lift_top', 12.5, 22, 0, { open: true }); label('Aufzug + Höhleneingang', 11.5, 3.9, 19.4, 0.9);
+  var ce2 = M.caveEntrance(); ce2.position.set(21.5, 0, 22); scene.add(ce2);
+  place('lift_top', 21.5, 22, 0, { open: false }); label('verschüttet', 20.5, 3.2, 19.4, 0.8);
+  place('lift_down', 33, 22, 0); label('Aufzug Höhle', 33, 4.6, 20.3, 0.8);
+  ['stalagmite', 'crystal', 'lamp', 'cavewall', 'cavewall', 'stalagmite', 'crystal'].forEach(function (k, i) {
+    var o = M.deco(k); o.position.set(36.5 + (i % 4) * 1.4, 0, 20 + Math.floor(i / 4) * 2.5); scene.add(o);
+    if (i < 4) label(k, 36.5 + i * 1.4, 3.2, 19.3, 0.5);
+  });
+  var cl = new T.PointLight('#ffc070', 1.2, 6); cl.position.set(39.3, 1.0, 20); scene.add(cl);
+
+  // Kamera (selbst geschrieben, Maus/Touch)
+  var camS = { tx: 22, ty: 0, tz: 11, d: 46, yaw: -0.5, pitch: 0.85 };
+  var VIEWS = {
+    all: { tx: 22, tz: 11, d: 46, yaw: -0.5, pitch: 0.85 },
+    bld: { tx: 20, tz: 0, d: 30, yaw: -0.3, pitch: 0.7 },
+    new: { tx: 20, tz: 22, d: 22, yaw: -0.4, pitch: 0.7 },
+    belt: { tx: 15, tz: 7.5, d: 18, yaw: -0.2, pitch: 0.9 },
+    items: { tx: 12, tz: 12.8, d: 15, yaw: 0, pitch: 0.75 },
+    nat: { tx: 7, tz: 17.4, d: 12, yaw: -0.2, pitch: 0.7 }
+  };
+  function setView(v) { if (typeof v === 'string') v = VIEWS[v]; Object.assign(camS, v); }
+  document.querySelectorAll('[data-v]').forEach(function (b) { b.onclick = function () { setView(b.dataset.v); }; });
+  function updCam() {
+    var cp = Math.cos(camS.pitch);
+    cam.position.set(camS.tx + camS.d * cp * Math.sin(camS.yaw), camS.ty + camS.d * Math.sin(camS.pitch), camS.tz + camS.d * cp * Math.cos(camS.yaw));
+    cam.lookAt(camS.tx, camS.ty, camS.tz);
+    sun.position.set(camS.tx - 14, 26, camS.tz + 12); sun.target.position.set(camS.tx, 0, camS.tz);
+  }
+  var ptrs = new Map(), last = null;
+  function pan(dx, dy) {
+    var k = camS.d * 0.0016, s = Math.sin(camS.yaw), c = Math.cos(camS.yaw);
+    camS.tx -= (dx * c + dy * s) * k; camS.tz -= (-dx * s + dy * c) * k;
+  }
+  function two() {
+    var a = Array.from(ptrs.values()); var dx = a[0].x - a[1].x, dy = a[0].y - a[1].y;
+    return { d: Math.hypot(dx, dy), x: (a[0].x + a[1].x) / 2, y: (a[0].y + a[1].y) / 2 };
+  }
+  cv.addEventListener('pointerdown', function (e) { cv.setPointerCapture(e.pointerId); ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY, b: e.button, sh: e.shiftKey }); last = ptrs.size === 2 ? two() : null; });
+  cv.addEventListener('pointermove', function (e) {
+    var p = ptrs.get(e.pointerId); if (!p) return;
+    var dx = e.clientX - p.x, dy = e.clientY - p.y; p.x = e.clientX; p.y = e.clientY;
+    if (ptrs.size === 1) {
+      if (p.b === 2 || p.sh) pan(dx, dy);
+      else { camS.yaw -= dx * 0.006; camS.pitch = Math.max(0.15, Math.min(1.45, camS.pitch + dy * 0.005)); }
+    } else if (ptrs.size === 2) {
+      var n = two();
+      if (last) { camS.d = Math.max(3, Math.min(120, camS.d * last.d / Math.max(1, n.d))); pan(n.x - last.x, n.y - last.y); }
+      last = n;
+    }
+  });
+  function up(e) { ptrs.delete(e.pointerId); last = ptrs.size === 2 ? two() : null; }
+  cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+  cv.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+  cv.addEventListener('wheel', function (e) { e.preventDefault(); camS.d = Math.max(3, Math.min(120, camS.d * Math.exp(e.deltaY * 0.001))); }, { passive: false });
+
+  var animOn = true, half = false;
+  var bA = document.getElementById('bAnim'), bP = document.getElementById('bPow');
+  bA.onclick = function () { animOn = !animOn; bA.classList.toggle('on', animOn); bA.textContent = 'Animation ' + (animOn ? 'an' : 'aus'); };
+  bP.onclick = function () { half = !half; bP.classList.toggle('on', half); };
+
+  function resize() { var w = innerWidth, h = innerHeight; R.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); }
+  addEventListener('resize', resize); resize();
+
+  var info = document.getElementById('info'), prev = performance.now(), fps = 60, fc = 0, ft = 0;
+  updItems(0);
+  function frame(now) {
+    var dt = Math.max(0, Math.min(0.05, (now - prev) / 1000)); prev = now;
+    if (animOn) { M.tick(dt); updItems(dt); }
+    for (var i = 0; i < anims.length; i++) { var a = anims[i]; a.st.on = animOn; a.st.sat = half ? 0.5 : 1; a.a(dt, a.st); }
+    updCam();
+    R.render(scene, cam);
+    fc++; ft += dt; if (ft > 0.5) { fps = fc / ft; fc = 0; ft = 0; info.textContent = 'Draw-Calls ' + R.info.render.calls + ' · Dreiecke ' + R.info.render.triangles + ' · ' + fps.toFixed(0) + ' fps'; }
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+  window.__g = { setView: setView, cam: camS, renderer: R, scene: scene, anims: anims };
+})();
+</script>
+</body>
+</html>

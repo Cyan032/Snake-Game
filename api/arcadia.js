@@ -23,6 +23,8 @@ const BOARDS = {
   tycoon3: { max: 1e30 }, // Erz-Tycoon ab dem Rekord-Reset: nur Verdienst ab dann (tycoon2 bleibt unbenutzt liegen)
   sol: { low: true, min: 30, max: 36000 },
   rail: { max: 1e8 },
+  // Factory Flow: Gesamtverdienst
+  ff: { max: 1e15 },
   // Erz-Tycoon Koop-Firmen: Eintrag unter der Firmen-ID (f:<id>), Anzeige mit Firmenname und beiden Spielern
   tycoonfirm: { max: 1e30 },
 };
@@ -36,7 +38,7 @@ const SEASON = 3, SAVEF = 'save3';
 const BAD = ['arsch', 'fick', 'fuck', 'hure', 'nazi', 'hitler', 'nigg', 'neger', 'schwuchtel', 'fotze', 'wichs', 'bitch', 'cunt', 'dick', 'penis', 'vagina', 'sex', 'porn', 'kanake', 'spast', 'missgeburt', 'shit', 'scheiss', 'scheiß', 'hurensohn', 'whore', 'slut', 'faggot', 'retard', 'kkk', 'heil'];
 
 // Cloud-Spielstand: erlaubte Schlüssel und Zusammenführen (es gewinnt immer das Bessere)
-const SAVE_RX = /^(snake\.rec\.[a-z]+$|snake\.park$|(flug|dino|block|fruit|stack|up|vier|ttt|sol|zombie2|zcoop2|tycoon3|tycoon3n|rail)\.rec$|(sol|vier|ttt)\.stats$|zombie\.(xp|stars|research)$|tycoon2\.save$|rail\.save$)/;
+const SAVE_RX = /^(snake\.rec\.[a-z]+$|snake\.park$|(flug|dino|block|fruit|stack|up|vier|ttt|sol|zombie2|zcoop2|tycoon3|tycoon3n|rail|ff)\.rec$|(sol|vier|ttt)\.stats$|zombie\.(xp|stars|research)$|tycoon2\.save$|rail\.save$|ff\.save$)/;
 const num = (x) => (Number.isFinite(+x) ? Math.max(0, +x) : 0);
 function mergeVal(k, a, b) {
   if (a === undefined || a === null) return clean(k, b); if (b === undefined || b === null) return clean(k, a);
@@ -57,7 +59,7 @@ function mergeVal(k, a, b) {
   }
   if (k === 'zombie.stars') { const o = { ...a }; for (const x in b) o[x] = Math.max(o[x] || 0, b[x] || 0); return o; }
   if (k === 'zombie.research') { const n = (b._t || 0) > (a._t || 0) ? { ...b } : { ...a }; if (a.e === b.e && a.e) n.b = Math.max(a.b || 0, b.b || 0); return n; } // Startpunkt der FP: immer der höhere
-  if (k === 'tycoon2.save' || k === 'rail.save') return (b._t || 0) > (a._t || 0) ? b : a; // Spielstand: der neuere gewinnt
+  if (k === 'tycoon2.save' || k === 'rail.save' || k === 'ff.save') return (b._t || 0) > (a._t || 0) ? b : a; // Spielstand: der neuere gewinnt
   if (k === 'sol.rec') return a && b ? Math.min(a, b) : a || b;
   return Math.max(a, b);
 }
@@ -73,6 +75,7 @@ function cleanTree(v, d) {
 }
 function clean(k, v) {
   if (k === 'rail.save') { const o = cleanTree(v, 0); return o && typeof o === 'object' && JSON.stringify(o).length <= 4000 ? o : {}; }
+  if (k === 'ff.save') { const z = v && typeof v.z === 'string' && v.z.length <= 90000 ? v.z : ''; return z ? { _t: num(v._t), z } : {}; } // Factory Flow: Spielstand als kompakter Text
   if (k === 'tycoon2.save') { const o = cleanTree(v, 0); return o && typeof o === 'object' && JSON.stringify(o).length <= 16000 ? o : {}; }
   if (k === 'snake.park') {
     const o = {}; if (v && typeof v === 'object') for (const id of Object.keys(v).slice(0, 100)) if (/^[a-z0-9]{1,8}$/.test(id) && v[id]) o[id] = { t: num(v[id].t), s: Math.min(5, num(v[id].s)) };
@@ -311,7 +314,7 @@ module.exports = async (req, res) => {
     }
     if (action === 'save') {
       const incoming = b.data && typeof b.data === 'object' ? b.data : {};
-      if (JSON.stringify(incoming).length > 60000) return send(413, { error: 'Spielstand zu groß.' });
+      if (JSON.stringify(incoming).length > 160000) return send(413, { error: 'Spielstand zu groß.' });
       if (await limited('rlsave:' + uid, 20, 60)) return send(429, { error: 'Zu oft gespeichert.' });
       if (b.season !== SEASON) return send(200, { data: {} });
       // alter Cloud-Stand (vor Saison 3) und neuer werden zusammengeführt, damit nichts außer dem Erz-Tycoon-Rekord verloren geht

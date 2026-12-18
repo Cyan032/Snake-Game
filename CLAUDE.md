@@ -29,7 +29,7 @@ Ein Push auf `main` löst sofort den Deploy bei Vercel aus, es gibt keine Stagin
 | `rekorde/` | Ranglisten aller Spiele |
 | `vendor/three.min.js` | three.js r128 (Zombie, Rail Rush; der Erz-Tycoon lädt es selbst) |
 | `tools/devserver.js` | Lokaler Testserver mit Mini-Redis |
-| Spiele | `snake/`, `flug/`, `dino/`, `block/`, `solitaire/`, `vier/`, `ttt/`, `fruit/`, `stack/`, `up/`, `zombie/`, `tycoon/`, `rail/` (ausgeblendet) |
+| Spiele | `snake/`, `flug/`, `dino/`, `block/`, `solitaire/`, `vier/`, `ttt/`, `fruit/`, `stack/`, `up/`, `zombie/`, `tycoon/`, `rail/` (ausgeblendet), `ff/` (Factory Flow, nur Dev) |
 
 ## Konto, Speichern und Rekorde
 - Konto = 12-stelliger Code, Server-ID `uidOf(code)`. Im Browser: `localStorage['arcadia.code']`, `Arcadia.code`, `Arcadia.name`.
