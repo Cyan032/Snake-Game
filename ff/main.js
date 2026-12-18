@@ -286,6 +286,7 @@
     if (st.mode !== 'select') { cancel(); return; }
     if (st.sel) select(null);
   }
+  function openMenu() { closeModals(); $('menuModal').classList.remove('hidden'); }
   function closeModals() { document.querySelectorAll('.modal').forEach((m) => m.classList.add('hidden')); }
   function updateTools() {
     $('tSel').classList.toggle('on', st.mode === 'select');
