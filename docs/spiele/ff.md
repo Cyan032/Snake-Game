@@ -14,14 +14,17 @@
   - Fertigung in Schmelze, Formpresse und Montagewerk.
   - Strom: HQ liefert 12 MW, Kohlekraftwerk 30 MW (Kohle oder Bio-Brikett), Masten mit Reichweite 6 und Verbindung 12.
   - Anzeige: Kabel zwischen Netzknoten (Spannbaum) und von jeder versorgten Maschine zum nächsten Knoten (`buildWires` in `render.js`, nur Optik). HUD-Strom = genutzt/verfügbar. Info-Fenster nennt den Grund beim Warten (kein Band am Eingang, falsches Material, Ausgang voll).
-  - 7 Meilensteine: Lieferungen ans HQ schalten Gebäude und Rezepte frei; Überschuss am HQ wird zu 50 % verkauft. Geld kommt vom Verkaufsterminal.
+  - **Flüssigkeiten** (`water`, `oil`, nur in Rohren): Brunnen- und Ölpumpe überall auf Wiese der Oberfläche, Rohre `pipe` (Maske `b.mask`), Tank (400), Raffinerie (Kunststoff, Gummi, Treibstoff), Mischanlage (Kalkstein + Wasser → Beton). Netze = Zusammenhangskomponenten aus Rohren/Tanks/Ports mit einer Flüssigkeit (`fluidInfo`, `b.fst`).
+  - **Logistik:** Filter (`b.filter`, passendes nach vorn, Rest zur Seite), Band-Upgrade per `upgrade()` (Items bleiben).
+  - **Aufträge:** Landstraße von Westen (`terr 5`) zur LKW-Rampe `dock_truck`, Fluss an der Ostseite (`terr 2`, Kai `terr 6`) mit Hafenkran `dock_ship` (ab Meilenstein 3). `world.orders.{truck,ship}` mit Phasen arrive/load/leave/wait/locked, `t`, `dur`; Docks nehmen nur fehlende Items an; `skipOrder`. Erzeugung über gespeichertes `world.rng`, nur herstellbare Items (`makeable`).
+  - 9 Meilensteine: Lieferungen ans HQ schalten Gebäude und Rezepte frei; Überschuss am HQ wird zu 50 % verkauft. Geld kommt vom Verkaufsterminal.
 - **Speichern:**
-  - `ff.save = {_t, z}`, wobei `z` der kompakte Text aus `serialize` + `cam` + `area` ist (Speicherversion `SAVE_VERSION` = 3; v2-Stände werden geladen, unpassende Gebäude entfernt und erstattet → `world.refund`, main.js zeigt einen Hinweis).
+  - `ff.save = {_t, z}`, wobei `z` der kompakte Text aus `serialize` + `cam` + `area` ist (Speicherversion `SAVE_VERSION` = 4; v2/v3-Stände werden geladen, unpassende Gebäude entfernt und erstattet → `world.refund`, main.js zeigt einen Hinweis).
   - Der Server nimmt `z` bis 90000 Zeichen; der Client schickt Werte über 95000 Zeichen gar nicht in die Cloud. Das Limit für einen ganzen Cloud-Spielstand wurde dafür auf 160000 erhöht.
   - Rekord `ff.rec` = Gesamtverdienst `world.earned` (Rangliste `ff`, max. 1e15).
 - **Erweitern:** Neue Gebäude-Typen nur **hinten** an `TYPES` in `sim.js` anhängen (Speicherformat nutzt Indizes). Gleiches gilt für Items und Rezepte.
 - **Testen:**
-  - `node ff/sim.test.js` (21 Tests, u. a. Durchsatz, Stau, Kurven, Splitter, Strom, Aufzug, Speichern, Leistung).
+  - `node ff/sim.test.js` (31 Tests, u. a. Durchsatz, Stau, Kurven, Splitter, Strom, Aufzug, Speichern, Leistung).
   - Browser: `?tdebug` gibt `window.__ff` (`world`, `FFSim`, `FFRender`, `give`, `unlockAll`, `save`, `load`, `tick`, `state`). Dev-Login simulieren wie in `tycoon.md`, zusätzlich `localStorage['arcadia.skip'] = 'true'`.
   - Bewährt: Ende-zu-Ende per Klick (Höhle → Bohrer → Band → Aufzug → Schmelze → HQ → Meilenstein → Freischalten → Neuladen) und ein Leistungstest mit ~300 Gebäuden per `FFSim.place` (frame ≈ 2–4 ms in swiftshader).
 - **Optik:** Modelle im Industrie-Stil (Stahl, Nieten, Warnstreifen), Farben für sRGB. Galerie: `/ff/gallery.html`, ein Modell allein mit `?only=<typ>` (z. B. `press`, `belt2L`, `items`). render.js: prozedurale Berge aus `terr=4`, Höhlenwände als Felsmasse, Wiese mit Grasbüscheln, Items zwischen Sim-Ticks geglättet.

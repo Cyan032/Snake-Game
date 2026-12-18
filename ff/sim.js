@@ -1,13 +1,14 @@
-/* Factory Flow – Simulation (reine Logik, kein DOM, kein THREE). Vertrag: ff/CONTRACT.md inkl. Nachtrag 1 und 2 */
+/* Factory Flow – Simulation (reine Logik, kein DOM, kein THREE). Vertrag: ff/CONTRACT.md inkl. Nachtrag 1–3 */
 var FFSim = (function () {
   'use strict';
 
   var DIR = [[1, 0], [0, 1], [-1, 0], [0, -1]];
-  var GAP = 1 / 3, EPS = 1e-9, SAVE_V = 3;
+  var GAP = 1 / 3, EPS = 1e-9, SAVE_V = 4;
   var MID_SPEED = 12;     // Splitter/Zusammenführer: p pro Sekunde
   var FARM_TIME = 4;      // 0.25 Weizen/s
   var ST_MAX = 300, PROD_OUT = 10, PLANT_BUF = 10, LIFT_BUF = 40, LIFT_RATE = 6;
-  var FUEL = { coal: 5, biofuel: 10 };
+  var FUEL = { coal: 5, biofuel: 10, fuel: 20 }, FUEL_ORDER = ['coal', 'biofuel', 'fuel'];
+  var PIPE_CAP = 10, TANK_CAP = 400;
   var HQ_X = 46, HQ_Y = 46;
 
   // ---------- Gebiete ----------
@@ -47,8 +48,20 @@ var FFSim = (function () {
   def('farm', 'Farm', 3, 3, 80, 2, [], [[2, 1, 0]], 'abbau', 'Erzeugt 0,25 Weizen/s. Das Mittelfeld muss auf Ackerboden stehen.');
   def('drill1', 'Kleiner Bohrer', 1, 1, 25, 1, [], [[0, 0, 0]], 'abbau', 'Fördert bis zu 0,2 Erz/s. Muss auf einem Erzfeld stehen.', { rate: 0.2 });
   def('drill2', 'Bohrer', 2, 2, 60, 2, [], [[1, 0, 0]], 'abbau', 'Fördert bis zu 0,5 Erz/s (anteilig nach Erzfeldern unter der Fläche).', { rate: 0.5 });
+  def('filter', 'Filter', 1, 1, 15, 0, [[0, 0, 2]], [[0, 0, 0], [0, 0, 3], [0, 0, 1]], 'logistik', 'Lässt die gewählte Sorte nur nach vorn durch, alles andere geht reihum zur Seite.');
+  def('pipe', 'Rohrleitung', 1, 1, 3, 0, [], [], 'fluid', 'Verbindet Pumpen, Tanks und Maschinen. Fasst 10 Einheiten.');
+  def('water_pump', 'Brunnenpumpe', 2, 2, 120, 2, [], [], 'fluid', 'Pumpt 2 Wasser/s. Nur auf Wiese an der Oberfläche.', { fouts: [[1, 0, 0]], pump: 'water', frate: 2 });
+  def('oil_pump', 'Ölpumpe', 2, 2, 300, 4, [], [], 'fluid', 'Fördert 1 Rohöl/s. Nur auf Wiese an der Oberfläche.', { fouts: [[1, 0, 0]], pump: 'oil', frate: 1 });
+  var TANK_P = [[0, 0, 2], [0, 0, 3], [1, 0, 3], [1, 0, 0], [1, 1, 0], [1, 1, 1], [0, 1, 1], [0, 1, 2]];
+  def('tank', 'Tank', 2, 2, 150, 0, [], [], 'fluid', 'Speichert 400 Einheiten einer Flüssigkeit. Anschlüsse an allen Seiten.', { fins: TANK_P, fouts: TANK_P, fio: true, fcap: TANK_CAP });
+  def('refinery', 'Raffinerie', 3, 3, 600, 10, [], [[2, 1, 0]], 'fluid', 'Verarbeitet Rohöl zu Kunststoff, Gummi und Treibstoff.', { fins: [[0, 1, 2]] });
+  def('mixer', 'Mischanlage', 3, 3, 250, 5, [[0, 1, 2]], [[2, 1, 0]], 'fluid', 'Mischt Kalkstein und Wasser zu Beton.', { fins: [[1, 0, 3]] });
+  def('dock_truck', 'LKW-Laderampe', 3, 3, 0, 0, [[1, 0, 3], [1, 2, 1], [2, 1, 0]], [], null, 'Nimmt die Waren für den LKW-Auftrag an.', { fixed: true });
+  def('dock_ship', 'Hafenkran', 3, 5, 0, 0, [[0, 0, 2], [0, 2, 2], [0, 4, 2], [0, 0, 3], [0, 4, 1]], [], null, 'Nimmt die Waren für das Containerschiff an (ab Meilenstein 3).', { fixed: true });
+  for (var bk in BUILD) { if (!BUILD[bk].fins) BUILD[bk].fins = []; if (!BUILD[bk].fouts) BUILD[bk].fouts = []; }
   // Reihenfolge NUR hinten erweitern (Speicherstand nutzt die Indizes)
-  var TYPES = ['belt1', 'belt2', 'belt3', 'splitter', 'merger', 'storage', 'drill', 'smelter', 'press', 'assembler', 'plant', 'pole', 'hq', 'sell', 'lift_top', 'lift_down', 'farm', 'drill1', 'drill2'];
+  var TYPES = ['belt1', 'belt2', 'belt3', 'splitter', 'merger', 'storage', 'drill', 'smelter', 'press', 'assembler', 'plant', 'pole', 'hq', 'sell', 'lift_top', 'lift_down', 'farm', 'drill1', 'drill2',
+    'filter', 'pipe', 'water_pump', 'oil_pump', 'tank', 'refinery', 'mixer', 'dock_truck', 'dock_ship'];
 
   // ---------- Items ----------
   var ITEMS = {};
@@ -70,8 +83,18 @@ var FFSim = (function () {
     ['rotor', 'Rotor', '#c9a43c', 70, 'rotor'],
     ['motor', 'Motor', '#3a8a5a', 260, 'motor'],
     ['wheat', 'Weizen', '#e2c25a', 2, 'crop'],
-    ['biofuel', 'Bio-Brikett', '#7a9a3a', 6, 'block']
-  ].forEach(function (a) { ITEMS[a[0]] = { id: a[0], name: a[1], color: a[2], price: a[3], shape: a[4] }; ITEM_LIST.push(a[0]); });
+    ['biofuel', 'Bio-Brikett', '#7a9a3a', 6, 'block'],
+    ['water', 'Wasser', '#3a8fd6', 0, 'fluid'],
+    ['oil', 'Rohöl', '#2a2320', 0, 'fluid'],
+    ['plastic', 'Kunststoff', '#e8e4d8', 10, 'plate'],
+    ['rubber', 'Gummi', '#3b3b3b', 8, 'block'],
+    ['fuel', 'Treibstoff', '#c23b22', 12, 'canister'],
+    ['circuit', 'Platine', '#2f7d4a', 90, 'circuit']
+  ].forEach(function (a) {
+    ITEMS[a[0]] = { id: a[0], name: a[1], color: a[2], price: a[3], shape: a[4] };
+    if (a[4] === 'fluid') ITEMS[a[0]].fluid = true;
+    ITEM_LIST.push(a[0]);
+  });
   var ITEM_IDX = {};
   ITEM_LIST.forEach(function (id, i) { ITEM_IDX[id] = i; });
 
@@ -92,24 +115,32 @@ var FFSim = (function () {
     ['r_rplate', 'Verstärkte Platte', 'assembler', [['plate', 6], ['screw', 12]], ['rplate', 1], 12],
     ['r_rotor', 'Rotor', 'assembler', [['rod', 5], ['screw', 25]], ['rotor', 1], 15],
     ['r_motor', 'Motor', 'assembler', [['rotor', 1], ['cable', 3]], ['motor', 1], 12],
-    ['r_biofuel', 'Bio-Brikett', 'press', [['wheat', 4]], ['biofuel', 1], 4]
+    ['r_biofuel', 'Bio-Brikett', 'press', [['wheat', 4]], ['biofuel', 1], 4],
+    ['r_plastic', 'Kunststoff', 'refinery', [['oil', 3]], ['plastic', 1], 4],
+    ['r_rubber', 'Gummi', 'refinery', [['oil', 2]], ['rubber', 1], 4],
+    ['r_fuel', 'Treibstoff', 'refinery', [['oil', 2]], ['fuel', 1], 3],
+    ['r_concrete_w', 'Beton (nass)', 'mixer', [['limestone', 2], ['water', 2]], ['concrete', 3], 4],
+    ['r_circuit', 'Platine', 'assembler', [['plastic', 2], ['cable', 3]], ['circuit', 1], 10]
   ].forEach(function (a) { RECIPES[a[0]] = { id: a[0], name: a[1], machine: a[2], ins: a[3], out: a[4], time: a[5] }; RECIPE_LIST.push(a[0]); });
 
   // ---------- Meilensteine ----------
   var MILESTONES = [
     { name: 'Grundausstattung', desc: 'Bohrer, Schmelze und Bänder stehen bereit.', need: {}, reward: 0, unlock: ['belt1', 'drill1', 'drill2', 'smelter', 'sell', 'pole', 'r_ingot_iron', 'r_ingot_copper'] },
     { name: 'Erste Barren', desc: 'Liefere Eisenbarren ans Hauptquartier.', need: { ingot_iron: 30 }, reward: 300, unlock: ['drill', 'press', 'splitter', 'merger', 'farm', 'r_plate', 'r_rod'] },
-    { name: 'Kupferzeit', desc: 'Kupferbarren, Eisenplatten und Weizen für den Ausbau.', need: { ingot_copper: 40, plate: 30, wheat: 40 }, reward: 600, unlock: ['storage', 'belt2', 'r_wire', 'r_cable', 'r_screw', 'r_biofuel'] },
-    { name: 'Kraftwerk', desc: 'Material für das erste Kraftwerk.', need: { rod: 60, screw: 150, cable: 50 }, reward: 1200, unlock: ['plant', 'r_concrete'] },
-    { name: 'Fundament', desc: 'Beton und Platten für größere Hallen.', need: { concrete: 120, plate: 80 }, reward: 2500, unlock: ['assembler', 'belt3', 'r_rplate'] },
+    { name: 'Kupferzeit', desc: 'Kupferbarren, Eisenplatten und Weizen für den Ausbau.', need: { ingot_copper: 40, plate: 30, wheat: 40 }, reward: 600, unlock: ['storage', 'belt2', 'r_wire', 'r_cable', 'r_screw', 'r_biofuel', 'filter'] },
+    { name: 'Kraftwerk', desc: 'Material für das erste Kraftwerk.', need: { rod: 60, screw: 150, cable: 50 }, reward: 1200, unlock: ['plant', 'r_concrete', 'water_pump', 'pipe', 'tank', 'mixer', 'r_concrete_w', 'dock_ship'] },
+    { name: 'Fundament', desc: 'Beton und Platten für größere Hallen.', need: { concrete: 120, plate: 80 }, reward: 2500, unlock: ['assembler', 'belt3', 'r_rplate', 'oil_pump', 'refinery', 'r_plastic', 'r_rubber', 'r_fuel'] },
     { name: 'Präzision', desc: 'Verstärkte Platten und viele Schrauben.', need: { rplate: 25, screw: 300 }, reward: 5000, unlock: ['r_rotor'] },
-    { name: 'Bewegung', desc: 'Rotoren und Kabel für Motoren.', need: { rotor: 25, cable: 150 }, reward: 9000, unlock: ['r_motor'] },
-    { name: 'Großserie', desc: 'Motoren in Serie – das Ziel.', need: { motor: 50, rplate: 50 }, reward: 20000, unlock: [] }
+    { name: 'Bewegung', desc: 'Rotoren und Kabel für Motoren.', need: { rotor: 25, cable: 150 }, reward: 9000, unlock: ['r_motor', 'r_circuit'] },
+    { name: 'Großserie', desc: 'Motoren in Serie.', need: { motor: 50, rplate: 50 }, reward: 20000, unlock: [] },
+    { name: 'Petrochemie', desc: 'Kunststoff, Platinen und Treibstoff – das Ziel.', need: { plastic: 200, circuit: 40, fuel: 100 }, reward: 40000, unlock: [] }
   ];
 
-  var MACH = { smelter: 1, press: 1, assembler: 1 };
+  var MACH = { smelter: 1, press: 1, assembler: 1, refinery: 1, mixer: 1 };
   function isBelt(t) { return t === 'belt1' || t === 'belt2' || t === 'belt3'; }
-  function hasItems(t) { return isBelt(t) || t === 'splitter' || t === 'merger'; }
+  function hasItems(t) { return isBelt(t) || t === 'splitter' || t === 'merger' || t === 'filter'; }
+  function isPump(t) { return t === 'water_pump' || t === 'oil_pump'; }
+  function isDock(t) { return t === 'dock_truck' || t === 'dock_ship'; }
   function isDrill(t) { return t === 'drill' || t === 'drill1' || t === 'drill2'; }
   function isProd(t) { return isDrill(t) || t === 'farm'; }
   function isNode(t) { return t === 'pole' || t === 'plant' || t === 'hq' || t === 'lift_top' || t === 'lift_down'; }
@@ -186,19 +217,54 @@ var FFSim = (function () {
   function genTop(A, R) {
     var W = A.W, H = A.H, T = A.terr, HX = HQ_X + 2.5, HY = HQ_Y + 2.5, x, y, i, k;
     var p1 = R() * 6.283, p2 = R() * 6.283, p3 = R() * 6.283;
-    for (y = 0; y < H; y++) for (x = 0; x < W; x++) {
-      var dx = x + 0.5 - HX, dy = y + 0.5 - HY, an = Math.atan2(dy, dx);
-      var lim = 41 + 2.6 * Math.sin(3 * an + p1) + 1.7 * Math.sin(5 * an + p2) + 1.0 * Math.sin(11 * an + p3);
-      T[y * W + x] = (Math.sqrt(dx * dx + dy * dy) > lim || x < 1 || y < 1 || x > W - 2 || y > H - 2) ? 4 : 0;
+    // Fluss im Osten: Westufer wx[y], am Hafen gerade
+    var ww = ri(R, 6, 7), hy = ri(R, 30, 58), wxH = ri(R, 83, 84), wx = [], sN = R() < 0.5 ? 1 : -1, sS = R() < 0.5 ? 1 : -1, rmin = 99, rmax = 0;
+    for (y = 0; y < H; y++) {
+      var dd = y < hy - 7 ? y - (hy - 7) : (y > hy + 11 ? y - (hy + 11) : 0);
+      wx[y] = wxH + Math.round(2 * Math.sin(dd * 0.12) * (dd < 0 ? sN : sS));
+      rmin = Math.min(rmin, wx[y]); rmax = Math.max(rmax, wx[y] + ww - 1);
     }
-    // Höhleneingänge, vorn zeigt Richtung HQ
-    var a0 = R() * Math.PI * 2, spec = [['c_iron', 15], ['c_copper', 22], ['c_coal', 30], ['c_stone', 30]], ents = [];
-    for (k = 0; k < 4; k++) {
-      var ang = a0 + k * Math.PI / 2 + (R() - 0.5) * 0.5, ex = HX + Math.cos(ang) * spec[k][1], ey = HY + Math.sin(ang) * spec[k][1];
-      var vx = -Math.cos(ang), vy = -Math.sin(ang);
-      var r = Math.abs(vx) > Math.abs(vy) ? (vx > 0 ? 0 : 2) : (vy > 0 ? 1 : 3);
-      var lx = Math.round(ex - 1.5), ly = Math.round(ey - 1.5);
-      ents.push({ id: spec[k][0], x: lx, y: ly, r: r, cx: lx + 1.5, cy: ly + 1.5 });
+    for (y = 0; y < H; y++) for (x = 0; x < W; x++) {
+      if (x >= wx[y]) { T[y * W + x] = x < wx[y] + ww ? 2 : 4; continue; }
+      var dx = x + 0.5 - HX, dy = y + 0.5 - HY, an = Math.atan2(dy, dx), ex0 = dx > 0 ? dx * 0.55 : dx;
+      var lim = 41 + 2.6 * Math.sin(3 * an + p1) + 1.7 * Math.sin(5 * an + p2) + 1.0 * Math.sin(11 * an + p3);
+      T[y * W + x] = (Math.sqrt(ex0 * ex0 + dy * dy) > lim || x < 1 || y < 1 || y > H - 2) ? 4 : 0;
+    }
+    var rpath = [];
+    for (y = 0; y <= H; y += 4) { var yy0 = Math.min(H - 1, y); rpath.push([wx[yy0] + ww / 2, y]); }
+    A.river = { x0: rmin, x1: rmax, y0: 0, y1: H - 1, w: ww, path: rpath };
+    // Landstraße von Westen bis zum LKW-Hof (Straße + Hof = terr 5)
+    var ry = ri(R, 42, 54), rx = ri(R, 16, 20), cells = [];
+    function setR(x0, y0, w0, h0, v) {
+      for (var yy = Math.max(0, y0); yy < Math.min(H, y0 + h0); yy++) for (var xx = Math.max(0, x0); xx < Math.min(W, x0 + w0); xx++) T[yy * W + xx] = v;
+    }
+    setR(rx + 1, ry - 4, 7, 10, 0);
+    setR(0, ry, rx + 1, 2, 5);
+    setR(rx - 3, ry - 2, 4, 6, 5);
+    for (y = 0; y < H; y++) for (x = 0; x <= rx; x++) if (T[y * W + x] === 5) cells.push([x, y]);
+    A.road = { cells: cells, path: [[0, ry + 1], [rx - 1, ry + 1]], y: ry, x1: rx };
+    // Hafen: Kaimauer (terr 6) am geraden Ufer, Platz für Zuleitungen davor
+    setR(wxH - 9, hy - 2, 7, 9, 0);
+    setR(wxH - 2, hy - 6, 2, 17, 6);
+    setR(wxH - 3, hy, 3, 5, 6);
+    var docks = { truck: { x: rx + 1, y: ry - 1, r: 0 }, ship: { x: wxH - 3, y: hy, r: 0 } };
+    var zones = [{ x: 0, y: ry - 4, w: rx + 8, h: 10 }, { x: wxH - 9, y: hy - 7, w: 12, h: 19 }];
+    // Höhleneingänge, vorn zeigt Richtung HQ; Drehung so wählen, dass Fluss und Straße frei bleiben
+    var spec = [['c_iron', 15], ['c_copper', 22], ['c_coal', 30], ['c_stone', 30]], ents, a0;
+    for (var tr = 0; tr < 400; tr++) {
+      a0 = R() * Math.PI * 2; ents = [];
+      var good = true;
+      for (k = 0; k < 4; k++) {
+        var ang = a0 + k * Math.PI / 2 + (R() - 0.5) * 0.5, ex = HX + Math.cos(ang) * spec[k][1], ey = HY + Math.sin(ang) * spec[k][1];
+        var vx = -Math.cos(ang), vy = -Math.sin(ang);
+        var r = Math.abs(vx) > Math.abs(vy) ? (vx > 0 ? 0 : 2) : (vy > 0 ? 1 : 3);
+        var lx = Math.round(ex - 1.5), ly = Math.round(ey - 1.5);
+        ents.push({ id: spec[k][0], x: lx, y: ly, r: r, cx: lx + 1.5, cy: ly + 1.5 });
+        var box = { x: lx - 6, y: ly - 6, w: 15, h: 15 };
+        if (rgap(box, zones[0]) < 1 || rgap(box, zones[1]) < 1 || lx + 10 >= rmin) good = false;
+        for (var yy1 = Math.max(0, ly - 6); yy1 < Math.min(H, ly + 9) && good; yy1++) if (lx + 10 >= wx[yy1]) good = false;
+      }
+      if (good) break;
     }
     function prot(px, py) {
       var dx = px - HX, dy = py - HY;
@@ -207,6 +273,7 @@ var FFSim = (function () {
         var ex2 = px - ents[q].cx, ey2 = py - ents[q].cy;
         if (ex2 * ex2 + ey2 * ey2 < 36) return true;
       }
+      for (q = 0; q < 2; q++) { var z = zones[q]; if (px >= z.x && px < z.x + z.w && py >= z.y && py < z.y + z.h) return true; }
       return false;
     }
     function blob(val, cx, cy, rad) {
@@ -295,7 +362,7 @@ var FFSim = (function () {
       if (fits(gr)) put(gr);
     }
     A.rects = rects;
-    return ents;
+    return { ents: ents, docks: docks };
   }
 
   function genCave(A, R, kind) {
@@ -422,16 +489,16 @@ var FFSim = (function () {
   }
 
   function genAreas(seed) {
-    var areas = {}, ents = null;
+    var areas = {}, top = null;
     for (var i = 0; i < AREAS.length; i++) {
       var d = AREAS[i], n = d.W * d.H;
       var A = { id: d.id, name: d.name, kind: d.kind, W: d.W, H: d.H, terr: new Uint8Array(n), ore: new Uint8Array(n), grid: new Int32Array(n), open: d.unlockMs === 0 && d.unlockCost === 0, lift: null, rects: [] };
       var R = rng(hash(seed >>> 0, i + 1));
-      if (d.kind === 'top') ents = genTop(A, R);
+      if (d.kind === 'top') top = genTop(A, R);
       else genCave(A, R, d.ore);
       areas[d.id] = A;
     }
-    return { areas: areas, ents: ents };
+    return { areas: areas, ents: top.ents, docks: top.docks };
   }
 
   // ---------- Grundfunktionen ----------
@@ -459,6 +526,11 @@ var FFSim = (function () {
     if (f.x < 0 || f.y < 0 || f.x + f.w > W || f.y + f.h > A.H) return 'Außerhalb';
     for (yy = f.y; yy < f.y + f.h; yy++) for (xx = f.x; xx < f.x + f.w; xx++)
       if (A.terr[yy * W + xx] > 1) return 'Gelände gesperrt';
+    if (BUILD[type].pump) {
+      if (A.kind !== 'top') return 'Nur an der Oberfläche';
+      for (yy = f.y; yy < f.y + f.h; yy++) for (xx = f.x; xx < f.x + f.w; xx++)
+        if (A.terr[yy * W + xx] !== 0) return 'Nur auf Wiese';
+    }
     for (yy = f.y; yy < f.y + f.h; yy++) for (xx = f.x; xx < f.x + f.w; xx++) {
       g = A.grid[yy * W + xx];
       if (g && g !== self) return 'Kein Platz';
@@ -505,6 +577,36 @@ var FFSim = (function () {
     }
     b._in = conv(d.ins);
     b._out = conv(d.outs);
+    b._fin = conv(d.fins);
+    b._fout = conv(d.fouts);
+  }
+  // Flüssigkeits-Port von n auf Feld (x,y) mit Richtung dir? Index (erst fins, dann fouts) oder -1
+  function fport(n, x, y, dir) {
+    var a = n._fin, i;
+    for (i = 0; i < a.length; i += 3) if (a[i] === x && a[i + 1] === y && a[i + 2] === dir) return i / 3;
+    a = n._fout;
+    for (i = 0; i < a.length; i += 3) if (a[i] === x && a[i + 1] === y && a[i + 2] === dir) return n._fin.length / 3 + i / 3;
+    return -1;
+  }
+  function maskOf(b) {
+    var m = 0;
+    for (var d = 0; d < 4; d++) {
+      var nx = b.x + DIR[d][0], ny = b.y + DIR[d][1], n = atA(b._A, nx, ny);
+      if (n && (n.type === 'pipe' || fport(n, nx, ny, (d + 2) % 4) >= 0)) m |= 1 << d;
+    }
+    return m;
+  }
+  function remask(w, A, x0, y0, x1, y1) {
+    var ch = false;
+    for (var y = Math.max(0, y0); y <= Math.min(A.H - 1, y1); y++)
+      for (var x = Math.max(0, x0); x <= Math.min(A.W - 1, x1); x++) {
+        var b = atA(A, x, y);
+        if (b && b.type === 'pipe') {
+          var m = maskOf(b);
+          if (m !== b.mask) { b.mask = m; ch = true; }
+        }
+      }
+    if (ch) w.ver++;
   }
 
   function addB(w, area, type, x, y, r, id) {
@@ -513,13 +615,19 @@ var FFSim = (function () {
     if (hasItems(type)) b.items = [];
     if (isBelt(type)) { b.shape = 'S'; b.tier = d.tier; b._spd = d.speed; b._src = (b.r + 2) % 4; }
     if (type === 'plant') b.fuel = 0;
+    if (type === 'pipe') b.mask = 0;
+    if (type === 'filter') b.filter = null;
     if (type === 'lift_top') b.q = [];
     if (isDrill(type)) b.ore = b.rate = 0;
     b._run = false; b._rr = 0; b._wm = 0; b._wp = 0; b._want = false; b._net = -1; b._vs = 0; b._tok = 0; b._fmax = 5;
     b._tb = []; b._tk = [];
+    b._fl = null; b._fa = 0; b._fi = -1; b._fn = -1;
     hide(b, '_A', A);
     hide(b, '_pb', null);
     calcPorts(b);
+    b._fp = [];
+    if (type !== 'pipe' && type !== 'tank') for (var q = 0; q < (b._fin.length + b._fout.length) / 3; q++) b._fp.push(-1);
+    if (b._fin.length || b._fout.length) b.fst = '';
     if (isDrill(type)) setDrill(b);
     for (var yy = b.y; yy < b.y + b.h; yy++) for (var xx = b.x; xx < b.x + b.w; xx++) A.grid[yy * A.W + xx] = b.id;
     w.blds[b.id] = b;
@@ -584,16 +692,17 @@ var FFSim = (function () {
       b._tb.length = 0; b._tk.length = 0;
       if (isBelt(t)) { linkTarget(b, b.x, b.y, b.r); belts.push(b); }
       else for (j = 0; j < b._out.length; j += 3) linkTarget(b, b._out[j], b._out[j + 1], b._out[j + 2]);
-      if (t === 'splitter' || t === 'merger' || t === 'storage' || t === 'lift_top' || t === 'lift_down') c.mid.push(b);
-      else if (isProd(t) || MACH[t]) {
+      if (t === 'splitter' || t === 'merger' || t === 'filter' || t === 'storage' || t === 'lift_top' || t === 'lift_down') c.mid.push(b);
+      else if (isProd(t) || MACH[t] || isPump(t)) {
         c.mach.push(b);
         if (isDrill(t)) setDrill(b);
       } else if (t === 'plant') c.plants.push(b);
       if (isNode(t)) c.nodes.push(b);
       if (t === 'hq') c.hq = b;
       if (t === 'lift_top' || t === 'lift_down') b._pb = w.blds[b.pair] || null;
-      if (!(isProd(t) || MACH[t])) b.sat = 1;
+      if (!(isProd(t) || MACH[t] || isPump(t))) b.sat = 1;
     }
+    fluidNets(w, c);
     // Bänder: Ziel vor Zulieferer (dichter Fluss ohne Ein-Tick-Lücken)
     var order = [], path = [];
     c.stamp++;
@@ -644,6 +753,102 @@ var FFSim = (function () {
     }
   }
 
+  // ---------- Flüssigkeitsnetze ----------
+  // Netzinhalte anteilig auf Rohre/Tanks verteilen (vor Neuberechnung und beim Speichern)
+  function syncFluid(c) {
+    if (!c.fnets) return;
+    for (var i = 0; i < c.fmem.length; i++) {
+      var b = c.fmem[i], net = c.fnets[b._fn];
+      if (net && net.fluid && net.cap > 0) { b._fl = net.fluid; b._fa = net.amt * (b.type === 'tank' ? TANK_CAP : PIPE_CAP) / net.cap; }
+      else { b._fl = null; b._fa = 0; }
+    }
+  }
+  function fluidNets(w, c) {
+    syncFluid(c);
+    var L = w.list, n = 0, i, j, b, d, mem = [], pb = [], fm = [];
+    for (i = 0; i < L.length; i++) {
+      b = L[i];
+      if (b.type === 'pipe' || b.type === 'tank') { b._fi = n++; mem.push(b); if (b.type === 'tank') pb.push(b); }
+      else if (b._fp.length) {
+        b._fi = n; n += b._fp.length; pb.push(b);
+        if (b._fin.length && MACH[b.type]) fm.push(b);
+      }
+    }
+    var par = new Int32Array(n);
+    for (i = 0; i < n; i++) par[i] = i;
+    function find(a) { while (par[a] !== a) { par[a] = par[par[a]]; a = par[a]; } return a; }
+    function uni(a, bb) { a = find(a); bb = find(bb); if (a !== bb) par[a] = bb; }
+    function node(x, k) { return x.type === 'tank' ? x._fi : x._fi + k; }
+    for (i = 0; i < mem.length; i++) {
+      b = mem[i];
+      if (b.type !== 'pipe') continue;
+      for (d = 0; d < 4; d++) {
+        var nx = b.x + DIR[d][0], ny = b.y + DIR[d][1], nb = atA(b._A, nx, ny);
+        if (!nb) continue;
+        if (nb.type === 'pipe') uni(b._fi, nb._fi);
+        else { var k = fport(nb, nx, ny, (d + 2) % 4); if (k >= 0) uni(b._fi, node(nb, k)); }
+      }
+    }
+    // Port an Port (z. B. Pumpe direkt am Tank)
+    for (i = 0; i < pb.length; i++) {
+      b = pb[i];
+      var arr = b._fin.concat(b._fout);
+      for (j = 0; j < arr.length; j += 3) {
+        d = arr[j + 2];
+        var tx = arr[j] + DIR[d][0], ty = arr[j + 1] + DIR[d][1], t = atA(b._A, tx, ty);
+        if (!t || t === b || t.type === 'pipe') continue;
+        var kk = fport(t, tx, ty, (d + 2) % 4);
+        if (kk >= 0) uni(node(b, j / 3), node(t, kk));
+      }
+    }
+    var map = {}, nets = [];
+    function netOf(x) {
+      var rt = find(x);
+      if (map[rt] === undefined) { map[rt] = nets.length; nets.push({ fluid: null, amt: 0, cap: 0, acc: {} }); }
+      return map[rt];
+    }
+    for (i = 0; i < mem.length; i++) {
+      b = mem[i];
+      var ni = netOf(b._fi), net = nets[ni];
+      b._fn = ni;
+      net.cap += b.type === 'tank' ? TANK_CAP : PIPE_CAP;
+      if (b._fl && b._fa > 0) net.acc[b._fl] = (net.acc[b._fl] || 0) + b._fa;
+    }
+    for (i = 0; i < pb.length; i++) {
+      b = pb[i];
+      if (b.type !== 'tank') for (j = 0; j < b._fp.length; j++) b._fp[j] = netOf(b._fi + j);
+    }
+    // Inhalt: vorherrschende Flüssigkeit bleibt (beim Zusammenschluss verschiedener Netze geht die kleinere verloren)
+    for (i = 0; i < nets.length; i++) {
+      net = nets[i];
+      var best = null, ba = 0;
+      for (var f in net.acc) if (net.acc[f] > ba) { ba = net.acc[f]; best = f; }
+      if (best && ba > EPS) { net.fluid = best; net.amt = Math.min(net.cap, ba); }
+      delete net.acc;
+    }
+    c.fnets = nets; c.fmem = mem; c.fmach = fm;
+  }
+  // Maschine holt Flüssigkeiten aus den Netzen ihrer Eingänge in den Puffer (max 4 × n)
+  function pullFluid(b) {
+    var R = b.recipe ? RECIPES[b.recipe] : null, nf = b._fin.length / 3, st = '';
+    for (var j = 0; j < nf; j++) {
+      var net = CC.fnets[b._fp[j]];
+      if (!net || !net.cap) { st = 'nopipe'; continue; }
+      if (!net.fluid || !R) continue;
+      var n = 0;
+      for (var i = 0; i < R.ins.length; i++) if (R.ins[i][0] === net.fluid) n = R.ins[i][1];
+      if (!n) { st = 'wrong'; continue; }
+      var cur = b.inb[net.fluid] || 0, take = Math.min(net.amt, 4 * n - cur);
+      if (take > 0) {
+        b.inb[net.fluid] = cur + take;
+        net.amt -= take;
+        if (net.amt <= 1e-9) { net.amt = 0; net.fluid = null; }
+      }
+    }
+    b.fst = st;
+  }
+  function pumpNet(b) { return CC.fnets[b._fp[0]] || null; }
+
   // ---------- Tick-Kontext ----------
   var CW = null, CC = null, DT = 0.05;
 
@@ -683,7 +888,7 @@ var FFSim = (function () {
     switch (t.type) {
       case 'hq': return hqTake(w, t, id);
       case 'sell': sellIt(w, t, id, 1); return true;
-      case 'splitter':
+      case 'splitter': case 'filter':
         if (t.items.length) return false;
         t.items.push(mk(id, 0, (t.r + 2) % 4));
         return true;
@@ -711,7 +916,9 @@ var FFSim = (function () {
         if (!FUEL[id] || (t.inb[id] || 0) >= PLANT_BUF) return false;
         t.inb[id] = (t.inb[id] || 0) + 1;
         return true;
-      case 'smelter': case 'press': case 'assembler':
+      case 'dock_truck': case 'dock_ship':
+        return dockTake(w, t, id);
+      case 'smelter': case 'press': case 'assembler': case 'refinery': case 'mixer':
         R = t.recipe ? RECIPES[t.recipe] : null;
         if (!R) {
           if (t.type !== 'smelter') return false;
@@ -828,7 +1035,16 @@ var FFSim = (function () {
     b.on = true;
     if (it.p < 1) { it.p += MID_SPEED * dt; if (it.p > 1) it.p = 1; }
     if (it.p < 1) return;
-    if (t === 'splitter') {
+    if (t === 'filter' && b.filter) {
+      // passende Sorte nur nach vorn, Rest reihum links/rechts
+      if (it.id === b.filter) { if (give(b, 0, it.id)) { its.pop(); free(it); } return; }
+      for (j = 0; j < 2; j++) {
+        k = 1 + ((b._rr + j) & 1);
+        if (give(b, k, it.id)) { its.pop(); free(it); b._rr = k & 1; return; }
+      }
+      return;
+    }
+    if (t === 'splitter' || t === 'filter') {
       for (j = 0; j < 3; j++) {
         k = (b._rr + j) % 3;
         if (give(b, k, it.id)) { its.pop(); free(it); b._rr = (k + 1) % 3; return; }
@@ -837,6 +1053,14 @@ var FFSim = (function () {
   }
 
   function wants(b) {
+    if (b.fst !== undefined && BUILD[b.type].pump) {
+      var net = pumpNet(b), F = BUILD[b.type].pump;
+      if (!net || !net.cap) { b.fst = 'nopipe'; return false; }
+      if (net.fluid && net.fluid !== F) { b.fst = 'wrong'; return false; }
+      if (net.amt >= net.cap - 1e-6) { b.fst = 'full'; return false; }
+      b.fst = '';
+      return true;
+    }
     if (b.ore !== undefined) return b.rate > 0 && (!b.outb || b.outb.n < PROD_OUT);
     if (b.type === 'farm') return !b.outb || b.outb.n < PROD_OUT;
     var R = b.recipe ? RECIPES[b.recipe] : null;
@@ -844,19 +1068,27 @@ var FFSim = (function () {
     var on = R.out[1];
     if (b.outb && b.outb.n + on > Math.max(10, 2 * on)) return false;
     if (b._run) return true;
-    for (var i = 0; i < R.ins.length; i++) if ((b.inb[R.ins[i][0]] || 0) < R.ins[i][1]) return false;
+    for (var i = 0; i < R.ins.length; i++) if ((b.inb[R.ins[i][0]] || 0) < R.ins[i][1] - 1e-9) return false;
     return true;
   }
   function runMach(w, b, dt) {
     var sat = b._net >= 0 ? CC.nets[b._net].sat : 0;
     b.sat = sat;
+    if (BUILD[b.type].pump) {
+      if (!(b._want && sat > 0)) { b.on = false; return; }
+      var net = pumpNet(b), add = Math.min(BUILD[b.type].frate * sat * dt, net.cap - net.amt);
+      net.amt += add; net.fluid = BUILD[b.type].pump;
+      b.prog = (b.prog + dt * sat) % 1;
+      b.on = true;
+      return;
+    }
     if (b.outb && give(b, 0, b.outb.item)) { if (--b.outb.n <= 0) b.outb = null; }
     if (!(b._want && sat > 0)) { b.on = false; return; }
     var prod = isProd(b.type), R = prod ? null : RECIPES[b.recipe], i;
     if (!b._run) {
       if (R) for (i = 0; i < R.ins.length; i++) {
         var id = R.ins[i][0];
-        if ((b.inb[id] -= R.ins[i][1]) <= 0) delete b.inb[id];
+        if ((b.inb[id] -= R.ins[i][1]) <= 1e-9) delete b.inb[id];
       }
       b._run = true;
     }
@@ -882,12 +1114,14 @@ var FFSim = (function () {
     for (i = 0; i < L.length; i++) if (L[i].items.length) moveBelt(L[i], dt);
     L = c.mid;
     for (i = 0; i < L.length; i++) midTick(L[i], dt);
+    L = c.fmach;
+    for (i = 0; i < L.length; i++) pullFluid(L[i]);
     // Strom: Angebot und Bedarf
     for (i = 0; i < nets.length; i++) { net = nets[i]; net.demand = 0; net.supply = net.hq ? 12 : 0; }
     L = c.plants;
     for (i = 0; i < L.length; i++) {
       b = L[i];
-      if (b.fuel > EPS || (b.inb.coal || 0) > 0 || (b.inb.biofuel || 0) > 0) nets[b._net].supply += 30;
+      if (b.fuel > EPS || (b.inb.coal || 0) > 0 || (b.inb.biofuel || 0) > 0 || (b.inb.fuel || 0) > 0) nets[b._net].supply += 30;
     }
     L = c.mach;
     for (i = 0; i < L.length; i++) {
@@ -903,7 +1137,8 @@ var FFSim = (function () {
       b.on = false;
       if (net.demand > 0) {
         if (b.fuel <= EPS) {
-          var fu = (b.inb.coal || 0) > 0 ? 'coal' : ((b.inb.biofuel || 0) > 0 ? 'biofuel' : null);
+          var fu = null;
+          for (var q = 0; q < FUEL_ORDER.length && !fu; q++) if ((b.inb[FUEL_ORDER[q]] || 0) > 0) fu = FUEL_ORDER[q];
           if (fu) {
             if (--b.inb[fu] <= 0) delete b.inb[fu];
             b.fuel += FUEL[fu]; b._fmax = FUEL[fu];
@@ -922,8 +1157,139 @@ var FFSim = (function () {
       if (net.sat < 1) { if (!c.low) { c.low = true; if (c.hq) ev(w, { t: 'nopower' }, c.hq); } }
       else c.low = false;
     }
+    tickOrders(w, dt);
     w.time += dt;
     CW = null;
+  }
+
+  // ---------- Aufträge (LKW-Hof und Hafen) ----------
+  var PHASES = ['arrive', 'load', 'leave', 'wait', 'locked'];
+  var ORDER_T = { truck: { arrive: 6, leave: 6, wait: 10 }, ship: { arrive: 12, leave: 12, wait: 25 } };
+  // Zufall mit gespeichertem Zustand world.rng
+  function rnd(w) {
+    w.rng = (w.rng + 0x6D2B79F5) | 0;
+    var t = Math.imul(w.rng ^ (w.rng >>> 15), 1 | w.rng);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  }
+  // Herstellbare feste Items mit grober Rate (Stück/s einer einfachen Linie)
+  function makeable(w) {
+    var rate = {}, k, i, ch = true;
+    for (i = 0; i < AREAS.length; i++) if (AREAS[i].kind === 'cave' && w.areas[AREAS[i].id] && w.areas[AREAS[i].id].open) rate[ORE[AREAS[i].ore]] = 0.5;
+    if (w.unlocked.farm) rate.wheat = 0.25;
+    if (w.unlocked.water_pump) rate.water = 2;
+    if (w.unlocked.oil_pump) rate.oil = 1;
+    while (ch) {
+      ch = false;
+      for (i = 0; i < RECIPE_LIST.length; i++) {
+        var R = RECIPES[RECIPE_LIST[i]], o = R.out[0], ok = w.unlocked[R.id] && (w.unlocked[R.machine] || R.machine === 'smelter');
+        for (k = 0; k < R.ins.length && ok; k++) if (rate[R.ins[k][0]] === undefined) ok = false;
+        if (ok && (rate[o] === undefined || rate[o] < R.out[1] / R.time)) { rate[o] = R.out[1] / R.time; ch = true; }
+      }
+    }
+    var list = [];
+    for (i = 0; i < ITEM_LIST.length; i++) { k = ITEM_LIST[i]; if (rate[k] !== undefined && !ITEMS[k].fluid && ITEMS[k].price > 0) list.push({ id: k, rate: rate[k] }); }
+    return list;
+  }
+  function setPhase(O, ph, dur) { O.phase = ph; O.t = 0; O.dur = dur; }
+  function newOrder(w, src) {
+    var O = w.orders[src], ship = src === 'ship', list = makeable(w), n, i, val = 0;
+    n = Math.min(list.length, ship ? 2 + ((rnd(w) * 3) | 0) : 1 + ((rnd(w) * 2) | 0));
+    O.items = {}; O.got = {}; O.skip = 0; O.no = (O.no || 0) + 1;
+    var f = 1 + 0.2 * Math.max(0, w.ms - 1);
+    for (i = 0; i < n; i++) {
+      var j = i + ((rnd(w) * (list.length - i)) | 0), tmp = list[i];
+      list[i] = list[j]; list[j] = tmp;
+      var it = list[i], sec = ship ? 60 + 90 * rnd(w) : 20 + 40 * rnd(w);
+      var q = Math.max(5, Math.round(it.rate * sec * f / 5) * 5);
+      O.items[it.id] = q;
+      val += q * ITEMS[it.id].price;
+    }
+    O.reward = Math.round(ship ? 2.6 * val + 50 * w.ms : 2 * val);
+    setPhase(O, 'arrive', ORDER_T[src].arrive);
+  }
+  function initOrders(w) {
+    w.orders = { truck: { phase: 'wait', t: 0, dur: 0, items: {}, got: {}, reward: 0, no: 0, skip: 0 }, ship: { phase: 'locked', t: 0, dur: 0, items: {}, got: {}, reward: 0, no: 0, skip: 0 } };
+    newOrder(w, 'truck');
+    if (w.unlocked.dock_ship) newOrder(w, 'ship');
+  }
+  function orderDone(O) {
+    for (var k in O.items) if ((O.got[k] || 0) < O.items[k]) return false;
+    return true;
+  }
+  function dockTake(w, t, id) {
+    var src = t.type === 'dock_truck' ? 'truck' : 'ship', O = w.orders && w.orders[src];
+    if (!O || O.phase !== 'load') return false;
+    var got = O.got[id] || 0;
+    if (got >= (O.items[id] || 0)) return false;
+    O.got[id] = got + 1;
+    if (orderDone(O)) {
+      w.money += O.reward; w.earned += O.reward;
+      ev(w, { t: 'order', src: src, money: O.reward }, t);
+      setPhase(O, 'leave', ORDER_T[src].leave);
+    }
+    return true;
+  }
+  function tickOrders(w, dt) {
+    if (!w.orders) return;
+    for (var q = 0; q < 2; q++) {
+      var src = q ? 'ship' : 'truck', O = w.orders[src], D = ORDER_T[src];
+      if (q && !w.unlocked.dock_ship) { if (O.phase !== 'locked') setPhase(O, 'locked', 0); continue; }
+      O.t += dt;
+      if (O.phase === 'locked') newOrder(w, src);
+      else if (O.phase === 'arrive' && O.t >= O.dur) setPhase(O, 'load', 0);
+      else if (O.phase === 'leave' && O.t >= O.dur) setPhase(O, 'wait', D.wait * (O.skip ? 2 : 1));
+      else if (O.phase === 'wait' && O.t >= O.dur) newOrder(w, src);
+    }
+  }
+  function skipOrder(w, src) {
+    var O = w.orders && w.orders[src];
+    if (!O || O.phase !== 'load') return false;
+    O.skip = 1;
+    setPhase(O, 'leave', ORDER_T[src].leave);
+    return true;
+  }
+  function dock(w, src) { return findType(w, src === 'ship' ? 'dock_ship' : 'dock_truck'); }
+
+  // ---------- Filter, Band-Upgrade, Flüssigkeits-Info ----------
+  function setFilter(w, id, item) {
+    var b = w.blds[id];
+    if (!b || b.type !== 'filter') return false;
+    item = item || null;
+    if (item && (!ITEMS[item] || ITEMS[item].fluid)) return false;
+    if (b.filter !== item) { b.filter = item; w.ver++; }
+    return true;
+  }
+  function canUpgrade(w, id, tier) {
+    var b = w.blds[id], nt = 'belt' + (tier | 0);
+    if (!b || !isBelt(b.type)) return { ok: false, why: 'Kein Band', cost: 0 };
+    if (!isBelt(nt)) return { ok: false, why: 'Ungültige Stufe', cost: 0 };
+    var cost = BUILD[nt].cost - BUILD[b.type].cost;
+    if (nt === b.type) return { ok: false, why: 'Schon diese Stufe', cost: 0 };
+    if (!w.unlocked[nt]) return { ok: false, why: 'Gesperrt', cost: cost };
+    if (cost > 0 && w.money < cost) return { ok: false, why: 'Zu teuer', cost: cost };
+    return { ok: true, why: '', cost: cost };
+  }
+  function upgrade(w, id, tier) {
+    var c = canUpgrade(w, id, tier), b = w.blds[id];
+    if (!c.ok) return false;
+    var nt = 'belt' + (tier | 0);
+    w.money -= c.cost;
+    b.type = nt; b.tier = BUILD[nt].tier; b._spd = BUILD[nt].speed;
+    w.ver++;
+    ev(w, { t: 'upgrade', id: b.id, tier: b.tier, cost: c.cost }, b);
+    return true;
+  }
+  function fluidInfo(w, id) {
+    var b = w.blds[id];
+    if (!b) return null;
+    var c = cache(w), k;
+    if (c.ver !== w.ver) rebuild(w, c);
+    if (b.type === 'pipe' || b.type === 'tank') k = b._fn;
+    else if (b._fp && b._fp.length) k = b._fp[0];
+    else return null;
+    var net = c.fnets[k];
+    return net ? { fluid: net.fluid, amt: net.amt, cap: net.cap } : null;
   }
 
   // ---------- Bau-Operationen ----------
@@ -943,6 +1309,7 @@ var FFSim = (function () {
     w.money -= BUILD[type].cost;
     var b = addB(w, area, type, x, y, r);
     reshape(w, b._A, b.x - 1, b.y - 1, b.x + b.w, b.y + b.h);
+    remask(w, b._A, b.x - 1, b.y - 1, b.x + b.w, b.y + b.h);
     w.ver++;
     ev(w, { t: 'place', id: b.id, type: type }, b);
     return b;
@@ -957,6 +1324,7 @@ var FFSim = (function () {
     if (i >= 0) w.list.splice(i, 1);
     w.money += BUILD[b.type].cost;
     reshape(w, A, b.x - 1, b.y - 1, b.x + b.w, b.y + b.h);
+    remask(w, A, b.x - 1, b.y - 1, b.x + b.w, b.y + b.h);
     w.ver++;
     ev(w, { t: 'remove', type: b.type }, b);
     return true;
@@ -974,6 +1342,7 @@ var FFSim = (function () {
     if (isDrill(b.type)) setDrill(b);
     if (isBelt(b.type)) b._src = (nr + 2) % 4;
     reshape(w, A, Math.min(ox, b.x) - 1, Math.min(oy, b.y) - 1, Math.max(ox + ow, b.x + b.w), Math.max(oy + oh, b.y + b.h));
+    remask(w, A, Math.min(ox, b.x) - 1, Math.min(oy, b.y) - 1, Math.max(ox + ow, b.x + b.w), Math.max(oy + oh, b.y + b.h));
     w.ver++;
     return true;
   }
@@ -1031,6 +1400,8 @@ var FFSim = (function () {
     }
     for (i = 0; i < b._in.length; i += 3) o.push({ x: b._in[i], y: b._in[i + 1], dir: b._in[i + 2], kind: 'in' });
     for (i = 0; i < b._out.length; i += 3) o.push({ x: b._out[i], y: b._out[i + 1], dir: b._out[i + 2], kind: 'out' });
+    for (i = 0; i < b._fin.length; i += 3) o.push({ x: b._fin[i], y: b._fin[i + 1], dir: b._fin[i + 2], kind: 'fin' });
+    for (i = 0; i < b._fout.length; i += 3) o.push({ x: b._fout[i], y: b._fout[i + 1], dir: b._fout[i + 2], kind: 'fout' });
     return o;
   }
 
@@ -1095,10 +1466,13 @@ var FFSim = (function () {
       power: { supply: 12, demand: 0, sat: 1 },
       stats: { sold: {}, made: {} },
       ver: 1,
-      events: []
+      events: [],
+      orders: null,
+      rng: hash(seed >>> 0, 777) | 0
     };
     for (var k in g.areas) hide(g.areas[k], '_w', w);
     hide(w, '_ents', g.ents);
+    hide(w, '_docks', g.docks);
     return w;
   }
   // Fehlende feste Gebäude (HQ, Aufzug-Paare) setzen und verknüpfen
@@ -1117,12 +1491,16 @@ var FFSim = (function () {
       top.pair = dn.id; dn.pair = top.id;
       top.link = e.id; dn.link = e.id;
     }
+    var D = w._docks;
+    if (!findType(w, 'dock_truck')) addB(w, 'top', 'dock_truck', D.truck.x, D.truck.y, D.truck.r);
+    if (!findType(w, 'dock_ship')) addB(w, 'top', 'dock_ship', D.ship.x, D.ship.y, D.ship.r);
   }
   function createWorld(seed) {
     if (seed === undefined || seed === null) seed = (Math.random() * 2147483647) | 0;
     seed = seed >>> 0;
     var w = blank(seed);
     ensureFixed(w);
+    initOrders(w);
     return w;
   }
 
@@ -1131,7 +1509,7 @@ var FFSim = (function () {
   function r3(v) { return Math.round(v * 1000) / 1000; }
   function cnt(o) {
     var a = [];
-    for (var k in o) if (o[k] && ITEM_IDX[k] !== undefined) a.push(ITEM_IDX[k], o[k]);
+    for (var k in o) if (o[k] && ITEM_IDX[k] !== undefined) a.push(ITEM_IDX[k], r2(o[k]));
     return a.length ? a : 0;
   }
   function uncnt(a) {
@@ -1139,9 +1517,10 @@ var FFSim = (function () {
     if (a) for (var i = 0; i + 1 < a.length; i += 2) if (ITEM_LIST[a[i]]) o[ITEM_LIST[a[i]]] = a[i + 1];
     return o;
   }
-  // Gebäude: [id, typ, gebiet, x, y, r, rezept+1, inb, outb, prog, items, ext]
+  // Gebäude: [id, typ, gebiet, x, y, r, rezept+1, inb, outb, prog, items, ext, flüssig [item, menge], filter+1]
   function serialize(w) {
     var bl = [], L = w.list, i, j;
+    syncFluid(cache(w));
     for (i = 0; i < L.length; i++) {
       var b = L[i], its = 0, ext = 0;
       if (b.items && b.items.length) {
@@ -1162,7 +1541,9 @@ var FFSim = (function () {
         b.recipe ? RECIPE_LIST.indexOf(b.recipe) + 1 : 0,
         b.type === 'lift_top' ? 0 : cnt(b.inb),
         b.outb ? [ITEM_IDX[b.outb.item], b.outb.n] : 0,
-        r3(b.prog), its, ext];
+        r3(b.prog), its, ext,
+        b._fl && b._fa >= 0.005 ? [ITEM_IDX[b._fl], r2(b._fa)] : 0,
+        b.filter ? ITEM_IDX[b.filter] + 1 : 0];
       while (a.length > 6 && !a[a.length - 1]) a.pop();
       bl.push(a);
     }
@@ -1177,13 +1558,30 @@ var FFSim = (function () {
       unlocked: un,
       stats: { sold: cnt(w.stats.sold) || [], made: cnt(w.stats.made) || [] },
       areas: areas,
+      orders: serOrders(w), rng: w.rng | 0,
       b: bl
     };
+  }
+  function serOrders(w) {
+    var o = {};
+    for (var src in w.orders) {
+      var O = w.orders[src];
+      o[src] = [PHASES.indexOf(O.phase), r2(O.t), r2(O.dur), cnt(O.items), cnt(O.got), O.reward, O.no, O.skip ? 1 : 0];
+    }
+    return o;
+  }
+  function deserOrders(w, o) {
+    if (!o || !o.truck || !o.ship) { initOrders(w); return; }
+    w.orders = {};
+    for (var src in ORDER_T) {
+      var a = o[src];
+      w.orders[src] = { phase: PHASES[a[0]] || 'wait', t: +a[1] || 0, dur: +a[2] || 0, items: uncnt(a[3]), got: uncnt(a[4]), reward: +a[5] || 0, no: a[6] | 0, skip: a[7] ? 1 : 0 };
+    }
   }
   // Kosten in Speicherversion 2 (für Erstattungen beim Umstellen)
   var V2_COST = { drill: 50 };
   function deserialize(o) {
-    if (!o || (o.v !== SAVE_V && o.v !== 2) || !o.b) return null;
+    if (!o || (o.v !== SAVE_V && o.v !== 2 && o.v !== 3) || !o.b) return null;
     var w = blank(o.seed >>> 0), old = o.v < SAVE_V, i, j, k;
     w.money = +o.money || 0; w.earned = +o.earned || 0; w.time = +o.time || 0;
     w.ms = o.ms | 0; w.msProg = o.msProg || {}; w.msReady = !!o.msReady;
@@ -1204,7 +1602,7 @@ var FFSim = (function () {
       if (old) {
         if (BUILD[type].fixed) continue;
         if (siteWhy(w.areas[area], type, footprint(type, a[3], a[4], a[5]), 0) || w.blds[a[0]]) {
-          var back = V2_COST[type] !== undefined ? V2_COST[type] : BUILD[type].cost;
+          var back = o.v === 2 && V2_COST[type] !== undefined ? V2_COST[type] : BUILD[type].cost;
           w.money += back; w.refund += back;
           continue;
         }
@@ -1232,10 +1630,18 @@ var FFSim = (function () {
         if (type === 'plant') { b.fuel = ex[1] || 0; b._fmax = ex[6] || 5; }
         b._rr = ex[2] || 0; b._wp = ex[3] || 0; b._wm = ex[4] || 0; b._tok = ex[5] || 0;
       }
+      if (a[12] && ITEM_LIST[a[12][0]]) { b._fl = ITEM_LIST[a[12][0]]; b._fa = +a[12][1] || 0; }
+      if (a[13] && ITEM_LIST[a[13] - 1] && type === 'filter') b.filter = ITEM_LIST[a[13] - 1];
     }
     w.nextId = Math.max(o.nextId | 0, w.nextId);
     ensureFixed(w);
-    for (i = 0; i < w.list.length; i++) if (isBelt(w.list[i].type)) shapeOf(w.list[i]);
+    for (i = 0; i < w.list.length; i++) {
+      b = w.list[i];
+      if (isBelt(b.type)) shapeOf(b);
+      if (b.type === 'pipe') b.mask = maskOf(b);
+    }
+    if (o.rng !== undefined) w.rng = o.rng | 0;
+    deserOrders(w, old ? null : o.orders);
     return w;
   }
 
@@ -1245,7 +1651,10 @@ var FFSim = (function () {
     createWorld: createWorld, footprint: footprint, canPlace: canPlace, place: place, remove: remove,
     rotate: rotate, setRecipe: setRecipe, claimMilestone: claimMilestone, openArea: openArea, at: at, ports: ports,
     tick: tick, itemPos: itemPos, forEachItem: forEachItem, recipesFor: recipesFor,
-    serialize: serialize, deserialize: deserialize
+    serialize: serialize, deserialize: deserialize,
+    ITEM_LIST: ITEM_LIST, TYPES: TYPES, ORDER_T: ORDER_T,
+    fluidInfo: fluidInfo, setFilter: setFilter, upgrade: upgrade, canUpgrade: canUpgrade,
+    skipOrder: skipOrder, makeable: makeable, dock: dock
   };
 })();
 if (typeof module !== 'undefined') module.exports = FFSim;

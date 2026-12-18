@@ -19,7 +19,7 @@ function fresh(seed, keepLifts) {
   for (var i = 0; i < A.W * A.H; i++) A.terr[i] = 0;
   if (!keepLifts) {
     w.list.slice().forEach(function (b) {
-      if (b.type !== 'lift_top' && b.type !== 'lift_down') return;
+      if (b.type !== 'lift_top' && b.type !== 'lift_down' && b.type !== 'dock_truck' && b.type !== 'dock_ship') return;
       var G = w.areas[b.area];
       for (var y = b.y; y < b.y + b.h; y++) for (var x = b.x; x < b.x + b.w; x++) G.grid[y * G.W + x] = 0;
       delete w.blds[b.id];
@@ -323,7 +323,7 @@ test('Meilenstein: liefern, msReady, claim, Freischaltung, Belohnung', function 
   assert(!S.claimMilestone(w));
   assert(w.events.some(function (e) { return e.t === 'milestone' && e.ms === 1; }));
   assert(S.MILESTONES[2].need.wheat === 40 && S.MILESTONES[2].unlock.indexOf('r_biofuel') >= 0);
-  w.ms = 7; w.msReady = true;
+  w.ms = S.MILESTONES.length - 1; w.msReady = true;
   assert(S.claimMilestone(w));
   assert.strictEqual(w.ms, S.MILESTONES.length);
 });
@@ -505,7 +505,7 @@ test('Speichern/Laden: gleiches Verhalten, kompakt', function () {
   pl.inb.coal = 5;
   run(w, 13.37);
   var txt = JSON.stringify(S.serialize(w)), o = JSON.parse(txt);
-  assert(o.v === S.SAVE_VERSION && S.SAVE_VERSION === 3 && !o.ore && !o.grid && o.areas);
+  assert(o.v === S.SAVE_VERSION && S.SAVE_VERSION === 4 && !o.ore && !o.grid && o.areas);
   var w2 = S.deserialize(o), w3 = S.deserialize(JSON.parse(txt));
   // Test-Erz auf der Oberfläche wird nicht gespeichert (Erz kommt aus seed)
   w2.areas.top.ore[54 * 96 + 37] = 1; w3.areas.top.ore[54 * 96 + 37] = 1;
@@ -723,23 +723,508 @@ test('Laden eines v2-Stands: Umstellung auf neues Gelände, Erstattung', functio
   assert(refund >= 2, 'Erstattung ' + refund);
   assert.strictEqual(w.refund, refund);
   assert(Math.abs(w.money - (4429 + refund)) < 1e-9, 'Geld ' + w.money);
-  assert.strictEqual(w.list.length, 9 + kept);
+  assert.strictEqual(w.list.length, 11 + kept, 'HQ, 8 Aufzüge, 2 Docks + übernommene');
   // alles Übernommene passt aufs neue Gelände, Raster stimmt
   w.list.forEach(function (b) {
     var A = w.areas[b.area];
     for (var y = b.y; y < b.y + b.h; y++) for (var x = b.x; x < b.x + b.w; x++) {
-      assert(A.terr[y * A.W + x] <= 1, b.type + ' auf gesperrtem Gelände');
+      assert(A.terr[y * A.W + x] <= 1 || b.type === 'dock_ship', b.type + ' auf gesperrtem Gelände');
       assert.strictEqual(A.grid[y * A.W + x], b.id);
     }
     if (b.type === 'drill' || b.type === 'drill1' || b.type === 'drill2') assert(b.rate > 0);
   });
   run(w, 5);
   var o3 = JSON.parse(JSON.stringify(S.serialize(w)));
-  assert.strictEqual(o3.v, 3);
+  assert.strictEqual(o3.v, 4);
   var w3 = S.deserialize(o3);
   assert.strictEqual(w3.list.length, w.list.length);
   assert.strictEqual(w3.money, Math.round(w.money * 100) / 100);
   assert.strictEqual(S.deserialize({ v: 1, b: [] }), null);
+});
+
+// ---------------------------------------------------------------
+// Nachtrag 3: Flüssigkeiten, Filter, Upgrade, Fluss/Straße, Aufträge
+function power(w, pts) { pts.forEach(function (p) { P(w, 'pole', p[0], p[1], 0); }); }
+
+test('Rohrnetz: Ölpumpe → Rohre → Tank → Raffinerie macht Kunststoff, Masken, Kapazität', function () {
+  var w = fresh(30);
+  var pump = P(w, 'oil_pump', 40, 60, 0);
+  var p1 = line(w, 'pipe', 42, 60, 4, 0);
+  var dang = P(w, 'pipe', 43, 61, 0);
+  var tank = P(w, 'tank', 46, 60, 0);
+  var p2 = line(w, 'pipe', 48, 60, 2, 0);
+  var ref = P(w, 'refinery', 50, 59, 0);
+  P(w, 'belt1', 53, 60, 0); P(w, 'sell', 54, 59, 0);
+  power(w, [[45, 55], [44, 62], [50, 57]]);
+  P(w, 'plant', 36, 52, 0).inb.coal = 10;
+  power(w, [[40, 54]]);
+  // Masken: Bits 1<<dir
+  assert.strictEqual(p1[0].mask, 1 | 4, 'Rohr an Pumpe');
+  assert.strictEqual(p1[1].mask, 1 | 2 | 4, 'T-Stück');
+  assert.strictEqual(dang.mask, 8, 'Endstück');
+  assert.strictEqual(p1[3].mask, 1 | 4, 'Rohr an Tank');
+  assert.strictEqual(p2[0].mask, 1 | 4); assert.strictEqual(p2[1].mask, 1 | 4, 'Rohr an Raffinerie');
+  var pt = S.ports(ref);
+  assert(pt.some(function (q) { return q.kind === 'fin' && q.x === 50 && q.y === 60 && q.dir === 2; }));
+  assert(S.ports(pump).some(function (q) { return q.kind === 'fout' && q.x === 41 && q.y === 60 && q.dir === 0; }));
+  assert.strictEqual(S.ports(tank).filter(function (q) { return q.kind === 'fin'; }).length, 8);
+  // Abriss aktualisiert Maske
+  var v = w.ver;
+  S.remove(w, dang.id);
+  assert.strictEqual(p1[1].mask, 1 | 4);
+  assert(w.ver > v);
+  dang = P(w, 'pipe', 43, 61, 0);
+  var fi = S.fluidInfo(w, tank.id);
+  assert.deepStrictEqual(fi, { fluid: null, amt: 0, cap: 7 * 10 + 400 });
+  assert.deepStrictEqual(S.fluidInfo(w, p1[0].id), fi, 'ein Netz');
+  assert.strictEqual(S.fluidInfo(w, ref.id).cap, 470);
+  assert(S.setRecipe(w, ref.id, 'r_plastic'));
+  run(w, 10);
+  assert(pump.on && pump.fst === '');
+  assert.strictEqual(S.fluidInfo(w, tank.id).fluid, 'oil');
+  run(w, 50);
+  var made = w.stats.made.plastic || 0;
+  assert(made >= 10 && made <= 16, 'Kunststoff ' + made);
+  assert(sold(w, 'plastic') >= 8);
+  assert(!w.stats.made.oil, 'Öl zählt nicht als Item');
+  // Raffinerie braucht 0.75 Öl/s, Pumpe liefert 1/s → Netz füllt sich langsam
+  var a1 = S.fluidInfo(w, tank.id).amt;
+  assert(a1 > 1 && a1 < 470, 'Inhalt ' + a1);
+  // Speichern/Laden behält den Netzinhalt (anteilig auf Rohre/Tank verteilt)
+  var o = JSON.parse(JSON.stringify(S.serialize(w)));
+  var withFl = o.b.filter(function (a) { return a[12]; });
+  assert(withFl.length === 8, 'Rohre/Tank mit Inhalt ' + withFl.length);
+  var w2 = S.deserialize(o), t2 = w2.list.filter(function (b) { return b.type === 'tank'; })[0];
+  var f2 = S.fluidInfo(w2, t2.id);
+  assert(f2.fluid === 'oil' && Math.abs(f2.amt - a1) < 0.1, 'geladen ' + f2.amt + ' statt ' + a1);
+  assert.strictEqual(w2.list.filter(function (b) { return b.type === 'pipe'; })[1].mask, 7);
+  // Rohr trennen: Inhalt bleibt anteilig, Raffinerie bekommt nichts mehr
+  S.remove(w, p2[0].id);
+  var fa = S.fluidInfo(w, tank.id), fb = S.fluidInfo(w, ref.id);
+  assert.strictEqual(fa.cap, 5 * 10 + 400);
+  assert(Math.abs(fa.amt - a1 * 450 / 470) < 0.5, 'Anteil ' + fa.amt);
+  assert.strictEqual(fb.cap, 10);
+});
+
+test('Rohrnetz: Kapazität, voll, falsche Flüssigkeit blockiert, ohne Rohr', function () {
+  var w = fresh(31);
+  power(w, [[45, 55], [45, 62]]);
+  var wp = P(w, 'water_pump', 40, 58, 0), pp = line(w, 'pipe', 42, 58, 3, 0);
+  run(w, 1);
+  assert(wp.on);
+  run(w, 20);
+  var fi = S.fluidInfo(w, pp[0].id);
+  assert.deepStrictEqual(fi, { fluid: 'water', amt: 30, cap: 30 });
+  assert(!wp.on && wp.fst === 'full', 'voll: ' + wp.fst);
+  assert.strictEqual(w.power.demand, 0, 'volle Pumpe braucht keinen Strom');
+  // Ölpumpe am Wassernetz wartet
+  var op = P(w, 'oil_pump', 45, 57, 1);
+  assert.strictEqual(S.ports(op)[0].kind, 'fout');
+  var q = S.ports(op)[0];
+  assert.strictEqual(S.at(w, 'top', q.x + S.DIR[q.dir][0], q.y + S.DIR[q.dir][1]), null);
+  // Rohr zwischen Ölpumpe-Ausgang und Netz
+  P(w, 'pipe', q.x + S.DIR[q.dir][0], q.y + S.DIR[q.dir][1], 0);
+  P(w, 'pipe', 45, 59, 0); P(w, 'pipe', 44, 59, 0);
+  run(w, 2);
+  assert.strictEqual(op.fst, 'wrong');
+  assert(!op.on);
+  assert.strictEqual(S.fluidInfo(w, pp[0].id).fluid, 'water');
+  // Pumpe ohne Rohr
+  var lone = P(w, 'water_pump', 30, 70, 0);
+  power(w, [[33, 66], [38, 58]]);
+  run(w, 1);
+  assert.strictEqual(lone.fst, 'nopipe');
+  assert.deepStrictEqual(S.fluidInfo(w, lone.id), { fluid: null, amt: 0, cap: 0 });
+  // Pumpe direkt am Tank (Port an Port)
+  var tk = P(w, 'tank', 32, 70, 0);
+  run(w, 2);
+  assert.strictEqual(lone.fst, '');
+  assert(S.fluidInfo(w, tk.id).amt > 3);
+  // Pumpen nur auf Wiese an der Oberfläche
+  var T = w.areas.top;
+  T.terr[80 * 96 + 20] = 1;
+  assert.strictEqual(S.canPlace(w, 'top', 'water_pump', 20, 80, 0).why, 'Nur auf Wiese');
+  T.terr[80 * 96 + 20] = 5;
+  assert.strictEqual(S.canPlace(w, 'top', 'oil_pump', 20, 80, 0).why, 'Gelände gesperrt');
+  var C = w.areas.c_iron, L = C.lift;
+  assert.strictEqual(S.canPlace(w, 'c_iron', 'water_pump', L.x + 3, L.y, 0).why === 'Nur an der Oberfläche' ||
+    S.canPlace(w, 'c_iron', 'water_pump', L.x + 3, L.y, 0).why === 'Gelände gesperrt', true);
+  var spot = null;
+  for (var i = 0; i < C.W * C.H && !spot; i++) if (S.canPlace(w, 'c_iron', 'belt1', i % C.W, (i / C.W) | 0, 0).ok && S.canPlace(w, 'c_iron', 'drill2', i % C.W, (i / C.W) | 0, 0).why !== 'Gelände gesperrt' && C.terr[i + 1] === 0 && C.terr[i + C.W] === 0 && C.terr[i + C.W + 1] === 0 && !C.grid[i + 1] && !C.grid[i + C.W] && !C.grid[i + C.W + 1]) spot = i;
+  assert.strictEqual(S.canPlace(w, 'c_iron', 'water_pump', spot % C.W, (spot / C.W) | 0, 0).why, 'Nur an der Oberfläche');
+});
+
+test('Mischanlage: Kalkstein + Wasser → Beton; Kraftwerk verbrennt Treibstoff', function () {
+  var w = fresh(32);
+  var st = P(w, 'storage', 55, 40, 0);
+  st.inb.limestone = 300;
+  line(w, 'belt2', 57, 41, 3, 0);
+  var mx = P(w, 'mixer', 60, 40, 0);
+  P(w, 'water_pump', 58, 38, 0);
+  P(w, 'pipe', 60, 38, 0); P(w, 'pipe', 61, 38, 0); var pin = P(w, 'pipe', 61, 39, 0);
+  assert.strictEqual(pin.mask, 2 | 8, 'Rohr zur Mischanlage (oben)');
+  P(w, 'belt2', 63, 41, 0); P(w, 'sell', 64, 40, 0);
+  power(w, [[55, 45], [59, 44]]);
+  assert(S.setRecipe(w, mx.id, 'r_concrete_w'));
+  assert.strictEqual(mx.fst, '');
+  run(w, 34);
+  var c = sold(w, 'concrete');
+  assert(c >= 18 && c <= 25, 'Beton ' + c);
+  assert(mx.inb.water <= 8 + 1e-9, 'Wasser-Puffer max 4×n');
+  // falsches Rezept-Wasser: Raffinerie am Wassernetz meldet falsche Flüssigkeit
+  var rf = P(w, 'refinery', 62, 34, 1);
+  var fin = S.ports(rf).filter(function (q) { return q.kind === 'fin'; })[0];
+  assert.deepStrictEqual([fin.x, fin.y, fin.dir], [63, 34, 3]);
+  S.setRecipe(w, rf.id, 'r_fuel');
+  P(w, 'pipe', 63, 33, 0); P(w, 'pipe', 62, 33, 0); P(w, 'pipe', 61, 33, 0);
+  for (var y = 34; y < 38; y++) P(w, 'pipe', 61, y, 0);
+  run(w, 1);
+  assert.strictEqual(rf.fst, 'wrong');
+  assert(!rf.inb.water);
+  // Treibstoff im Kraftwerk: 20 s je Kanister, nach Kohle und Bio-Brikett
+  var pl = P(w, 'plant', 40, 40, 0);
+  pl.inb.fuel = 1; pl.inb.coal = 1;
+  w.list.forEach(function (b) { if (b.type === 'mixer') b._want = true; });
+  run(w, 1);
+  assert(pl.inb.fuel === 1 && !pl.inb.coal, 'Kohle zuerst');
+  assert(S.BUILD.plant && S.ITEMS.fuel.shape === 'canister' && S.ITEMS.water.fluid && S.ITEMS.oil.fluid && !S.ITEMS.plastic.fluid);
+});
+
+test('Filter: passende Sorte nach vorn, Rest reihum zur Seite; ohne Filter wie Splitter', function () {
+  [true, false].forEach(function (useF) {
+    var w = fresh(33);
+    var feed = line(w, 'belt3', 4, 10, 16, 0);
+    var ids = ['coal', 'ore_iron', 'ore_copper'], n = 0;
+    feed.forEach(function (b) { b.items.push({ id: ids[n++ % 3], p: 1, s: 0 }, { id: ids[n++ % 3], p: 2 / 3, s: 0 }, { id: ids[n++ % 3], p: 1 / 3, s: 0 }); });
+    var f = P(w, 'filter', 20, 10, 0);
+    if (useF) {
+      assert(S.setFilter(w, f.id, 'coal'));
+      assert(!S.setFilter(w, f.id, 'water'), 'keine Flüssigkeit');
+      assert(!S.setFilter(w, feed[0].id, 'coal'));
+      assert.strictEqual(f.filter, 'coal');
+    }
+    var fw = line(w, 'belt3', 21, 10, 15, 0), l = line(w, 'belt3', 20, 9, 9, 3), r = line(w, 'belt3', 20, 11, 9, 1);
+    run(w, 30);
+    var a = itemsOn(fw), b = itemsOn(l), c = itemsOn(r);
+    assert.strictEqual(a + b + c, 48);
+    if (useF) {
+      assert.strictEqual(countItem(fw, 'coal'), 16, 'alle Kohle vorn');
+      assert.strictEqual(a, 16);
+      assert.strictEqual(countItem(l, 'coal') + countItem(r, 'coal'), 0);
+      assert(Math.abs(b - c) <= 1, 'Seiten ungleich ' + [b, c]);
+      // Speichern behält den Filter
+      var w2 = S.deserialize(JSON.parse(JSON.stringify(S.serialize(w))));
+      assert.strictEqual(w2.blds[f.id].filter, 'coal');
+      assert(S.setFilter(w, f.id, null) && f.filter === null);
+    } else assert(Math.max(a, b, c) - Math.min(a, b, c) <= 1, 'wie Splitter ' + [a, b, c]);
+  });
+  assert.strictEqual(S.BUILD.filter.cost, 15);
+  assert(S.MILESTONES[2].unlock.indexOf('filter') >= 0);
+});
+
+test('Band-Upgrade: Items und Drehung bleiben, Kosten-Differenz, Erstattung, Sperre', function () {
+  var w = fresh(34), m = w.money;
+  var st = P(w, 'storage', 10, 10, 0);
+  st.inb.ore_iron = 300;
+  var bs = line(w, 'belt1', 12, 11, 8, 0);
+  P(w, 'sell', 20, 10, 0);
+  var cv = P(w, 'belt1', 16, 12, 3);
+  run(w, 10);
+  var b = bs[3], its = b.items.map(function (it) { return it.id + it.p; });
+  assert(its.length > 0);
+  assert.deepStrictEqual(S.canUpgrade(w, b.id, 2), { ok: true, why: '', cost: 3 });
+  m = w.money;
+  var v = w.ver;
+  assert(S.upgrade(w, b.id, 2));
+  assert(b.type === 'belt2' && b.tier === 2 && b.r === 0 && b.shape === 'S');
+  assert.deepStrictEqual(b.items.map(function (it) { return it.id + it.p; }), its, 'Items bleiben');
+  assert.strictEqual(w.money, m - 3);
+  assert(w.ver > v);
+  assert(w.events.some(function (e) { return e.t === 'upgrade' && e.id === b.id && e.tier === 2; }));
+  assert.strictEqual(S.canUpgrade(w, b.id, 2).why, 'Schon diese Stufe');
+  assert.deepStrictEqual(S.canUpgrade(w, b.id, 3), { ok: true, why: '', cost: 8 });
+  w.unlocked.belt3 = false;
+  assert.strictEqual(S.canUpgrade(w, b.id, 3).why, 'Gesperrt');
+  w.unlocked.belt3 = true;
+  assert.strictEqual(S.canUpgrade(w, st.id, 2).why, 'Kein Band');
+  assert.strictEqual(S.canUpgrade(w, b.id, 7).why, 'Ungültige Stufe');
+  // Abstufen erstattet, Kurve behält Form
+  m = w.money;
+  assert(S.upgrade(w, b.id, 1));
+  assert.strictEqual(w.money, m + 3);
+  assert(S.upgrade(w, cv.id, 3));
+  assert(cv.r === 3 && cv.type === 'belt3');
+  var all = bs.map(function (x) { return x.id; });
+  all.forEach(function (id) { S.upgrade(w, id, 3); });
+  var s0 = sold(w, 'ore_iron');
+  run(w, 10);
+  var s1 = sold(w, 'ore_iron');
+  run(w, 10);
+  var r = (sold(w, 'ore_iron') - s1) / 10;
+  assert(r > 6, 'schneller nach Upgrade ' + r + ' ' + s0);
+  w.money = 2;
+  assert.strictEqual(S.canUpgrade(w, P(w, 'belt1', 30, 30, 0).id, 3).why, 'Zu teuer');
+  var o = S.serialize(w), w2 = S.deserialize(JSON.parse(JSON.stringify(o)));
+  assert.strictEqual(w2.blds[b.id].type, 'belt3');
+});
+
+test('Gelände: Fluss im Osten, Kai, Landstraße von Westen, Docks, keine Kollision (25 Seeds)', function () {
+  for (var seed = 1; seed <= 25; seed++) {
+    var w = S.createWorld(seed * 7 + 3), T = w.areas.top, W = T.W, x, y, i;
+    var R = T.river, Rd = T.road;
+    assert(R && Rd && R.path.length >= 10 && Rd.path.length >= 2 && Rd.cells.length >= 30);
+    assert(R.x0 >= 80 && R.x1 <= 93, 'Fluss x ' + R.x0 + '..' + R.x1);
+    for (y = 0; y < T.H; y++) {
+      var nw = 0, first = -1;
+      for (x = 0; x < W; x++) if (T.terr[y * W + x] === 2 && x >= R.x0) { nw++; if (first < 0) first = x; }
+      assert(nw >= 6, 'Fluss Zeile ' + y + ' seed ' + seed);
+      for (x = first; x < first + 6; x++) assert.strictEqual(T.terr[y * W + x], 2, 'Fluss zusammenhängend');
+    }
+    R.path.forEach(function (p) { var yy = Math.min(T.H - 1, Math.floor(p[1])); assert.strictEqual(T.terr[yy * W + Math.floor(p[0])], 2, 'Mittellinie im Wasser'); });
+    // Straße: von x=0 bis zum Hof, zwei Felder breit
+    Rd.cells.forEach(function (c) { assert.strictEqual(T.terr[c[1] * W + c[0]], 5); });
+    var ry = Math.floor(Rd.path[0][1]) - 1;
+    assert(ry >= 40 && ry <= 58, 'Straße y ' + ry);
+    assert(T.terr[ry * W] === 5 && T.terr[(ry + 1) * W] === 5, 'Straße am Kartenrand');
+    var n5 = 0;
+    for (i = 0; i < W * T.H; i++) if (T.terr[i] === 5) n5++;
+    assert.strictEqual(n5, Rd.cells.length);
+    // Docks
+    var dt = S.dock(w, 'truck'), ds = S.dock(w, 'ship');
+    assert(dt && ds && dt.type === 'dock_truck' && ds.type === 'dock_ship' && ds.w === 3 && ds.h === 5);
+    assert.strictEqual(S.BUILD.dock_truck.fixed && S.BUILD.dock_ship.fixed, true);
+    assert(!S.remove(w, dt.id) && !S.rotate(w, ds.id));
+    var seen = flood(T, 48, 48, 1);
+    [dt, ds].forEach(function (d) {
+      var ins = S.ports(d).filter(function (q) { return q.kind === 'in'; });
+      assert.strictEqual(ins.length, d === dt ? 3 : 5);
+      ins.forEach(function (q) {
+        var fx = q.x + S.DIR[q.dir][0], fy = q.y + S.DIR[q.dir][1];
+        assert(T.terr[fy * W + fx] <= 1 && !T.grid[fy * W + fx] && seen[fy * W + fx], d.type + ' Eingang gesperrt seed ' + seed);
+      });
+    });
+    // LKW-Rampe grenzt hinten an die Straße, Kran vorn an den Fluss
+    assert.strictEqual(T.terr[(dt.y + 1) * W + dt.x - 1], 5);
+    assert.strictEqual(T.terr[(ds.y + 2) * W + ds.x + 3], 2);
+    for (y = ds.y; y < ds.y + 5; y++) assert.strictEqual(T.terr[y * W + ds.x + 1], 6, 'Kai');
+    // Keine Kollision: Höhleneingänge und ihr Umfeld frei von Fluss/Straße/Kai, Acker nicht an Straße
+    w.list.forEach(function (b) {
+      if (b.type !== 'lift_top' && b.type !== 'hq') return;
+      for (y = b.y - 4; y < b.y + b.h + 4; y++) for (x = b.x - 4; x < b.x + b.w + 4; x++) {
+        var t = T.terr[y * W + x];
+        assert((t !== 2 || x < R.x0 - 3) && t !== 5 && t !== 6, b.type + ' kollidiert mit Fluss/Straße seed ' + seed);
+      }
+    });
+  }
+});
+
+test('Aufträge: Phasen, nur fehlende Items, Belohnung, Ablehnen, Hafen gesperrt/entsperrt', function () {
+  var w = fresh(35, true), O = w.orders.truck, S0 = w.orders.ship;
+  w.unlocked.dock_ship = false;
+  S.tick(w, DT); O.t = 0;
+  assert.strictEqual(O.phase, 'arrive');
+  assert.strictEqual(O.dur, 6);
+  assert.strictEqual(S0.phase, 'locked');
+  assert(O.no === 1 && O.reward > 0 && Object.keys(O.items).length >= 1);
+  var d = S.dock(w, 'truck'), q = S.ports(d).filter(function (p) { return p.kind === 'in'; })[2];
+  var bx = q.x + S.DIR[q.dir][0], by = q.y + S.DIR[q.dir][1], back = (q.dir + 2) % 4;
+  var feed = [P(w, 'belt3', bx, by, back), P(w, 'belt3', bx + S.DIR[q.dir][0], by + S.DIR[q.dir][1], back)];
+  O.items = { ore_iron: 4, ingot_iron: 2 }; O.got = {}; O.reward = 100;
+  feed[0].items.push({ id: 'ore_iron', p: 0.9, s: 0 });
+  run(w, 3);
+  assert.strictEqual(feed[0].items.length, 1, 'während arrive keine Annahme');
+  assert(O.t > 2.9 && O.t < 3.1, 't zählt hoch');
+  run(w, 3.1);
+  assert.strictEqual(O.phase, 'load');
+  run(w, 0.5);
+  assert.strictEqual(O.got.ore_iron, 1);
+  // falsches Item blockiert
+  feed[0].items.push({ id: 'coal', p: 0.9, s: 0 });
+  run(w, 2);
+  assert(feed[0].items.length === 1 && feed[0].items[0].id === 'coal' && !O.got.coal, 'Kohle blockiert');
+  feed[0].items.length = 0;
+  fill(feed[0], 'ore_iron'); fill(feed[1], 'ore_iron');
+  run(w, 4);
+  assert.strictEqual(O.got.ore_iron, 4, 'nur fehlende Menge');
+  assert.strictEqual(itemsOn(feed), 3);
+  feed.forEach(function (b) { b.items.length = 0; });
+  var m = w.money, e = w.earned;
+  feed[0].items.push({ id: 'ingot_iron', p: 0.9, s: 0 }, { id: 'ingot_iron', p: 0.5, s: 0 });
+  run(w, 2);
+  assert.strictEqual(O.phase, 'leave');
+  assert.strictEqual(w.money, m + 100);
+  assert.strictEqual(w.earned, e + 100);
+  var ev = w.events.filter(function (x) { return x.t === 'order'; });
+  assert(ev.length === 1 && ev[0].src === 'truck' && ev[0].money === 100 && ev[0].x === d.x + 1.5);
+  run(w, 6);
+  assert.strictEqual(O.phase, 'wait');
+  assert.strictEqual(O.dur, 10);
+  run(w, 10.1);
+  assert.strictEqual(O.phase, 'arrive');
+  assert.strictEqual(O.no, 2);
+  // Ablehnen nur in load, danach doppelte Wartezeit
+  assert(!S.skipOrder(w, 'truck'));
+  run(w, 6.1);
+  assert(S.skipOrder(w, 'truck'));
+  assert.strictEqual(O.phase, 'leave');
+  run(w, 6.1);
+  assert.strictEqual(O.dur, 20);
+  assert(!S.skipOrder(w, 'ship'));
+  // Hafen ab Meilenstein 3
+  run(w, 2);
+  assert.strictEqual(S0.phase, 'locked');
+  w.ms = 3; w.msReady = true;
+  assert(S.claimMilestone(w));
+  assert(w.unlocked.dock_ship && w.unlocked.pipe && w.unlocked.water_pump && w.unlocked.mixer && w.unlocked.r_concrete_w);
+  run(w, 0.1);
+  assert.strictEqual(S0.phase, 'arrive');
+  assert.strictEqual(S0.dur, 12);
+  var k = Object.keys(S0.items).length;
+  assert(k >= 2 && k <= 4, 'Schiff Sorten ' + k);
+  // Schiff nimmt nur in load an
+  var ds = S.dock(w, 'ship'), qs = S.ports(ds).filter(function (p) { return p.kind === 'in'; })[0];
+  var sx = qs.x + S.DIR[qs.dir][0], sy = qs.y + S.DIR[qs.dir][1], it0 = Object.keys(S0.items)[0];
+  var sb = P(w, 'belt3', sx, sy, (qs.dir + 2) % 4);
+  sb.items.push({ id: it0, p: 0.9, s: 0 });
+  run(w, 5);
+  assert.strictEqual(sb.items.length, 1);
+  run(w, 7.1);
+  assert.strictEqual(S0.phase, 'load');
+  run(w, 0.5);
+  assert.strictEqual(S0.got[it0], 1);
+  // Speichern/Laden behält Aufträge
+  var w2 = S.deserialize(JSON.parse(JSON.stringify(S.serialize(w))));
+  assert.deepStrictEqual(w2.orders.ship.items, S0.items);
+  assert.strictEqual(w2.orders.ship.got[it0], 1);
+  assert.strictEqual(w2.orders.truck.phase, O.phase);
+  assert.strictEqual(w2.rng, w.rng);
+});
+
+test('Aufträge: nur herstellbare Items, deterministisch, Mengen/Belohnung', function () {
+  var w = S.createWorld(36);
+  var mk = S.makeable(w).map(function (x) { return x.id; });
+  assert.deepStrictEqual(mk, ['ore_iron', 'ingot_iron']);
+  w.areas.c_copper.open = true;
+  w.unlocked.farm = true; w.unlocked.press = true; w.unlocked.r_wire = true; w.unlocked.r_cable = true;
+  mk = S.makeable(w).map(function (x) { return x.id; });
+  assert.deepStrictEqual(mk, ['ore_iron', 'ore_copper', 'ingot_iron', 'ingot_copper', 'wire', 'cable', 'wheat']);
+  // ohne Ölpumpe kein Kunststoff, mit allen Freischaltungen keine Flüssigkeiten
+  w.unlocked.refinery = true; w.unlocked.r_plastic = true;
+  assert(S.makeable(w).every(function (x) { return x.id !== 'plastic'; }));
+  for (var k in S.BUILD) w.unlocked[k] = true;
+  for (k in S.RECIPES) w.unlocked[k] = true;
+  for (k in w.areas) w.areas[k].open = true;
+  mk = S.makeable(w).map(function (x) { return x.id; });
+  assert(mk.indexOf('plastic') >= 0 && mk.indexOf('circuit') >= 0 && mk.indexOf('water') < 0 && mk.indexOf('oil') < 0);
+  var w2 = S.createWorld(36), w3 = S.createWorld(36);
+  [w2, w3].forEach(function (x) { x.areas.c_copper.open = true; x.unlocked.farm = true; });
+  var seq2 = [], seq3 = [];
+  for (var i = 0; i < 40; i++) {
+    [[w2, seq2], [w3, seq3]].forEach(function (p) {
+      var O = p[0].orders.truck;
+      O.phase = 'wait'; O.t = 0; O.dur = 0;
+      S.tick(p[0], DT);
+      p[1].push(JSON.stringify(O.items) + O.reward);
+      var allowed = S.makeable(p[0]).map(function (x) { return x.id; }), val = 0, n = 0;
+      for (var id in O.items) { assert(allowed.indexOf(id) >= 0, 'nicht herstellbar ' + id); assert(O.items[id] >= 5 && O.items[id] % 5 === 0); val += O.items[id] * S.ITEMS[id].price; n++; }
+      assert(n >= 1 && n <= 2);
+      assert.strictEqual(O.reward, Math.round(2 * val));
+    });
+    if (i === 20) {
+      var w4 = S.deserialize(JSON.parse(JSON.stringify(S.serialize(w2))));
+      w4.unlocked.farm = true;
+      var O4 = w4.orders.truck; O4.phase = 'wait'; O4.t = 0; O4.dur = 0; S.tick(w4, DT);
+      var O2 = w2.orders.truck; O2.phase = 'wait'; O2.t = 0; O2.dur = 0; S.tick(w2, DT);
+      assert.deepStrictEqual(O4.items, O2.items, 'rng gespeichert');
+      O2 = w3.orders.truck; O2.phase = 'wait'; O2.t = 0; O2.dur = 0; S.tick(w3, DT);
+    }
+  }
+  assert.deepStrictEqual(seq2, seq3);
+  assert(new Set(seq2).size > 10, 'Aufträge variieren');
+  // Schiff: größere Mengen, Bonus
+  w.ms = 5;
+  var Os = w.orders.ship;
+  Os.phase = 'wait'; Os.t = 0; Os.dur = 0;
+  S.tick(w, DT);
+  var v = 0, cntS = 0;
+  for (k in Os.items) { v += Os.items[k] * S.ITEMS[k].price; cntS++; assert(!S.ITEMS[k].fluid); }
+  assert(cntS >= 2 && cntS <= 4);
+  assert.strictEqual(Os.reward, Math.round(2.6 * v + 50 * 5));
+  assert.strictEqual(S.MILESTONES.length, 9);
+  assert.deepStrictEqual(S.MILESTONES[8].need, { plastic: 200, circuit: 40, fuel: 100 });
+  assert.strictEqual(S.MILESTONES[8].reward, 40000);
+});
+
+// Mit der sim.js vor Nachtrag 3 (Speicherversion 3) erzeugt: Bänder/Schmelze/Lager am HQ, Bänder quer über Fluss- und Straßengebiet
+var V3_SAVE = '{"v":3,"seed":4243,"ver":37,"nextId":46,"money":4772,"earned":0,"time":0.05,"ms":3,"msProg":{},"msReady":0,"unlocked":["belt1","drill1","drill2","smelter","sell","pole","r_ingot_iron","r_ingot_copper","drill","press","splitter","merger","farm","r_plate","r_rod","storage","belt2","r_wire","r_cable","r_screw","r_biofuel"],"stats":{"sold":[],"made":[]},"areas":{"top":{"open":true},"c_iron":{"open":true},"c_copper":{"open":false},"c_coal":{"open":false},"c_stone":{"open":false}},"b":[[1,12,0,46,46,0],[2,14,0,38,59,3],[3,15,1,30,29,0,0,0,0,0,0,[0,0,0,0,0,0.3]],[4,14,0,33,30,1],[5,15,2,33,31,0,0,0,0,0,0,[0,0,0,0,0,0.3]],[6,14,0,73,32,2],[7,15,3,34,30,0,0,0,0,0,0,[0,0,0,0,0,0.3]],[8,14,0,64,72,3],[9,15,4,32,30,0,0,0,0,0,0,[0,0,0,0,0,0.3]],[10,0,0,44,47,0],[11,0,0,45,47,0],[12,7,0,40,46,0],[13,11,0,45,52,0],[14,5,0,52,40,0,0,[6,20]],[15,1,0,53,44,1],[16,0,0,80,48,0],[17,0,0,81,48,0],[18,0,0,82,48,0],[19,0,0,83,48,0],[20,0,0,84,48,0],[21,0,0,85,48,0],[22,0,0,9,38,1],[23,0,0,9,40,1],[24,0,0,9,42,1],[25,0,0,9,44,1],[26,0,0,9,46,1],[27,0,0,9,48,1],[28,0,0,9,50,1],[29,0,0,9,52,1],[30,0,0,9,54,1],[31,0,0,9,56,1],[32,0,0,9,58,1],[33,0,0,9,60,1],[34,11,0,14,38,1],[35,11,0,14,40,1],[36,11,0,14,42,1],[37,11,0,14,44,1],[38,11,0,14,46,1],[39,11,0,14,48,1],[40,11,0,14,50,1],[41,11,0,14,52,1],[42,11,0,14,54,1],[43,11,0,14,56,1],[44,11,0,14,58,1],[45,11,0,14,60,1]]}';
+test('Laden eines v3-Stands: Fluss/Straße/Docks neu, unpassende Gebäude erstattet', function () {
+  var o = JSON.parse(V3_SAVE);
+  var w = S.deserialize(o);
+  assert(w, 'v3 lädt');
+  assert.strictEqual(w.ms, 3);
+  assert(w.unlocked.filter && w.unlocked.storage && !w.unlocked.pipe && !w.unlocked.dock_ship);
+  assert(S.dock(w, 'truck') && S.dock(w, 'ship'));
+  assert.strictEqual(w.list.filter(function (b) { return b.type === 'lift_top'; }).length, 4);
+  assert.strictEqual(w.list.filter(function (b) { return b.type === 'hq'; }).length, 1);
+  assert(w.orders.truck.phase === 'arrive' && w.orders.ship.phase === 'locked');
+  var types = S.TYPES, kept = 0, refund = 0;
+  o.b.forEach(function (a) {
+    var t = S.BUILD[types[a[1]]];
+    if (t.fixed) return;
+    var b = w.blds[a[0]];
+    if (b && b.type === t.id && b.x === a[3] && b.y === a[4] && b.r === a[5]) kept++;
+    else refund += t.cost;
+  });
+  assert(refund >= 2, 'Erstattung ' + refund);
+  assert.strictEqual(w.refund, refund);
+  assert(Math.abs(w.money - (o.money + refund)) < 1e-9);
+  assert.strictEqual(w.list.length, 11 + kept);
+  assert.deepStrictEqual(w.blds[14].inb, { plate: 20 }, 'Lager behält Inhalt');
+  assert(w.blds[10] && w.blds[12], 'Band und Schmelze am HQ bleiben');
+  w.list.forEach(function (b) {
+    var A = w.areas[b.area];
+    if (S.BUILD[b.type].fixed) return;
+    for (var y = b.y; y < b.y + b.h; y++) for (var x = b.x; x < b.x + b.w; x++) {
+      assert(A.terr[y * A.W + x] <= 1, b.type + ' auf gesperrtem Gelände');
+      assert.strictEqual(A.grid[y * A.W + x], b.id);
+    }
+  });
+  run(w, 2);
+  var o4 = JSON.parse(JSON.stringify(S.serialize(w)));
+  assert.strictEqual(o4.v, 4);
+  var w4 = S.deserialize(o4);
+  assert.strictEqual(w4.list.length, w.list.length);
+  assert.strictEqual(w4.refund, undefined, 'v4 erstattet nichts');
+});
+
+test('Leistung mit Flüssigkeiten: 300 Gebäude inkl. Rohrnetzen', function () {
+  var w = fresh(37), i;
+  for (i = 0; i < 10; i++) {
+    var y = 4 + i * 8;
+    P(w, i % 2 ? 'oil_pump' : 'water_pump', 2, y, 0);
+    line(w, 'pipe', 4, y, 18, 0);
+    var t = P(w, 'tank', 22, y, 0);
+    P(w, 'pipe', 24, y, 0);
+    var m = P(w, 'refinery', 25, y - 1, 0);
+    S.setRecipe(w, m.id, i % 2 ? 'r_plastic' : 'r_fuel');
+    P(w, 'pole', 6, y + 2, 0); P(w, 'pole', 14, y + 3, 0); P(w, 'pole', 22, y + 3, 0);
+  }
+  P(w, 'plant', 12, 40, 0).inb.coal = 1000;
+  while (w.list.length < 300) P(w, 'pipe', 40 + (w.list.length % 40), 70 + ((w.list.length / 40) | 0), 0);
+  run(w, 30);
+  assert(w.stats.made.plastic > 0, 'Linien laufen ' + JSON.stringify(w.stats.made));
+  assert.strictEqual(w.list.filter(function (b) { return b.type === 'refinery' && b.fst === 'wrong'; }).length, 5, 'Wasser an Raffinerie: falsche Flüssigkeit');
+  var n = 400, t0 = process.hrtime.bigint();
+  for (i = 0; i < n; i++) S.tick(w, DT);
+  var ms = Number(process.hrtime.bigint() - t0) / 1e6 / n;
+  var v0 = process.hrtime.bigint();
+  for (i = 0; i < 20; i++) { w.ver++; S.tick(w, DT); }
+  var rb = Number(process.hrtime.bigint() - v0) / 1e6 / 20;
+  var size = JSON.stringify(S.serialize(w)).length;
+  console.log('  Flüssig: ' + w.list.length + ' Gebäude, ' + ms.toFixed(3) + ' ms/Tick, Neuaufbau ' + rb.toFixed(2) + ' ms, Speicherstand ' + size + ' Zeichen');
+  assert(ms < 2, 'zu langsam ' + ms);
+  assert(rb < 10, 'Neuaufbau zu langsam ' + rb);
+  assert(size < 20000);
 });
 
 test('Leistung: 300 Gebäude und 1500 Items', function () {

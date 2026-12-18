@@ -73,7 +73,18 @@
   const areaOpen = (id) => { const a = world.areas && world.areas[id]; return !a || a.open !== false; };
   const fp = (type, r) => { try { const f = S.footprint(type, 0, 0, r); return { w: f.w, h: f.h }; } catch (e) { const b = S.BUILD[type]; return r % 2 ? { w: b.wid, h: b.len } : { w: b.len, h: b.wid }; } };
   const isBelt = (t) => t === 'belt1' || t === 'belt2' || t === 'belt3';
-  const fixed = (t) => !!(S.BUILD[t] && S.BUILD[t].fixed) || t === 'hq' || t === 'lift_top' || t === 'lift_down';
+  const isPipe = (t) => t === 'pipe';
+  const isLine = (t) => isBelt(t) || isPipe(t);
+  const isDock = (t) => t === 'dock_truck' || t === 'dock_ship';
+  const isPump = (t) => t === 'water_pump' || t === 'oil_pump';
+  const tierOf = (t) => +String(t).slice(-1) || 1;
+  const fixed = (t) => !!(S.BUILD[t] && S.BUILD[t].fixed) || t === 'hq' || t === 'lift_top' || t === 'lift_down' || isDock(t);
+  const noRot = (t) => fixed(t) || isPipe(t) || t === 'tank';
+  const isFluid = (it) => !!(S.ITEMS[it] && S.ITEMS[it].fluid) || it === 'water' || it === 'oil';
+  const fn = (name) => typeof S[name] === 'function';
+  const MACHINES = ['smelter', 'press', 'assembler', 'refinery', 'mixer'];
+  const pumpFluid = (t) => (S.BUILD[t] && (S.BUILD[t].pump || S.BUILD[t].fluid)) || ({ water_pump: 'water', oil_pump: 'oil' })[t] || null;
+  const hasFluidPorts = (t) => { const d = S.BUILD[t] || {}; return isPipe(t) || t === 'tank' || !!((d.fins && d.fins.length) || (d.fouts && d.fouts.length) || d.fio); };
   const bAt = (x, y) => { try { return S.at(world, area, x, y); } catch (e) { return null; } };
   const liftTopOf = (cave) => world.list.find((b) => b.type === 'lift_top' && b.link === cave);
   const hq = () => world.list.find((b) => b.type === 'hq');
@@ -82,7 +93,7 @@
   const bName = (t) => (S.BUILD[t] ? S.BUILD[t].name : t);
   const unlockName = (id) => (S.BUILD[id] ? S.BUILD[id].name : S.RECIPES[id] ? 'Rezept ' + S.RECIPES[id].name : id);
   function unlockMs(id) { for (let i = 0; i < S.MILESTONES.length; i++) if ((S.MILESTONES[i].unlock || []).includes(id)) return i; return -1; }
-  const accent = (t) => (M.ICON && M.ICON[t]) || ({ logistik: '#e0a030', abbau: '#c0703a', fertigung: '#4f8fd0', strom: '#e0c030', handel: '#4caf50' })[(S.BUILD[t] || {}).cat] || '#8a7a6a';
+  const accent = (t) => (M.ICON && M.ICON[t]) || ({ logistik: '#e0a030', abbau: '#c0703a', fertigung: '#4f8fd0', strom: '#e0c030', handel: '#4caf50', fluid: '#3a8fd6' })[(S.BUILD[t] || {}).cat] || '#8a7a6a';
 
   // Bohrer: drei Größen, Förderung je Anteil der Erzfelder
   const isDrill = (t) => t === 'drill' || t === 'drill1' || t === 'drill2';
@@ -134,12 +145,23 @@
     sell: '<circle cx="12" cy="12" r="9" fill="#fff"/><path d="M12.8 6v1.3c1.5.2 2.6 1 2.8 2.4h-1.9c-.1-.6-.6-1-1.6-1-1 0-1.5.4-1.5 1 0 .5.4.8 1.8 1.1 2 .4 3.4 1 3.4 2.8 0 1.4-1.1 2.4-3 2.6V18h-1.6v-1.8c-1.8-.2-3-1.2-3.1-2.7h1.9c.1.7.7 1.2 1.9 1.2 1.1 0 1.7-.4 1.7-1 0-.6-.4-.9-1.9-1.2-1.9-.4-3.2-1-3.2-2.7 0-1.3 1-2.3 2.7-2.5V6z" fill="rgba(0,0,0,.55)"/>',
     hq: P('M2 11l10-8 10 8v10h-7v-6H9v6H2z'),
     lift: P('M5 3h14v18H5z') + P('M12 5l3 4H9zM12 19l-3-4h6z', 'rgba(0,0,0,.45)'),
+    filter: P('M3 4h18l-7 8v6l-4 3v-9z') + P('M7 6h10l-1.5 2h-7z', 'rgba(0,0,0,.35)'),
+    water_pump: P('M4 20h16v2H4zM6 12h12v8H6z') + P('M11 3h2v9h-2zM8 5h8v2H8z') + P('M12 13c2 2.6 3 4 3 5a3 3 0 0 1-6 0c0-1 1-2.4 3-5z', 'rgba(0,40,90,.55)'),
+    oil_pump: P('M3 20h18v2H3zM8 10l2 10H8l-1.6-8zM13 10l-1 10h2l1-8z') + P('M2 7l15-4 1 3-15 4z') + '<circle cx="18" cy="15" r="3" fill="#fff"/>' + P('M2.5 9h2v7h-2z'),
+    pipe: P('M2 9h20v6H2z') + P('M5 7h3v10H5zM16 7h3v10h-3z', 'rgba(0,0,0,.35)'),
+    tank: P('M5 6c0-2 14-2 14 0v13c0 2-14 2-14 0z') + P('M5 6c0 2 14 2 14 0', 'rgba(0,0,0,.3)') + P('M7 11h10v1.5H7zM7 15h10v1.5H7z', 'rgba(0,0,0,.3)'),
+    refinery: P('M5 6h4v15H5zM11 3h4v18h-4zM2 21h20v1H2z') + P('M17 12h4v9h-4z') + P('M19 3c1.5 2 2 3 2 4a2 2 0 0 1-4 0c0-1 .5-2 2-4z', '#ffb74d'),
+    mixer: P('M3 20h18v2H3zM5 14l2-8h10l2 8z') + P('M7 8h10v2H7zM8 12h8v1.5H8z', 'rgba(0,0,0,.35)') + P('M10 14h4v6h-4z'),
+    dock_truck: P('M1 7h13v10H1zM14 10h5l3 3v4h-8z') + '<circle cx="5" cy="18" r="2" fill="#fff"/><circle cx="17" cy="18" r="2" fill="#fff"/>' + P('M16 11h3l1.5 2H16z', 'rgba(0,0,0,.35)'),
+    dock_ship: P('M2 14h20l-3 6H5z') + P('M5 9h4v5H5zM10 9h4v5h-4zM15 6h4v8h-4z') + P('M16 7h2v2h-2z', 'rgba(0,0,0,.35)'),
   };
+  SYM.truck = SYM.dock_truck; SYM.ship = SYM.dock_ship;
+  const DROP = 'M12 2c4 5.4 6.5 9 6.5 12.5a6.5 6.5 0 0 1-13 0C5.5 11 8 7.4 12 2z';
   const symOf = (t) => SYM[isBelt(t) ? 'belt' : t.startsWith('lift') ? 'lift' : t] || P('M4 4h16v16H4z');
   const svg = (inner) => `<svg viewBox="0 0 24 24">${inner}</svg>`;
   const CATS = [
     { id: 'logistik', name: 'Logistik', s: SYM.belt }, { id: 'abbau', name: 'Abbau', s: SYM.drill }, { id: 'fertigung', name: 'Fertigung', s: SYM.assembler },
-    { id: 'strom', name: 'Strom', s: P('M13 2 4 14h6l-1 8 9-12h-6z') }, { id: 'handel', name: 'Handel', s: P('M3 6h18l-2 9H6zM7 18a2 2 0 1 0 0.01 0zM17 18a2 2 0 1 0 0.01 0z') },
+    { id: 'fluid', name: 'Flüssig', s: P(DROP) }, { id: 'strom', name: 'Strom', s: P('M13 2 4 14h6l-1 8 9-12h-6z') }, { id: 'handel', name: 'Handel', s: P('M3 6h18l-2 9H6zM7 18a2 2 0 1 0 0.01 0zM17 18a2 2 0 1 0 0.01 0z') },
   ];
 
   // ---------- Zustand der Bedienung ----------
@@ -170,6 +192,8 @@
     $('iX').onclick = () => select(null);
     $('iBody').addEventListener('click', infoClick);
     $('msChip').onclick = () => openMs();
+    $('ordChip').onclick = () => openOrders();
+    $('ordBody').addEventListener('click', ordersClick);
     $('areaChip').onclick = () => openAreas();
     $('menuBtn').onclick = () => openMenu();
     $('mHelp').onclick = () => { closeModals(); $('helpModal').classList.remove('hidden'); };
@@ -209,6 +233,7 @@
     if (menuVer === world.ver && menuMoney === Math.floor(world.money)) return markTiles();
     menuVer = world.ver; menuMoney = Math.floor(world.money);
     const types = Object.keys(S.BUILD).filter((t) => S.BUILD[t].cat === st.cat);
+    if (!types.length) { strip.innerHTML = '<div class="empty">Noch keine Gebäude in dieser Kategorie.</div>'; return; }
     strip.innerHTML = types.map((t) => {
       const b = S.BUILD[t], lock = !world.unlocked[t], ms = unlockMs(t);
       const pr = lock ? 'Meilenstein ' + (ms < 0 ? '?' : ms) : '$' + fmt(b.cost);
@@ -277,8 +302,9 @@
     setMode('build'); st.type = type;
     if (S.BUILD[type].cat && st.cat !== S.BUILD[type].cat) openCat(S.BUILD[type].cat, false);
     st.anchor = null;
-    if (touchy()) { const c = R.pick(innerWidth / 2, innerHeight * 0.45); if (c) { st.anchor = c; if (isBelt(type)) st.path = { s: { x: c.x, y: c.y }, e: { x: c.x, y: c.y } }; } }
+    if (touchy()) { const c = R.pick(innerWidth / 2, innerHeight * 0.45); if (c) { st.anchor = c; if (isLine(type)) st.path = { s: { x: c.x, y: c.y }, e: { x: c.x, y: c.y } }; } }
     markTiles(); updateTools(); preview();
+    onceHint(type);
   }
   function cancel() { setMode('select'); }
   function escape() {
@@ -292,13 +318,13 @@
     $('tSel').classList.toggle('on', st.mode === 'select');
     $('tDel').classList.toggle('on', st.mode === 'remove');
     const selB = st.sel && world.blds[st.sel];
-    $('tRot').disabled = !(st.mode === 'build' || (selB && !fixed(selB.type)));
+    $('tRot').disabled = !((st.mode === 'build' && !isPipe(st.type)) || (selB && !noRot(selB.type)));
     $('tEsc').disabled = st.mode === 'select' && !st.sel;
   }
   function rotateAction() {
-    if (st.mode === 'build') { st.rot = (st.rot + 1) % 4; preview(); return; }
+    if (st.mode === 'build') { if (isPipe(st.type)) return; st.rot = (st.rot + 1) % 4; preview(); return; }
     const b = st.sel && world.blds[st.sel];
-    if (b && !fixed(b.type)) { if (!S.rotate(world, b.id)) hint('Kein Platz zum Drehen', false, 1500); infoKey = ''; }
+    if (b && !noRot(b.type)) { if (!S.rotate(world, b.id)) hint('Kein Platz zum Drehen', false, 1500); infoKey = ''; }
   }
 
   // ---------- Bauvorschau ----------
@@ -319,24 +345,66 @@
     }
     return out;
   }
-  // Plan: Liste von { type, x, y, r, ok, why, cost, replace }
+  // Was kostet ein Stufenwechsel? Nutzt FFSim.canUpgrade, sonst Differenz der Preise
+  function upgradeCheck(b, tier) {
+    const to = 'belt' + tier;
+    if (fn('canUpgrade')) { try { const r = S.canUpgrade(world, b.id, tier) || {}; return { ok: !!r.ok, why: r.why || '', cost: r.cost != null ? r.cost : S.BUILD[to].cost - S.BUILD[b.type].cost }; } catch (e) {} }
+    const cost = S.BUILD[to].cost - S.BUILD[b.type].cost;
+    if (!world.unlocked[to]) return { ok: false, why: 'Gesperrt', cost };
+    if (cost > world.money) return { ok: false, why: 'Zu teuer', cost };
+    return { ok: true, why: '', cost };
+  }
+  function doUpgrade(id, tier) {
+    const b = world.blds[id]; if (!b) return false;
+    if (fn('upgrade')) return !!S.upgrade(world, id, tier);
+    const old = { type: b.type, x: b.x, y: b.y, r: b.r }, to = 'belt' + tier;
+    if (!S.remove(world, id)) return false;
+    if (S.place(world, area, to, old.x, old.y, old.r)) return true;
+    S.place(world, area, old.type, old.x, old.y, old.r);
+    return false;
+  }
+  // Flüssigkeits-Anschluss: Rohr oder Gebäude mit Flüssigkeits-Port, der auf das Feld zeigt
+  const fKind = (k) => k === 'fin' || k === 'fout' || k === 'fio';
+  function fluidLinkAt(x, y, dirFrom) {
+    const n = bAt(x, y); if (!n) return false;
+    if (isPipe(n.type)) return true;
+    const back = (dirFrom + 2) % 4;
+    try { return S.ports(n).some((q) => fKind(q.kind) && q.x === x && q.y === y && q.dir === back); } catch (e) { return false; }
+  }
+  // Plan: Liste von { type, x, y, r, ok, why, cost, replace, upgrade, skip }
   function plan() {
     const t = st.type; if (!t) return null;
     const cost = S.BUILD[t].cost;
-    if (isBelt(t)) {
+    if (isLine(t)) {
       let segs;
       if (st.path) segs = beltPath(st.path.s, st.path.e);
       else if (st.anchor) segs = [{ x: st.anchor.x, y: st.anchor.y, r: st.rot }];
       else return null;
+      if (isPipe(t)) {
+        const D = S.DIR, inPath = new Set(segs.map((g) => g.x + ',' + g.y));
+        return segs.map((g) => {
+          const res = S.canPlace(world, area, t, g.x, g.y, 0);
+          const o = { type: t, x: g.x, y: g.y, r: 0, ok: res.ok || res.why === 'Zu teuer', why: res.why, cost, mask: 0 };
+          if (!res.ok && res.why === 'Kein Platz') { const b = bAt(g.x, g.y); if (b && isPipe(b.type)) { o.ok = true; o.skip = true; o.cost = 0; } }
+          for (let d = 0; d < 4; d++) { const nx = g.x + D[d][0], ny = g.y + D[d][1]; if (inPath.has(nx + ',' + ny) || fluidLinkAt(nx, ny, d)) o.mask |= 1 << d; }
+          return o;
+        });
+      }
+      const single = segs.length === 1;
       return segs.map((g, i) => {
         const res = S.canPlace(world, area, t, g.x, g.y, g.r);
         const o = { type: t, x: g.x, y: g.y, r: g.r, shape: g.shape, ok: res.ok || res.why === 'Zu teuer', why: res.why, cost, replace: null };
         if (!res.ok && res.why === 'Kein Platz') {
           const b = bAt(g.x, g.y);
-          // vorhandenes Band: gleiche Richtung + Sorte überspringen, Ausbau oder Startfeld ersetzen
+          // vorhandenes Band: gleiche Sorte überspringen, höhere Stufe = Upgrade (Items bleiben), Richtungswechsel am Start/Ende ersetzen
           if (b && isBelt(b.type)) {
-            if (b.type === t && b.r === g.r) { o.ok = true; o.skip = true; o.cost = 0; }
-            else if (b.r === g.r || i === 0 || i === segs.length - 1) { o.ok = true; o.replace = b.id; o.cost = cost - S.BUILD[b.type].cost; }
+            const sameDir = b.r === g.r || (single && b.type !== t);
+            if (sameDir && tierOf(b.type) >= tierOf(t)) { o.ok = true; o.skip = true; o.cost = 0; o.r = b.r; }
+            else if (sameDir) {
+              const u = upgradeCheck(b, tierOf(t));
+              o.r = b.r; o.shape = b.shape; o.upgrade = b.id; o.cost = u.cost;
+              o.ok = u.ok || u.why === 'Zu teuer'; o.why = u.why;
+            } else if (i === 0 || i === segs.length - 1) { o.ok = true; o.replace = b.id; o.cost = cost - S.BUILD[b.type].cost; }
           }
         }
         return o;
@@ -356,7 +424,7 @@
     if (!curPlan) { R.clearGhost(); R.showRange(0, 0, null); tag.classList.add('hidden'); updateMB(); return; }
     const total = curPlan.reduce((s, p) => s + Math.max(0, p.cost), 0);
     const afford = total <= world.money;
-    R.setGhost(curPlan.filter((p) => !p.skip).map((p) => ({ type: p.type, x: p.x, y: p.y, r: p.r, shape: p.shape, ok: p.ok && afford })));
+    R.setGhost(curPlan.filter((p) => !p.skip).map((p) => ({ type: p.type, x: p.x, y: p.y, r: p.r, shape: p.shape, mask: p.mask, upgrade: !!p.upgrade, ok: p.ok && afford })));
     const p0 = curPlan[0], t = st.type;
     if (t === 'pole' || t === 'plant') R.showRange(p0.x + p0.w / 2, p0.y + p0.h / 2, NODE_R[t]);
     else R.showRange(0, 0, null);
@@ -368,7 +436,13 @@
     else hint(null);
     // Kostenanzeige
     let txt = '';
-    if (isBelt(t)) { const n = curPlan.filter((p) => !p.skip).length; txt = n + (n === 1 ? ' Band' : ' Bänder') + ' · $' + fmt(total); }
+    if (isBelt(t)) {
+      const nu = curPlan.filter((p) => p.upgrade).length, n = curPlan.filter((p) => !p.skip && !p.upgrade).length;
+      const parts = [];
+      if (n || !nu) parts.push(n + (n === 1 ? ' Band' : ' Bänder'));
+      if (nu) parts.push(nu + (nu === 1 ? ' Upgrade' : ' Upgrades') + ' auf Stufe ' + ['', 'I', 'II', 'III'][tierOf(t)]);
+      txt = parts.join(' · ') + ' · $' + fmt(total);
+    } else if (isPipe(t)) { const n = curPlan.filter((p) => !p.skip).length; txt = n + (n === 1 ? ' Rohr' : ' Rohre') + ' · $' + fmt(total); }
     else {
       txt = '$' + fmt(total);
       const a = AR();
@@ -400,6 +474,7 @@
   function updateMB() {
     const show = st.mode === 'build' && touchy() && !!curPlan;
     $('mbtns').classList.toggle('hidden', !show);
+    $('mRot').classList.toggle('hidden', isPipe(st.type));
     if (show) {
       const total = curPlan.reduce((s, p) => s + Math.max(0, p.cost), 0);
       $('mOk').classList.toggle('no', !curPlan.every((p) => p.ok) || total > world.money);
@@ -415,13 +490,15 @@
     let n = 0;
     for (const p of curPlan) {
       if (p.skip) continue;
+      if (p.upgrade) { if (doUpgrade(p.upgrade, tierOf(p.type))) n++; continue; }
       if (p.replace) { const old = world.blds[p.replace]; if (old && S.remove(world, p.replace)) { if (!S.place(world, area, p.type, p.x, p.y, p.r)) S.place(world, area, old.type, old.x, old.y, old.r); else n++; } continue; }
       if (S.place(world, area, p.type, p.x, p.y, p.r)) n++;
     }
     if (!n && !curPlan.every((p) => p.skip)) hint('Konnte nicht bauen', false, 1500);
-    if (isBelt(st.type)) {
+    if (isLine(st.type)) {
       const last = curPlan[curPlan.length - 1];
-      st.rot = last.r; st.path = null;
+      if (isBelt(st.type)) st.rot = last.r;
+      st.path = null;
       st.anchor = touchy() ? null : st.anchor;
     }
     preview();
@@ -437,8 +514,9 @@
     infoKey = ''; updateInfo(); updateTools(); if (world) updateTips();
   }
   function hoverHL(id) { if (st.hover === id) return; st.hover = id; if (!st.sel) { try { R.highlight(id); } catch (e) {} } }
-  const sw = (item) => `<i class="sw" style="background:${(S.ITEMS[item] || {}).color || '#777'}"></i>`;
-  const iname = (item) => esc((S.ITEMS[item] || {}).name || item);
+  const icol = (item) => (S.ITEMS[item] || {}).color || ({ water: '#3a8fd6', oil: '#2a2320' })[item] || '#777';
+  const sw = (item) => isFluid(item) ? `<i class="sw drop"><svg viewBox="0 0 24 24"><path d="${DROP}" fill="${icol(item)}" stroke="rgba(255,255,255,.55)" stroke-width="1.6"/></svg></i>` : `<i class="sw" style="background:${icol(item)}"></i>`;
+  const iname = (item) => esc((S.ITEMS[item] || {}).name || ({ water: 'Wasser', oil: 'Rohöl' })[item] || item);
   function recipeLine(rc) {
     const k = 60 / rc.time;
     return rc.ins.map(([it, n]) => `${sw(it)}${n}× ${iname(it)}`).join(' + ') + ` → ${sw(rc.out[0])}${rc.out[1]}× ${iname(rc.out[0])}<br><small>${rc.ins.map(([it, n]) => fmtR(n * k) + ' ' + iname(it)).join(', ')} → ${fmtR(rc.out[1] * k)} ${iname(rc.out[0])} pro Minute</small>`;
@@ -465,27 +543,56 @@
     if (!f.fed) return ['bad', f.ins > 1 ? 'Kein Band an den Eingängen (türkise Pfeile)' : 'Kein Band am Eingang (hinten, türkiser Pfeil)'];
     if (f.stuck) {
       const rc = b.recipe && S.RECIPES[b.recipe];
-      const ok = b.type === 'plant' ? (f.stuck === 'coal' || f.stuck === 'biofuel') : rc ? rc.ins.some(([it]) => it === f.stuck) : b.type === 'smelter' ? /^ore_(iron|copper)$/.test(f.stuck) : true;
+      const ok = b.type === 'plant' ? (f.stuck === 'coal' || f.stuck === 'biofuel' || f.stuck === 'fuel') : rc ? rc.ins.some(([it]) => it === f.stuck) : b.type === 'smelter' ? /^ore_(iron|copper)$/.test(f.stuck) : true;
       if (!ok) return ['bad', 'Falsches Material am Eingang: ' + iname(f.stuck)];
     }
     return null;
   }
+  // Flüssigkeits-Ports prüfen: angeschlossen? richtige Flüssigkeit? voll/leer?
+  const FST = { nopipe: ['bad', 'Kein Rohr angeschlossen'], full: ['wait', 'Rohr voll – Verbraucher oder Tank anschließen'], wrong: ['bad', 'Falsche Flüssigkeit im Rohr'] };
+  function fluidStatus(b, dir) {
+    if (b.fst != null) {
+      const r = FST[b.fst]; if (!r) return null;
+      if (b.fst === 'wrong') { const fi = fluidOf(b); if (fi && fi.fluid) return ['bad', 'Falsche Flüssigkeit im Rohr: ' + iname(fi.fluid)]; }
+      return r;
+    }
+    let ps = [];
+    try { ps = S.ports(b).filter((p) => p.kind === 'fio' || p.kind === (dir === 'out' ? 'fout' : 'fin')); } catch (e) {}
+    if (!ps.length) return null;
+    const D = S.DIR;
+    if (!ps.some((p) => fluidLinkAt(p.x + D[p.dir][0], p.y + D[p.dir][1], p.dir))) return ['bad', 'Kein Rohr angeschlossen'];
+    const fi = fluidOf(b);
+    let want = null;
+    if (dir === 'out') want = pumpFluid(b.type);
+    else { const rc = b.recipe && S.RECIPES[b.recipe]; const f = rc && rc.ins.find(([it]) => isFluid(it)); want = f ? f[0] : null; }
+    if (fi && fi.fluid && want && fi.fluid !== want && fi.amt > 0.01) return ['bad', 'Falsche Flüssigkeit im Rohr: ' + iname(fi.fluid)];
+    if (dir === 'out' && fi && fi.cap > 0 && fi.amt >= fi.cap - 0.05) return ['wait', 'Rohr voll – Verbraucher oder Tank anschließen'];
+    if (dir === 'in' && want && fi && !(fi.amt > 0.01)) return ['wait', 'Rohr leer – Pumpe anschließen'];
+    return null;
+  }
+  function fluidOf(b) { if (!fn('fluidInfo')) return null; try { return S.fluidInfo(world, b.id) || null; } catch (e) { return null; } }
   function statusOf(b) {
     const def = S.BUILD[b.type] || {};
+    if (isLine(b.type) || ['splitter', 'merger', 'filter'].includes(b.type)) {
+      if (isPipe(b.type)) { const fi = fluidOf(b); if (!b.mask && b.mask != null) return ['bad', 'Nicht verbunden']; return fi && fi.amt > 0.01 ? ['ok', 'Führt ' + iname(fi.fluid)] : ['wait', 'Leer']; }
+      return b.items && b.items.length ? ['ok', 'Transportiert'] : ['wait', 'Leer'];
+    }
+    if (b.type === 'tank') { const fi = fluidOf(b); if (!fi || !(fi.amt > 0.01)) return ['wait', 'Leer']; return fi.amt >= fi.cap - 0.05 ? ['wait', 'Voll'] : ['ok', 'Gefüllt zu ' + Math.round(fi.amt / Math.max(1, fi.cap) * 100) + ' %']; }
     if (def.power > 0 && !b.sat) return ['bad', 'Kein Strom'];
     if (b.on) return b.sat < 0.999 ? ['wait', 'Arbeitet langsam · Strom ' + Math.round(b.sat * 100) + ' %'] : ['ok', 'Arbeitet'];
+    if (isPump(b.type)) return fluidStatus(b, 'out') || ['wait', 'Wartet'];
     if (b.outb && b.outb.n >= 10) return ['wait', 'Ausgang voll – Band anschließen'];
-    if (['smelter', 'press', 'assembler', 'plant'].includes(b.type)) { const is = inputStatus(b); if (is) return is; }
-    if (['smelter', 'press', 'assembler'].includes(b.type) && !b.recipe) return ['wait', b.type === 'smelter' ? 'Wartet auf Erz' : 'Kein Rezept gewählt'];
+    if (MACHINES.includes(b.type) || b.type === 'plant') { const is = inputStatus(b) || fluidStatus(b, 'in'); if (is) return is; }
+    if (['smelter', 'press', 'assembler', 'refinery', 'mixer'].includes(b.type) && !b.recipe) return ['wait', b.type === 'smelter' ? 'Wartet auf Erz' : 'Kein Rezept gewählt'];
     if (isDrill(b.type) || b.type === 'farm') return ['wait', 'Gestaut'];
-    if (b.type === 'plant') return ['wait', 'Braucht Kohle oder Bio-Briketts'];
+    if (b.type === 'plant') return ['wait', 'Braucht Kohle, Bio-Briketts oder Treibstoff'];
     return ['wait', 'Hat Strom · wartet auf Zutaten'];
   }
   function updateInfo() {
     const b = st.sel && world.blds[st.sel];
     if (st.sel && (!b || (b.area || 'top') !== area)) { select(null); return; }
     if (!b) return;
-    const key = b.id + ':' + world.ver + ':' + (b.recipe || '') + ':' + Math.floor(world.money / 25) + ':' + world.ms + ':' + world.msReady;
+    const key = b.id + ':' + world.ver + ':' + (b.recipe || '') + ':' + (b.filter || '') + ':' + Math.floor(world.money / 25) + ':' + world.ms + ':' + world.msReady;
     if (key !== infoKey) { infoKey = key; renderInfo(b); }
     liveInfo(b);
   }
@@ -494,8 +601,11 @@
     $('iName').textContent = def.name;
     $('iIc').innerHTML = svg(symOf(b.type)); $('iIc').style.background = accent(b.type);
     let h = '';
-    const machine = ['smelter', 'press', 'assembler'].includes(b.type);
-    if (b.type === 'hq') {
+    const machine = MACHINES.includes(b.type);
+    if (isDock(b.type)) {
+      h += `<p class="muted">${b.type === 'dock_truck' ? 'Laderampe für den LKW an der Landstraße.' : 'Hafen-Ladekran für das Containerschiff auf dem Fluss.'} Bringe die Waren des Auftrags per Band an einen Eingang.</p>`;
+      h += `<div class="btns"><button class="btn go" type="button" data-a="orders">Aufträge ansehen</button></div>`;
+    } else if (b.type === 'hq') {
       const ms = S.MILESTONES[world.ms];
       h += `<div class="sec"><h4>Stromnetz</h4><div class="row"><span class="g">Versorgung / Bedarf</span><b data-k="pow"></b></div></div>`;
       if (ms) h += `<div class="sec"><h4>Meilenstein ${world.ms}: ${esc(ms.name)}</h4>${needRows(ms, true)}</div>`;
@@ -515,7 +625,26 @@
       }
     } else {
       h += `<div class="row"><span class="st" data-k="st"></span></div>`;
-      if (isBelt(b.type)) h += `<p class="muted">Tempo ${({ 1: '0,6', 2: '1,2', 3: '2,4' })[b.tier || b.type.slice(-1)]} Felder/s · trägt bis zu 3 Teile</p><div class="row"><span class="g">Auf dem Band</span><b data-k="items"></b></div>`;
+      if (isBelt(b.type)) {
+        const cur = tierOf(b.type);
+        h += `<p class="muted">Stufe ${['', 'I', 'II', 'III'][cur]} · Tempo ${({ 1: '0,6', 2: '1,2', 3: '2,4' })[cur]} Felder/s · trägt bis zu 3 Teile</p><div class="row"><span class="g">Auf dem Band</span><b data-k="items"></b></div>`;
+        h += `<div class="sec"><h4>Stufe wechseln (Teile bleiben liegen)</h4><div class="btns ug">` + [1, 2, 3].filter((k) => k !== cur).map((k) => {
+          const to = 'belt' + k, lock = !world.unlocked[to], u = upgradeCheck(b, k), rn = ['', 'I', 'II', 'III'][k];
+          let lbl;
+          if (lock) { const ms = unlockMs(to); lbl = `Stufe ${rn}<small>ab Meilenstein ${ms < 0 ? '?' : ms}</small>`; }
+          else if (u.cost >= 0) lbl = `Auf Stufe ${rn}<small>+$${fmt(u.cost)} · ${({ 1: '0,6', 2: '1,2', 3: '2,4' })[k]} Felder/s</small>`;
+          else lbl = `Auf Stufe ${rn}<small>$${fmt(-u.cost)} zurück</small>`;
+          return `<button class="btn${k > cur && u.ok ? ' go' : ''}" type="button" data-ug="${k}" ${u.ok ? '' : 'disabled'}>${lbl}</button>`;
+        }).join('') + `</div></div>`;
+      }
+      if (b.type === 'filter') h += filterHtml(b);
+      if (b.type === 'splitter') h += `<p class="muted">Verteilt Teile reihum auf die freien Ausgänge (vorn, links, rechts).</p>`;
+      if (b.type === 'merger') h += `<p class="muted">Nimmt reihum von den drei Eingängen und gibt vorn weiter.</p>`;
+      if (isPump(b.type)) h += `<p class="muted">Pumpt ${sw(pumpFluid(b.type))}${iname(pumpFluid(b.type))} aus dem Boden · ${b.type === 'water_pump' ? '2' : '1'} pro Sekunde bei vollem Strom. Funktioniert überall auf Gras, viele nebeneinander sind kein Problem. Ausgang vorn: Rohr anschließen.</p>`;
+      if (isPipe(b.type)) h += `<p class="muted">Rohre verbinden sich von selbst mit Nachbarrohren und Anschlüssen. Ein Rohrnetz führt immer nur eine Flüssigkeit.</p>`;
+      if (b.type === 'tank') h += `<p class="muted">Speichert bis zu 400 Einheiten einer Flüssigkeit. Anschlüsse an allen Seiten.</p>`;
+      if (b.type === 'refinery') h += `<p class="muted">Verarbeitet Rohöl aus dem Rohr (hinten) zu Kunststoff, Gummi oder Treibstoff (vorn aufs Band).</p>`;
+      if (b.type === 'mixer') h += `<p class="muted">Mischt Teile vom Band (hinten) mit Wasser aus dem Rohr (Seite).</p>`;
       if (isDrill(b.type)) { const a = AR(); const u = a ? oreUnder(a, b.x, b.y, b.w, b.h) : { kind: 0, n: 0, total: 1 }; const o = b.ore || u.kind; const rate = b.rate != null ? b.rate : drillMax(b.type) * u.n / u.total; h += `<p class="muted">Fördert ${o ? sw(S.ORE[o]) + iname(S.ORE[o]) : '–'} · ${fmtR(rate * 60)} pro Minute bei vollem Strom (${u.n} von ${u.total} Feldern auf Erz)</p>`; }
       if (b.type === 'farm') h += `<p class="muted">Erntet ${sw('wheat')}Weizen · 15 pro Minute bei vollem Strom</p>`;
       if (b.type === 'sell') h += `<p class="muted">Verkauft alles, was hineinläuft, zum vollen Preis.</p>`;
@@ -523,6 +652,7 @@
       if (b.type === 'plant') h += `<p class="muted">Liefert 30 MW, solange es Kohle (1 je 5 s) oder Bio-Briketts (1 je 10 s) hat.</p>`;
       if (b.type === 'pole') h += `<p class="muted">Versorgt Maschinen im Umkreis von 6 Feldern und verbindet sich mit Masten bis 12 Felder entfernt.</p>`;
       if (def.power > 0) h += `<div class="row"><span class="g">Strombedarf</span><b>${def.power} MW</b></div>`;
+      if (hasFluidPorts(b.type) && fn('fluidInfo')) h += `<div class="sec"><h4>${b.type === 'tank' ? 'Füllstand' : 'Rohrnetz'}</h4><div class="row"><span data-k="flsw"></span><span class="g" data-k="fln">leer</span><span class="pbar flu" style="max-width:120px"><i data-k="flb"></i></span><b data-k="flt">0</b></div></div>`;
       if (machine || b.type === 'plant' || b.type === 'storage' || isDrill(b.type) || b.type === 'farm') h += `<div class="sec"><h4>Puffer</h4><div data-k="buf"></div></div>`;
       if (b.type === 'plant') h += `<div class="row"><span class="g">Brennstoff</span><span class="pbar" style="max-width:150px"><i data-k="prog"></i></span></div>`;
       if (machine || isDrill(b.type) || b.type === 'farm') h += `<div class="row"><span class="g">Fortschritt</span><span class="pbar g" style="max-width:150px"><i data-k="prog"></i></span></div>`;
@@ -532,9 +662,30 @@
         if (b.recipe) h += `<p class="muted">Rezeptwechsel leert die Puffer.</p>`;
         h += `</div>`;
       }
-      h += `<div class="btns"><button class="btn" type="button" data-a="rot">⟳ Drehen</button><button class="btn red" type="button" data-a="del">Abreißen +$${fmt(def.cost || 0)}</button></div>`;
+      if (!fixed(b.type)) h += `<div class="btns">${noRot(b.type) ? '' : '<button class="btn" type="button" data-a="rot">⟳ Drehen</button>'}<button class="btn red" type="button" data-a="del">Abreißen +$${fmt(def.cost || 0)}</button></div>`;
     }
     $('iBody').innerHTML = h;
+  }
+  // Welche festen Items kann der Spieler schon herstellen oder abbauen?
+  function knownItems() {
+    const k = new Set();
+    for (const id in S.RECIPES) if (world.unlocked[id]) { const o = S.RECIPES[id].out; if (o) k.add(o[0]); }
+    for (const a of S.AREAS || []) if (a.kind === 'cave' && areaOpen(a.id) && S.ORE[a.ore]) k.add(S.ORE[a.ore]);
+    if (world.unlocked.farm) k.add('wheat');
+    const ss = world.stats || {};
+    for (const g of [ss.made, ss.sold]) if (g) for (const it in g) if (g[it] > 0) k.add(it);
+    return k;
+  }
+  function filterHtml(b) {
+    const cur = b.filter || null, known = knownItems();
+    const all = Object.keys(S.ITEMS).filter((it) => !isFluid(it));
+    const list = all.filter((it) => known.has(it)).concat(all.filter((it) => !known.has(it)));
+    let h = `<div class="sec"><h4>Filter</h4><p class="muted">Gewählte Teile gehen nur nach <b>vorn</b>, alle anderen reihum nach links und rechts.</p>`;
+    h += `<div class="row"><span class="g">Aktuell</span><b>${cur ? sw(cur) + ' ' + iname(cur) : 'kein Filter (wie Splitter)'}</b></div>`;
+    if (!fn('setFilter')) h += `<p class="muted">Filter-Auswahl ist gleich verfügbar.</p>`;
+    h += `<div class="fgrid"><button class="fi none${cur ? '' : ' on'}" type="button" data-fi=""><i class="sw x0"></i><span>Kein Filter</span></button>`;
+    h += list.map((it) => `<button class="fi${cur === it ? ' on' : ''}${known.has(it) ? '' : ' unk'}" type="button" data-fi="${it}">${sw(it)}<span>${iname(it)}</span></button>`).join('');
+    return h + `</div></div>`;
   }
   function needRows(ms, live) {
     return Object.keys(ms.need || {}).map((it) => {
@@ -558,10 +709,18 @@
       const rc = b.recipe && S.RECIPES[b.recipe];
       const rows = [];
       const inb = b.inb || {};
-      if (rc) for (const [it, n] of rc.ins) rows.push([it, inb[it] || 0, Math.max(4, 2 * n), 'rein']);
+      if (rc) for (const [it, n] of rc.ins) rows.push([it, inb[it] || 0, isFluid(it) ? 4 * n : Math.max(4, 2 * n), 'rein']);
       else for (const it in inb) if (inb[it]) rows.push([it, inb[it], b.type === 'storage' ? 300 : b.type === 'plant' ? 10 : 0, 'rein']);
       if (b.outb && b.outb.item) rows.push([b.outb.item, b.outb.n, rc ? Math.max(10, 2 * rc.out[1]) : b.type === 'storage' ? 300 : 10, 'raus']);
       el.innerHTML = rows.length ? rows.map(([it, n, mx, d]) => `<div class="row">${sw(it)}<span class="g">${iname(it)} <small class="muted">${d}</small></span><b>${Math.floor(n)}${mx ? '/' + mx : ''}</b></div>`).join('') : '<p class="muted">leer</p>';
+    }
+    if ((el = q('flt'))) {
+      const fi = fluidOf(b) || { fluid: null, amt: 0, cap: 0 };
+      const f = fi.amt > 0.01 ? fi.fluid : null;
+      el.textContent = fmtR(fi.amt || 0) + '/' + fmtR(fi.cap || 0);
+      const bar = q('flb'); bar.style.width = (fi.cap ? Math.min(100, fi.amt / fi.cap * 100) : 0) + '%'; bar.style.background = f ? (f === 'oil' ? '#8a6a4a' : icol(f)) : '';
+      const nm = q('fln'), t = f ? (S.ITEMS[f] || {}).name || iname(f) : 'leer';
+      if (nm.textContent !== t) { nm.textContent = t; q('flsw').innerHTML = f ? sw(f) : ''; }
     }
     fillNeeds(body);
   }
@@ -569,11 +728,32 @@
     const b = st.sel && world.blds[st.sel]; if (!b) return;
     const rc = e.target.closest('[data-rc]');
     if (rc) { const id = rc.dataset.rc; if (b.recipe !== id) { S.setRecipe(world, b.id, id); infoKey = ''; updateInfo(); } return; }
+    const ug = e.target.closest('[data-ug]');
+    if (ug) {
+      const k = +ug.dataset.ug, u = upgradeCheck(b, k);
+      if (!u.ok) { hint(u.why || 'Geht nicht', false, 1500); return; }
+      const id = b.id, cx = b.x + 0.5, cy = b.y + 0.5;
+      if (doUpgrade(id, k)) {
+        floatText(cx, cy, u.cost >= 0 ? '−$' + fmt(u.cost) : '+$' + fmt(-u.cost));
+        const nb = world.blds[id] || bAt(cx - 0.5, cy - 0.5);
+        if (nb && nb.id !== st.sel) select(nb.id);
+        toast('Band auf Stufe ' + ['', 'I', 'II', 'III'][k] + ' gesetzt');
+      } else hint('Konnte nicht wechseln', false, 1500);
+      infoKey = ''; updateInfo(); return;
+    }
+    const fi = e.target.closest('[data-fi]');
+    if (fi) {
+      if (!fn('setFilter')) { hint('Filter noch nicht verfügbar', false, 1500); return; }
+      const it = fi.dataset.fi || null;
+      if (S.setFilter(world, b.id, it)) { toast(it ? 'Filter: ' + ((S.ITEMS[it] || {}).name || it) + ' nach vorn' : 'Filter entfernt'); }
+      infoKey = ''; updateInfo(); return;
+    }
     const a = e.target.closest('[data-a]'); if (!a) return;
     const act = a.dataset.a;
     if (act === 'rot') { if (!S.rotate(world, b.id)) hint('Kein Platz zum Drehen', false, 1500); infoKey = ''; }
     else if (act === 'del') { const c = (S.BUILD[b.type] || {}).cost || 0; if (S.remove(world, b.id)) { select(null); floatText(b.x + b.w / 2, b.y + b.h / 2, '+$' + fmt(c)); } }
     else if (act === 'ms') openMs();
+    else if (act === 'orders') openOrders();
     else if (act === 'claim') claim();
     else if (act === 'travel') { travel(b.type === 'lift_top' ? b.link : 'top'); }
     else if (act === 'open') {
@@ -624,6 +804,114 @@
     save();
   }
 
+  // ---------- Aufträge (LKW und Schiff) ----------
+  const ORD = {
+    truck: { name: 'LKW', title: 'LKW-Auftrag', arrive: 6, leave: 6, wait: 10, dock: 'dock_truck', a: 'LKW fährt vor', l: 'LKW fährt ab', w: 'Nächster LKW in' },
+    ship: { name: 'Schiff', title: 'Schiffs-Auftrag', arrive: 12, leave: 12, wait: 25, dock: 'dock_ship', a: 'Schiff legt an', l: 'Schiff legt ab', w: 'Nächstes Schiff in' },
+  };
+  const orderOf = (src) => (world.orders && world.orders[src]) || null;
+  const dockOf = (src) => world.list.find((b) => b.type === ORD[src].dock);
+  function phaseDur(src, o) {
+    if (o.dur > 0) return o.dur;
+    if (o.T > 0) return o.T;
+    const d = ORD[src][o.phase] || 0;
+    return o.phase === 'wait' && o.skip ? d * 2 : d;
+  }
+  function orderFrac(o) {
+    if (!o || !o.items) return 0;
+    let a = 0, t = 0;
+    for (const it in o.items) { t += o.items[it]; a += Math.min(o.items[it], (o.got && o.got[it]) || 0); }
+    return t ? a / t : 0;
+  }
+  function phaseText(src, o) {
+    const d = ORD[src];
+    if (!o) return '';
+    const left = Math.max(0, Math.ceil(phaseDur(src, o) - (o.t || 0)));
+    switch (o.phase) {
+      case 'arrive': return d.a + (left ? ' (' + left + ' s)' : '');
+      case 'load': return 'Wird beladen';
+      case 'leave': return d.l;
+      case 'wait': return d.w + ' ' + left + ' s';
+      case 'locked': { const ms = unlockMs('dock_ship'); return 'Hafen ab Meilenstein ' + (o.ms || (ms > 0 ? ms : 3)); }
+      default: return '';
+    }
+  }
+  // Steht am Dock ein Teil, das der Auftrag nicht (mehr) braucht?
+  function dockBlock(src, o) {
+    const b = dockOf(src); if (!b || !o || o.phase !== 'load') return null;
+    let f; try { f = feedOf(b); } catch (e) { return null; }
+    if (!f.stuck) return null;
+    const need = ((o.items || {})[f.stuck] || 0) - ((o.got || {})[f.stuck] || 0);
+    return need > 0 ? null : f.stuck;
+  }
+  let ordSeen = { truck: null, ship: null }, ordKey = '';
+  function ordNo(o) { return o ? (o.no != null ? o.no : JSON.stringify(o.items || {})) : null; }
+  function openOrders() {
+    closeModals(); ordKey = ''; renderOrders(); $('ordModal').classList.remove('hidden');
+    for (const src in ORD) { const o = orderOf(src); if (o && (o.phase === 'load' || o.phase === 'arrive')) ordSeen[src] = ordNo(o); }
+    $('ordChip').classList.remove('new');
+  }
+  function renderOrders() {
+    const body = $('ordBody');
+    if (!world.orders) { body.innerHTML = '<p class="note">Aufträge kommen bald: LKW an der Landstraße und Containerschiffe auf dem Fluss.</p>'; return; }
+    const key = Object.keys(ORD).map((src) => { const o = orderOf(src); return o ? o.phase + ':' + ordNo(o) + ':' + world.ms : '-'; }).join('|');
+    if (key !== ordKey) {
+      ordKey = key;
+      body.innerHTML = '<p class="note">Liefere Waren per Band an die <b>LKW-Rampe</b> (Landstraße) oder den <b>Hafenkran</b> (Fluss). Fertige Aufträge zahlen deutlich mehr als der Verkauf.</p>' + Object.keys(ORD).map((src) => orderCard(src, orderOf(src))).join('');
+    }
+    fillOrders(body);
+  }
+  function orderCard(src, o) {
+    const d = ORD[src];
+    const ph = o ? o.phase : 'none';
+    let h = `<div class="ord ${ph}" data-src="${src}"><div class="oh"><i class="oic">${svg(SYM[src])}</i><b>${d.title}</b><span class="tag" data-ph="${src}"></span></div>`;
+    if (!o) return h + '<p class="muted">Noch kein Auftrag.</p></div>';
+    if (ph === 'locked') return h + `<p class="muted">Der Hafen ist noch gesperrt. Schließe Meilensteine ab, dann legen hier Containerschiffe mit großen Aufträgen an.</p></div>`;
+    const items = o.items || {}, ks = Object.keys(items);
+    if (ph === 'wait' || !ks.length) return h + `<p class="muted">Gerade kein Auftrag – das nächste Fahrzeug ist unterwegs.</p></div>`;
+    if (ph === 'arrive') h += `<p class="muted sm">Kommender Auftrag:</p>`;
+    h += ks.map((it) => `<div class="row">${sw(it)}<span class="g">${iname(it)}</span><span class="pbar g"><i data-og="${src}:${it}"></i></span><b data-ogt="${src}:${it}">0/${items[it]}</b></div>`).join('');
+    h += `<div class="row orw"><span class="g">Belohnung</span><b class="rew"><i class="coin"></i>$${fmt(o.reward || 0)}</b></div>`;
+    h += `<p class="muted blk hidden" data-blk="${src}"></p>`;
+    if (ph === 'load') h += `<div class="btns">${dockOf(src) ? `<button class="btn" type="button" data-show="${src}">${src === 'truck' ? 'Zur Rampe' : 'Zum Kran'}</button>` : ''}<button class="btn red" type="button" data-skip="${src}" ${fn('skipOrder') ? '' : 'disabled'}>Ablehnen</button></div>`;
+    if (ph === 'leave') h += `<p class="muted sm">${o.skip ? 'Abgelehnt – fährt leer ab.' : 'Erledigt!'}</p>`;
+    return h + '</div>';
+  }
+  function fillOrders(root) {
+    for (const src in ORD) {
+      const o = orderOf(src); if (!o) continue;
+      const tg = root.querySelector('[data-ph="' + src + '"]'); if (tg) tg.textContent = phaseText(src, o);
+      for (const it in o.items || {}) {
+        const n = o.items[it], v = Math.min(n, Math.floor((o.got && o.got[it]) || 0));
+        const bar = root.querySelector('[data-og="' + src + ':' + it + '"]'); if (bar) bar.style.width = (v / n * 100) + '%';
+        const t = root.querySelector('[data-ogt="' + src + ':' + it + '"]'); if (t) t.textContent = v + '/' + n;
+      }
+      const bl = root.querySelector('[data-blk="' + src + '"]');
+      if (bl) { const it = dockBlock(src, o); bl.classList.toggle('hidden', !it); if (it) bl.innerHTML = '⚠ Blockiert: ' + sw(it) + iname(it) + ' wird nicht gebraucht – vorher aussortieren (Filter).'; }
+    }
+  }
+  function ordersClick(e) {
+    const sk = e.target.closest('[data-skip]');
+    if (sk) { const src = sk.dataset.skip; if (fn('skipOrder') && S.skipOrder(world, src)) { toast(ORD[src].name + '-Auftrag abgelehnt'); ordKey = ''; renderOrders(); } else hint('Ablehnen gerade nicht möglich', false, 1500); return; }
+    const sh = e.target.closest('[data-show]');
+    if (sh) { const b = dockOf(sh.dataset.show); if (!b) return; closeModals(); const go = () => { try { R.focus(b.x + b.w / 2, b.y + b.h / 2); } catch (er) {} }; if (area !== (b.area || 'top')) travel(b.area || 'top', go); else go(); }
+  }
+  function updateOrderChip() {
+    const chip = $('ordChip');
+    if (!world.orders) { chip.classList.add('hidden'); return; }
+    chip.classList.remove('hidden');
+    let isNew = false;
+    for (const src in ORD) {
+      const o = orderOf(src), bar = $(src === 'truck' ? 'oTb' : 'oSb'), seg = bar.parentElement.parentElement;
+      const act = o && (o.phase === 'load' || o.phase === 'arrive');
+      seg.classList.toggle('off', !act);
+      bar.style.width = (o && o.phase === 'load' ? Math.round(orderFrac(o) * 100) : 0) + '%';
+      if (o && o.phase === 'load' && ordSeen[src] !== ordNo(o)) isNew = true;
+    }
+    chip.classList.toggle('new', isNew && $('ordModal').classList.contains('hidden'));
+    if (!$('ordModal').classList.contains('hidden')) { renderOrders(); for (const src in ORD) { const o = orderOf(src); if (o && o.phase === 'load') ordSeen[src] = ordNo(o); } }
+  }
+
   // ---------- HUD ----------
   let shownMoney = null, moneyFlash = 0;
   function updateMoney(dt) {
@@ -650,6 +938,7 @@
     if (lastMsReady !== world.msReady) { lastMsReady = world.msReady; infoKey = ''; }
     renderStrip();
     updateTools();
+    updateOrderChip();
   }
 
   // ---------- Hinweise, Toast, schwebende Texte ----------
@@ -662,7 +951,7 @@
     if (ms) hintT = setTimeout(() => { hintT = 0; h.classList.add('hidden'); }, ms);
   }
   let toastT = 0;
-  function toast(txt) { const t = $('toast'); t.textContent = txt; t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), 2600); }
+  function toast(txt) { const t = $('toast'); t.textContent = txt; t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), Math.max(2600, String(txt).length * 60)); }
   function confirmDlg(txt, okTx, fn) {
     $('dlgBody').innerHTML = `<p class="note" style="font-size:16px;color:#fff7ec">${esc(txt)}</p><button class="wide danger" type="button" id="dOk">${esc(okTx)}</button><button class="wide sec" type="button" id="dNo">Abbrechen</button>`;
     closeModals(); $('dlg').classList.remove('hidden');
@@ -716,9 +1005,39 @@
         case 'nopower': toast('Zu wenig Strom! Baue ein Kraftwerk oder reduziere den Verbrauch.'); if (here) { try { R.fx('nopower', e.x, e.y, area); } catch (er) {} } break;
         case 'open': renderAreaBar(); break;
         case 'deliver': break;
+        case 'order': {
+          const src = e.src === 'ship' ? 'ship' : 'truck', d = dockOf(src);
+          const x = e.x != null ? e.x : d ? d.x + d.w / 2 : 0, y = e.y != null ? e.y : d ? d.y + d.h / 2 : 0;
+          const there = (e.area || (d && d.area) || 'top') === area;
+          toast(ORD[src].title + ' erledigt! +$' + fmt(e.money || 0));
+          if (there) { floatText(x, y, '+$' + fmt(e.money || 0), 'oc'); try { R.fx('order', x, y, area); } catch (er) {} }
+          try { if (window.Arcadia && Arcadia.xp) Arcadia.xp(src === 'ship' ? 25 : 8, 'Factory Flow'); } catch (er) {}
+          ordKey = '';
+          break;
+        }
+        case 'upgrade': if (here && e.x != null) { try { R.fx('place', e.x, e.y, area); } catch (er) {} } break;
+        case 'refund': if (e.money > 0) hint('Gebäude, die nicht mehr passten, wurden abgebaut und mit $' + fmt(e.money) + ' erstattet.', false, 6000); break;
         default: break;
       }
     }
+  }
+
+  // Kurzer Hinweis beim ersten Bauen bestimmter Gebäude (einmal pro Gerät)
+  const ONCE = {
+    pipe: 'Rohre ziehst du wie Bänder. Sie verbinden sich von selbst – Drehen ist nicht nötig.',
+    water_pump: 'Pumpen gehen überall auf Gras an der Oberfläche. Vorn ein Rohr anschließen.',
+    oil_pump: 'Ölpumpen gehen überall auf Gras an der Oberfläche – gern mehrere nebeneinander.',
+    tank: 'Ein Tank puffert eine Flüssigkeit. Ein Rohrnetz führt immer nur eine Sorte.',
+    filter: 'Filter: nach dem Bauen antippen und ein Teil wählen. Das geht nur nach vorn, der Rest zur Seite.',
+    belt2: 'Tipp: Ziehe Band II über vorhandene Bänder, um sie aufzuwerten – die Teile bleiben liegen.',
+    belt3: 'Tipp: Ziehe Band III über vorhandene Bänder, um sie aufzuwerten – die Teile bleiben liegen.',
+  };
+  function onceHint(t) {
+    if (!ONCE[t]) return;
+    const seen = (lsGet('ff.once') || '').split(',');
+    if (seen.includes(t)) return;
+    seen.push(t); lsSet('ff.once', seen.filter(Boolean).join(','));
+    toast(ONCE[t]);
   }
 
   // ---------- Tipps für Anfänger ----------
@@ -802,7 +1121,7 @@
     if (!touch && (e.button === 1 || e.button === 2)) { one.pan = true; return; }
     if (st.mode === 'build') {
       const c = R.pick(e.clientX, e.clientY);
-      if (isBelt(st.type)) { one.belt = true; one.prevPath = st.path; if (c) { st.path = { s: { x: c.x, y: c.y }, e: { x: c.x, y: c.y } }; st.drag = true; st.anchor = c; preview(); } }
+      if (isLine(st.type)) { one.belt = true; one.prevPath = st.path; if (c) { st.path = { s: { x: c.x, y: c.y }, e: { x: c.x, y: c.y } }; st.drag = true; st.anchor = c; preview(); } }
       else if (touch) { one.ghost = true; if (c) { st.anchor = c; preview(); } }
     }
   }
@@ -880,6 +1199,7 @@
       return;
     }
     const b = c ? bAt(c.x, c.y) : null;
+    if (b && isDock(b.type) && st.mode === 'select') { select(null); openOrders(); return; }
     if (st.mode === 'remove') {
       if (!b) return;
       if (fixed(b.type)) { hint('Kann nicht abgerissen werden', false, 1500); return; }
@@ -901,7 +1221,7 @@
       if (st.mode === 'select' && b && !fixed(b.type)) { const c = (S.BUILD[b.type] || {}).cost || 0; if (S.remove(world, b.id)) { floatText(b.x + b.w / 2, b.y + b.h / 2, '+$' + fmt(c)); select(null); } }
       else setMode(st.mode === 'remove' ? 'select' : 'remove');
     } else if (k === 'escape') escape();
-    else if (/^[1-5]$/.test(k)) openCat(CATS[+k - 1].id, true);
+    else if (/^[1-9]$/.test(k) && CATS[+k - 1]) openCat(CATS[+k - 1].id, true);
   }
   function keyCam(dt) {
     if (!keys.size || traveling) return;
@@ -959,7 +1279,7 @@
       tick(n) { for (let i = 0; i < (n || 1); i++) S.tick(world, 0.05); },
       travel: (id, cb) => travel(id, cb),
       state() { return { mode: st.mode, type: st.type, rot: st.rot, sel: st.sel, area, path: st.path, plan: curPlan, money: world.money, ms: world.ms, msReady: world.msReady, earned: world.earned, blds: world.list.length }; },
-      enterBuild, cancel, select, claim, tipStep,
+      enterBuild, cancel, select, claim, tipStep, openOrders, plan: () => plan(), confirmBuild,
     };
   }
 

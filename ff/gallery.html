@@ -30,12 +30,13 @@
   <button data-v="belt">Bänder</button>
   <button data-v="items">Items</button>
   <button data-v="nat">Natur</button>
+  <button data-v="fluid">Flüssig/Aufträge</button>
   <select id="sOnly"><option value="">Einzeln …</option></select>
 </div>
 <div id="info"></div>
-<div id="help">Ziehen: drehen · Rechts/2 Finger: schieben · Rad/Kneifen: Zoom · ?only=press zeigt ein Modell</div>
+<div id="help">Ziehen: drehen · Rechts/2 Finger: schieben · Rad/Kneifen: Zoom · ?only=press zeigt ein Modell (auch pipes, pipe5, truck, ship, oilfield, harbor, truckdock)</div>
 <script src="/vendor/three.min.js"></script>
-<script src="models.js?v=2"></script>
+<script src="models.js?v=3"></script>
 <script>
 (function () {
   'use strict';
@@ -83,9 +84,54 @@
   }
 
   var anims = [], groups = {};
-  var SIZE = { hq: [5, 5], drill: [3, 3], drill2: [2, 2], drill1: [1, 1], smelter: [3, 3], press: [3, 3], assembler: [3, 3], plant: [3, 3], sell: [3, 3], storage: [2, 3], splitter: [1, 1], merger: [1, 1], pole: [1, 1], farm: [3, 3], lift_top: [3, 3], lift_down: [3, 3] };
-  var NAMES = { hq: 'Hauptquartier', drill: 'Großbohrer', drill2: 'Bohrer', drill1: 'Kl. Bohrer', smelter: 'Schmelze', press: 'Formpresse', assembler: 'Montagewerk', plant: 'Kraftwerk', sell: 'Verkauf', storage: 'Lager', splitter: 'Splitter', merger: 'Zusammenf.', pole: 'Strommast', farm: 'Farm', lift_top: 'Aufzug oben', lift_down: 'Aufzug Höhle' };
-  var OUT = { smelter: 'ingot_copper', press: 'plate', assembler: 'motor', storage: 'concrete' };
+  var SIZE = { hq: [5, 5], drill: [3, 3], drill2: [2, 2], drill1: [1, 1], smelter: [3, 3], press: [3, 3], assembler: [3, 3], plant: [3, 3], sell: [3, 3], storage: [2, 3], splitter: [1, 1], merger: [1, 1], pole: [1, 1], farm: [3, 3], lift_top: [3, 3], lift_down: [3, 3], water_pump: [2, 2], oil_pump: [2, 2], tank: [2, 2], refinery: [3, 3], mixer: [3, 3], filter: [1, 1], dock_truck: [3, 3], dock_ship: [3, 5] };
+  var NAMES = { hq: 'Hauptquartier', drill: 'Großbohrer', drill2: 'Bohrer', drill1: 'Kl. Bohrer', smelter: 'Schmelze', press: 'Formpresse', assembler: 'Montagewerk', plant: 'Kraftwerk', sell: 'Verkauf', storage: 'Lager', splitter: 'Splitter', merger: 'Zusammenf.', pole: 'Strommast', farm: 'Farm', lift_top: 'Aufzug oben', lift_down: 'Aufzug Höhle', water_pump: 'Brunnenpumpe', oil_pump: 'Ölpumpe', tank: 'Tank', refinery: 'Raffinerie', mixer: 'Mischanlage', filter: 'Filter', dock_truck: 'LKW-Rampe', dock_ship: 'Hafenkran' };
+  var OUT = { smelter: 'ingot_copper', press: 'plate', assembler: 'motor', storage: 'concrete', refinery: 'plastic', mixer: 'concrete' };
+  var XST = { tank: { fill: 0.65, fluid: 'oil' }, filter: { filterItem: 'ingot_copper' }, dock_truck: { phase: 'load' }, dock_ship: { phase: 'load' } };
+  var vehs = [];
+  function vehicle(kind, x, z, ry, st, parent) {
+    var v = M.vehicle(kind); v.g.position.set(x, 0, z); v.g.rotation.y = ry || 0; (parent || scene).add(v.g);
+    vehs.push({ v: v, st: st || {} }); return v;
+  }
+  function water(x0, z0, x1, z1, parent) {
+    var w = new T.Mesh(new T.PlaneGeometry(x1 - x0, z1 - z0), new T.MeshStandardMaterial({ color: lc('#3f6f86'), roughness: 0.25, metalness: 0.1 }));
+    w.rotation.x = -HP; w.position.set((x0 + x1) / 2, 0.01, (z0 + z1) / 2); w.receiveShadow = true; (parent || scene).add(w); return w;
+  }
+  // Rohr-Übersicht: alle 16 Masken + kleines Netz
+  function pipeShow(ox, oz, parent) {
+    var g = new T.Group(); (parent || scene).add(g);
+    for (var m = 0; m < 16; m++) { var p = M.pipe(m); p.g.position.set(ox + (m % 4) * 1.5 + 0.5, 0, oz + Math.floor(m / 4) * 1.5 + 0.5); g.add(p.g); }
+    var net = [[0, 0, 1 | 2], [1, 0, 1 | 4], [2, 0, 4 | 2], [0, 1, 8 | 2], [2, 1, 8 | 1 | 2], [0, 2, 8 | 1], [1, 2, 4 | 1 | 2], [2, 2, 4 | 8], [3, 1, 4], [1, 3, 8]];
+    net.forEach(function (c) { var p = M.pipe(c[2]); p.g.position.set(ox + 6.6 + c[0] + 0.5, 0, oz + 1.2 + c[1] + 0.5); g.add(p.g); });
+    return g;
+  }
+  function oilField(ox, oz, n, parent) {
+    var g = new T.Group(); (parent || scene).add(g);
+    for (var i = 0; i < n; i++) {
+      var m = M.make('oil_pump'); m.g.position.set(ox + 1, 0, oz + i * 2 + 1); g.add(m.g);
+      anims.push({ a: m.anim, st: { on: true, sat: 1 }, type: 'oil_pump' });
+      var p = M.pipe(4 | (i ? 8 : 0) | (i < n - 1 ? 2 : 0)); p.g.position.set(ox + 2.5, 0, oz + i * 2 + 0.5); g.add(p.g);
+      if (i < n - 1) { var p2 = M.pipe(2 | 8); p2.g.position.set(ox + 2.5, 0, oz + i * 2 + 1.5); g.add(p2.g); }
+    }
+    return g;
+  }
+  function itemsNew(ox, oz) {
+    var ped = new T.CylinderGeometry(0.42, 0.46, 0.12, 16), pedM = new T.MeshStandardMaterial({ color: lc('#8c9196'), roughness: 0.8 }), g = new T.Group(); scene.add(g);
+    ['plastic', 'rubber', 'fuel', 'circuit', 'water', 'oil'].forEach(function (id, i) {
+      var px = ox + (i % 3) * 1.45, pz = oz + Math.floor(i / 3) * 1.6;
+      var p = new T.Mesh(ped, pedM); p.position.set(px, 0.06, pz); p.receiveShadow = true; g.add(p);
+      var d = M.item(id), m = new T.Mesh(d.geo, d.mat); m.scale.setScalar(3); m.position.set(px, 0.12, pz); m.rotation.y = 0.6; m.castShadow = true; g.add(m);
+    });
+    return g;
+  }
+  function decoNew(ox, oz) {
+    var g = new T.Group(); scene.add(g);
+    water(ox + 5.2, oz - 1, ox + 7.5, oz + 1.5, g);
+    [['streetlight', 0, 0], ['guardrail', 1.2, 0.6], ['guardrail', 2.2, 0.6], ['sign', 3.2, 0], ['bollard', 4.4, 0], ['buoy', 6.0, 0], ['buoy', 6.8, 0.6]].forEach(function (d) {
+      var o = M.deco(d[0]); o.position.set(ox + d[1], 0, oz + d[2]); g.add(o);
+    });
+    return g;
+  }
   var ORE = { drill: 1, drill2: 2, drill1: 3 };
   function place(type, cx, cz, r, extra, key) {
     var m = M.make(type);
@@ -218,11 +264,25 @@
     place('lift_top', 21.5, 23, 0, { open: false }, 'lift_top_ruin'); label('verschüttet', 20.5, 3.2, 20.4, 0.8);
     place('lift_down', 31, 23, 0); label('Aufzug Höhle', 31, 4.7, 21.3, 0.8);
     caveRow(34.5, 22);
+    // Nachtrag 3: Flüssigkeiten, Filter, Aufträge (Reihe bei z = 31)
+    var nx = 0;
+    ['water_pump', 'oil_pump', 'tank', 'refinery', 'mixer', 'filter'].forEach(function (t) {
+      var d = SIZE[t];
+      place(t, nx + d[0] / 2, 31, 0, XST[t]);
+      label(NAMES[t], nx + d[0] / 2, d[0] >= 3 ? 3.9 : 2.4, 31 - d[1] / 2 - 0.2, d[0] < 2 ? 0.55 : 0.9);
+      nx += d[0] + 1.2;
+    });
+    pipeShow(nx + 0.5, 28.5); label('Rohre (16 Masken)', nx + 5, 1.5, 28, 0.9);
+    oilField(0, 39, 6); label('6 Ölpumpen', 1, 2.4, 38.5, 0.9);
+    place('dock_truck', 8.5, 41.5, 2, XST.dock_truck); vehicle('truck', 11.3, 41.5, 0, { speed: 0 }); label('LKW-Rampe', 8.5, 3, 39.6, 0.9);
+    water(17.5, 36.5, 26, 49);
+    place('dock_ship', 16, 42.5, 0, XST.dock_ship); vehicle('ship', 19.2, 42.5, -HP, { load: 0.6 }); label('Hafenkran + Schiff', 16, 5, 39.6, 0.9);
+    itemsNew(27, 39); decoNew(27, 44);
     buildItemMeshes();
   } else {
     // Einzelmodus: genau ein Modell (bzw. eine Gruppe) in der Mitte
     var root;
-    if (SIZE[ONLY]) { place(ONLY, 0, 0, 0); root = groups[ONLY]; }
+    if (SIZE[ONLY]) { place(ONLY, 0, 0, 0, XST[ONLY]); root = groups[ONLY]; }
     else if (ONLY === 'lift_top_ruin') { var c1 = M.caveEntrance(); scene.add(c1); place('lift_top', 0, 0, 0, { open: false }); root = c1; }
     else if (ONLY === 'cave') { var c2 = M.caveEntrance(); scene.add(c2); place('lift_top', 0, 0, 0, { open: true }); root = c2; }
     else if (/^belt[123]$/.test(ONLY)) { root = beltShow(+ONLY.charAt(4), -3.3, -1.5); buildItemMeshes(); }
@@ -237,6 +297,15 @@
     else if (ONLY === 'nature') root = natureRow(0, 0);
     else if (ONLY === 'cavedeco') { ground.material.color = lc('#4a443d'); root = caveRow(0, 0); }
     else if (ONLY === 'ghost') { var gm2 = M.make('press'); gm2.g.traverse(function (o) { if (o.isMesh) o.material = M.ghost(true); }); scene.add(gm2.g); root = gm2.g; }
+    else if (ONLY === 'pipes') root = pipeShow(0, 0);
+    else if (/^pipe\d+$/.test(ONLY)) { var pp = M.pipe(+ONLY.slice(4)); scene.add(pp.g); root = pp.g; }
+    else if (ONLY === 'truck') { root = vehicle('truck', 0, 0, 0, { speed: 1 }).g; }
+    else if (ONLY === 'ship') { water(-8, -3, 8, 3); root = vehicle('ship', 0, 0, 0, { load: +(Q.get('load') || 0.7) }).g; }
+    else if (ONLY === 'oilfield') root = oilField(0, 0, 6);
+    else if (ONLY === 'newitems') root = itemsNew(0, 0);
+    else if (ONLY === 'newdeco') root = decoNew(0, 0);
+    else if (ONLY === 'truckdock') { place('dock_truck', 0, 0, 2, XST.dock_truck); vehicle('truck', 2.8, 0, 0, { speed: 0 }); root = new T.Group(); root.add(new T.Mesh(new T.BoxGeometry(5.5, 0.01, 3))); root.position.set(1.2, 0, 0); root.visible = false; scene.add(root); }
+    else if (ONLY === 'harbor') { water(1.5, -6, 9, 6); place('dock_ship', 0, 0, 0, XST.dock_ship); vehicle('ship', 3.2, 0, -HP, { load: 0.6 }); root = new T.Group(); root.add(new T.Mesh(new T.BoxGeometry(8, 4.5, 12))); root.position.set(2.2, 1, 0); root.visible = false; scene.add(root); }
     if (ONLY === 'lift_down') ground.material.color = lc('#4a443d');
     focus = root;
   }
@@ -244,12 +313,13 @@
   // ---------- Kamera ----------
   var camS = { tx: 22, ty: 0, tz: 11, d: 46, yaw: 0.5, pitch: 0.85 };
   var VIEWS = {
-    all: { tx: 26, tz: 12, d: 58, yaw: 0.12, pitch: 0.95 },
+    all: { tx: 24, tz: 22, d: 80, yaw: 0.12, pitch: 0.95 },
     bld: { tx: 28, tz: 0.5, d: 34, yaw: 0.12, pitch: 0.75 },
     new: { tx: 20, tz: 23, d: 26, yaw: 0.2, pitch: 0.75 },
     belt: { tx: 14, tz: 7.5, d: 20, yaw: 0.12, pitch: 0.95 },
     items: { tx: 12, tz: 13.4, d: 17, yaw: 0.1, pitch: 0.85 },
-    nat: { tx: 6, tz: 18, d: 13, yaw: 0.15, pitch: 0.8 }
+    nat: { tx: 6, tz: 18, d: 13, yaw: 0.15, pitch: 0.8 },
+    fluid: { tx: 15, tz: 38, d: 40, yaw: 0.15, pitch: 0.85 }
   };
   function setView(v) { if (typeof v === 'string') v = VIEWS[v]; Object.assign(camS, v); }
   function frameObj(o) {
@@ -299,7 +369,7 @@
   bA.onclick = function () { animOn = !animOn; bA.classList.toggle('on', animOn); bA.textContent = 'Animation ' + (animOn ? 'an' : 'aus'); };
   bP.onclick = function () { half = !half; bP.classList.toggle('on', half); };
   var sel = document.getElementById('sOnly');
-  BLD.concat(['farm', 'lift_top', 'lift_top_ruin', 'lift_down', 'cave', 'belt1', 'belt2', 'belt3', 'belts', 'items', 'ore', 'deco', 'cavedeco', 'ghost']).forEach(function (n) { var o = document.createElement('option'); o.value = n; o.textContent = NAMES[n] || n; sel.appendChild(o); });
+  BLD.concat(['farm', 'lift_top', 'lift_top_ruin', 'lift_down', 'cave', 'belt1', 'belt2', 'belt3', 'belts', 'items', 'ore', 'deco', 'cavedeco', 'ghost', 'water_pump', 'oil_pump', 'tank', 'refinery', 'mixer', 'filter', 'dock_truck', 'dock_ship', 'pipes', 'truck', 'ship', 'oilfield', 'truckdock', 'harbor', 'newitems', 'newdeco']).forEach(function (n) { var o = document.createElement('option'); o.value = n; o.textContent = NAMES[n] || n; sel.appendChild(o); });
   sel.onchange = function () { if (sel.value) location.search = '?only=' + sel.value; };
 
   function resize() { var w = innerWidth, h = innerHeight; R.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); }
@@ -314,6 +384,7 @@
       if (a.type === 'farm' && animOn) a.st.prog = (a.st.prog + dt * 0.25 * a.st.sat) % 1;
       a.a(dt, a.st);
     }
+    for (i = 0; i < vehs.length; i++) vehs[i].v.anim(animOn ? dt : 0, vehs[i].st);
   }
   function stats() {
     var out = {};

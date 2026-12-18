@@ -200,11 +200,11 @@
   function fbm(x, z, o) { var s = 0, a = 1, n = 0; for (var i = 0; i < o; i++) { s += vn(x, z) * a; n += a; a *= 0.5; x = x * 2.03 + 17.1; z = z * 2.03 + 9.7; } return s / n; }
   function ridged(x, z, o) { var s = 0, a = 1, n = 0; for (var i = 0; i < o; i++) { var v = 1 - Math.abs(vn(x, z) * 2 - 1); s += v * v * a; n += a; a *= 0.5; x = x * 2.07 + 31.3; z = z * 2.07 + 5.9; } return s / n; }
 
-  /* Distanzfeld (Schritt 0.5): Abstand zum nächsten freien Feld, 0 auf dem Rand freier Felder */
-  var F = null, NO = { x: 0, z: 0 }, peaks = [];
-  function buildField(MG) {
-    var W = A.W, H = A.H, cave = A.kind === 'cave', CW = (W + 2 * MG) * 2 + 1, CH = (H + 2 * MG) * 2 + 1, d = new Float32Array(CW * CH);
-    function fc(x, y) { if (x < 0 || y < 0 || x >= W || y >= H) return false; var t = A.terr[y * W + x]; return cave ? !solidT(t) : t !== 4; }
+  /* Distanzfeld (Schritt 0.5): Abstand zum nächsten freien Feld, 0 auf dem Rand freier Felder.
+     fc(x, y) sagt, ob ein Feld (auch außerhalb der Karte) frei ist. */
+  var F = null, WF = null, NO = { x: 0, z: 0 }, peaks = [];
+  function buildField(MG, fc) {
+    var W = A.W, H = A.H, CW = (W + 2 * MG) * 2 + 1, CH = (H + 2 * MG) * 2 + 1, d = new Float32Array(CW * CH);
     for (var cz = 0; cz < CH; cz++) {
       var z = cz * 0.5 - MG, z0 = Math.floor(z), z1 = (z === z0) ? z0 - 1 : z0;
       for (var cx = 0; cx < CW; cx++) {
@@ -227,21 +227,173 @@
       if (cz < CH - 1) { v = Math.min(v, d[i + CW] + S); if (cx < CW - 1) v = Math.min(v, d[i + CW + 1] + D); if (cx > 0) v = Math.min(v, d[i + CW - 1] + D); }
       d[i] = v;
     }
-    F = { MG: MG, CW: CW, CH: CH, d: d };
+    return { MG: MG, CW: CW, CH: CH, d: d };
   }
-  function dAt(x, z) {
-    var gx = (x + F.MG) * 2, gz = (z + F.MG) * 2, ex = 0, ez = 0, mx = F.CW - 1, mz = F.CH - 1;
+  function dAtF(Fd, x, z) {
+    var gx = (x + Fd.MG) * 2, gz = (z + Fd.MG) * 2, ex = 0, ez = 0, mx = Fd.CW - 1, mz = Fd.CH - 1;
     if (gx < 0) { ex = -gx; gx = 0; } else if (gx > mx) { ex = gx - mx; gx = mx; }
     if (gz < 0) { ez = -gz; gz = 0; } else if (gz > mz) { ez = gz - mz; gz = mz; }
-    var ix = Math.min(gx | 0, mx - 1), iz = Math.min(gz | 0, mz - 1), fx = gx - ix, fz = gz - iz, d = F.d, i = iz * F.CW + ix;
-    var v = (d[i] * (1 - fx) + d[i + 1] * fx) * (1 - fz) + (d[i + F.CW] * (1 - fx) + d[i + F.CW + 1] * fx) * fz;
+    var ix = Math.min(gx | 0, mx - 1), iz = Math.min(gz | 0, mz - 1), fx = gx - ix, fz = gz - iz, d = Fd.d, i = iz * Fd.CW + ix;
+    var v = (d[i] * (1 - fx) + d[i + 1] * fx) * (1 - fz) + (d[i + Fd.CW] * (1 - fx) + d[i + Fd.CW + 1] * fx) * fz;
     return (ex || ez) ? v + Math.sqrt(ex * ex + ez * ez) * 0.5 : v;
+  }
+  function dAt(x, z) { return dAtF(F, x, z); }
+
+  /* ---------- Fluss und Landstraße (nur Oberfläche): Daten für Gelände, Fahrzeuge und Deko ---------- */
+  var RX = null, WL = -0.17;
+  function segD2(px, pz, ax, az, bx, bz) {
+    var vx = bx - ax, vz = bz - az, l = vx * vx + vz * vz, t = l > 0 ? ((px - ax) * vx + (pz - az) * vz) / l : 0;
+    t = t < 0 ? 0 : t > 1 ? 1 : t;
+    var dx = px - ax - vx * t, dz = pz - az - vz * t;
+    return dx * dx + dz * dz;
+  }
+  /* Korridor entlang eines Linienzugs außerhalb der Karte in ein Zellraster schreiben */
+  function rasterOut(arr, pts, hw) {
+    var MG = RX.MG, EW = RX.EW, EH = RX.EH, W = A.W, H = A.H;
+    for (var i = 0; i + 1 < pts.length; i++) {
+      var a = pts[i], b = pts[i + 1], h = typeof hw === 'function' ? hw(i) : hw, h2 = h * h;
+      var x0 = Math.floor(Math.min(a[0], b[0]) - h), x1 = Math.ceil(Math.max(a[0], b[0]) + h), z0 = Math.floor(Math.min(a[1], b[1]) - h), z1 = Math.ceil(Math.max(a[1], b[1]) + h);
+      for (var z = z0; z <= z1; z++) for (var x = x0; x <= x1; x++) {
+        if (x >= 0 && z >= 0 && x < W && z < H) continue;
+        var ex = x + MG, ez = z + MG;
+        if (ex < 0 || ez < 0 || ex >= EW || ez >= EH) continue;
+        if (segD2(x + 0.5, z + 0.5, a[0], a[1], b[0], b[1]) <= h2) arr[ez * EW + ex] = 1;
+      }
+    }
+  }
+  function mkPoly(pts) {
+    var n = pts.length, c = new Float32Array(n);
+    for (var i = 1; i < n; i++) { var dx = pts[i][0] - pts[i - 1][0], dz = pts[i][1] - pts[i - 1][1]; c[i] = c[i - 1] + Math.sqrt(dx * dx + dz * dz); }
+    return { p: pts, c: c, L: c[n - 1] };
+  }
+  function polyAt(P, s, o) {
+    var c = P.c, n = c.length, lo = 0, hi = n - 1;
+    if (s <= 0) { lo = 0; hi = 1; } else if (s >= P.L) { lo = n - 2; hi = n - 1; }
+    else while (hi - lo > 1) { var m = (lo + hi) >> 1; if (c[m] <= s) lo = m; else hi = m; }
+    var a = P.p[lo], b = P.p[hi], l = c[hi] - c[lo], t = l > 0 ? (s - c[lo]) / l : 0;
+    o.x = a[0] + (b[0] - a[0]) * t; o.z = a[1] + (b[1] - a[1]) * t;
+    o.tx = l > 0 ? (b[0] - a[0]) / l : 1; o.tz = l > 0 ? (b[1] - a[1]) / l : 0;
+    return o;
+  }
+  /* weiche Richtung: Sehne über ±k */
+  var PA = { x: 0, z: 0, tx: 0, tz: 0 }, PB = { x: 0, z: 0, tx: 0, tz: 0 };
+  function polyDir(P, s, k, o) {
+    polyAt(P, s - k, PA); polyAt(P, s + k, PB);
+    var dx = PB.x - PA.x, dz = PB.z - PA.z, l = Math.sqrt(dx * dx + dz * dz);
+    if (l < 1e-6) { polyAt(P, s, PA); dx = PA.tx; dz = PA.tz; l = 1; }
+    o.tx = dx / l; o.tz = dz / l;
+    return o;
+  }
+  function polyProj(P, x, z) {
+    var best = 1e9, bs = 0, p = P.p;
+    for (var i = 0; i + 1 < p.length; i++) {
+      var ax = p[i][0], az = p[i][1], vx = p[i + 1][0] - ax, vz = p[i + 1][1] - az, l = vx * vx + vz * vz, t = l > 0 ? ((x - ax) * vx + (z - az) * vz) / l : 0;
+      t = t < 0 ? 0 : t > 1 ? 1 : t;
+      var dx = x - ax - vx * t, dz = z - az - vz * t, d = dx * dx + dz * dz;
+      if (d < best) { best = d; bs = P.c[i] + Math.sqrt(l) * t; }
+    }
+    return bs;
+  }
+  function pathX(rp, y, def) {
+    if (!rp || rp.length < 2) return def;
+    var bx = def, bd = 1e9;
+    for (var i = 0; i + 1 < rp.length; i++) {
+      var a = rp[i], b = rp[i + 1], lo = Math.min(a[1], b[1]), hi = Math.max(a[1], b[1]);
+      if (y >= lo && y <= hi) return hi > lo ? a[0] + (b[0] - a[0]) * (y - a[1]) / (b[1] - a[1]) : (a[0] + b[0]) / 2;
+      var d = Math.min(Math.abs(y - a[1]), Math.abs(y - b[1]));
+      if (d < bd) { bd = d; bx = Math.abs(y - a[1]) < Math.abs(y - b[1]) ? a[0] : b[0]; }
+    }
+    return bx;
+  }
+  function prepRR(MG) {
+    RX = null;
+    if (A.kind === 'cave' || (!A.river && !A.road)) return;
+    var W = A.W, H = A.H, Tt = A.terr, EW = W + 2 * MG, EH = H + 2 * MG, x, y, k, s;
+    RX = { MG: MG, EW: EW, EH: EH, free: new Uint8Array(EW * EH), water: new Uint8Array(EW * EH), riv: null, road: null, tk: null, sk: null };
+    var LE = MG - 5;
+    function tAt(xx, yy) { return (xx < 0 || yy < 0 || xx >= W || yy >= H) ? 4 : Tt[yy * W + xx]; }
+    // Fluss: je Zeile zusammenhängende Wasserfelder um die Mittellinie
+    if (A.river) {
+      var rv = A.river, rows = new Array(H), cells = new Uint8Array(W * H), cnt = 0, def = ((rv.x0 || 0) + (rv.x1 || 0) + 1) / 2, y0 = -1, y1 = -1;
+      for (y = 0; y < H; y++) {
+        var sx = Math.floor(pathX(rv.path, y + 0.5, def)), f = -1;
+        for (k = 0; k <= 6 && f < 0; k++) { if (tAt(sx + k, y) === 2) f = sx + k; else if (tAt(sx - k, y) === 2) f = sx - k; }
+        if (f < 0) continue;
+        var xl = f, xr = f;
+        while (tAt(xl - 1, y) === 2) xl--;
+        while (tAt(xr + 1, y) === 2) xr++;
+        rows[y] = [xl, xr]; cnt++;
+        for (x = xl; x <= xr; x++) cells[y * W + x] = 1;
+        if (y0 < 0) y0 = y;
+        y1 = y;
+      }
+      if (cnt > 4) {
+        var cs = new Float32Array(H), ws = new Float32Array(H), last = null;
+        for (y = y0; y <= y1; y++) { if (rows[y]) last = rows[y]; cs[y] = (last[0] + last[1] + 1) / 2; ws[y] = last[1] + 1 - last[0]; }
+        var sm = new Float32Array(H);
+        for (y = y0; y <= y1; y++) { var a = 0, n = 0; for (k = -3; k <= 3; k++) if (y + k >= y0 && y + k <= y1) { a += cs[y + k]; n++; } sm[y] = a / n; }
+        var sg = sm[y0] > W / 2 ? 1 : -1, pts = [], wd = [];
+        var bend = function (q) { return q > 14 ? 0.011 * (q - 14) * (q - 14) * sg : 0; };
+        var openN = y0 === 0, openS = y1 === H - 1, nN = 0;
+        if (openN) for (s = LE; s >= 1; s--) { pts.push([sm[y0] + bend(s), y0 - s]); wd.push(ws[y0]); nN++; }
+        pts.push([sm[y0], y0]); wd.push(ws[y0]);
+        for (y = y0; y <= y1; y++) { pts.push([sm[y], y + 0.5]); wd.push(ws[y]); }
+        pts.push([sm[y1], y1 + 1]); wd.push(ws[y1]);
+        var iS = pts.length - 1;
+        if (openS) for (s = 1; s <= LE; s++) { pts.push([sm[y1] + bend(s), y1 + 1 + s]); wd.push(ws[y1]); }
+        RX.riv = { rows: rows, cells: cells, y0: y0, y1: y1, poly: mkPoly(pts), w: wd, sg: sg };
+        if (openN) { var pn = pts.slice(0, nN + 1); rasterOut(RX.water, pn, ws[y0] / 2); rasterOut(RX.free, pn, ws[y0] / 2 + 2.6); }
+        if (openS) { var ps = pts.slice(iS); rasterOut(RX.water, ps, ws[y1] / 2); rasterOut(RX.free, ps, ws[y1] / 2 + 2.6); }
+      }
+    }
+    // Landstraße: Mittellinie vom Kartenrand bis zum Hof, draußen weiter bis zum Tunnelportal
+    if (A.road && A.road.path && A.road.path.length >= 2) {
+      var rp = A.road.path.map(function (q) { return [+q[0], +q[1]]; });
+      var ed = function (q) { return Math.min(q[0], q[1], W - q[0], H - q[1]); };
+      if (ed(rp[rp.length - 1]) < ed(rp[0])) rp.reverse();
+      var p0 = rp[0], j = 1;
+      while (j < rp.length - 1 && Math.abs(rp[j][0] - p0[0]) + Math.abs(rp[j][1] - p0[1]) < 1e-3) j++;
+      var ux = p0[0] - rp[j][0], uz = p0[1] - rp[j][1], ul = Math.sqrt(ux * ux + uz * uz) || 1;
+      ux /= ul; uz /= ul;
+      var road = { path: rp, ext: [], portal: null, poly: null, vpoly: null };
+      if (ed(p0) <= 2) {
+        var LR = 16, ext = [];
+        // bis genau an den Rand verlängern
+        var e0 = ux < -0.5 ? p0[0] : ux > 0.5 ? W - p0[0] : uz < -0.5 ? p0[1] : H - p0[1];
+        var q0 = [p0[0] + ux * e0, p0[1] + uz * e0];
+        for (s = LR; s >= 0; s -= 2) ext.push([q0[0] + ux * s, q0[1] + uz * s]);
+        road.ext = ext;
+        road.portal = { x: q0[0] + ux * LR, z: q0[1] + uz * LR, ux: ux, uz: uz };
+        rasterOut(RX.free, ext, 3.2);
+      }
+      var all = road.ext.slice();
+      for (k = 0; k < rp.length; k++) { var lp = all[all.length - 1]; if (!lp || Math.abs(lp[0] - rp[k][0]) + Math.abs(lp[1] - rp[k][1]) > 1e-3) all.push(rp[k]); }
+      road.poly = mkPoly(all);
+      road.vpoly = road.portal ? mkPoly([[road.portal.x + ux * 6, road.portal.z + uz * 6]].concat(all)) : road.poly;
+      RX.road = road;
+    }
+  }
+  /* steile Felswand hinter dem Tunnelportal */
+  function portalBoost(x, z, h) {
+    var P = RX && RX.road && RX.road.portal;
+    if (!P) return h;
+    var dx = x - P.x, dz = z - P.z, al = dx * P.ux + dz * P.uz, la = Math.abs(-dx * P.uz + dz * P.ux);
+    if (al < -1 || al > 18 || la > 11) return h;
+    var st = la < 1.7 ? 1.9 : 0.3, f = smooth(st - 0.5, st + 0.5, al) * (1 - smooth(3.4, 10, la + Math.max(0, al - 9) * 0.7));
+    var b = f * (4.4 + al * 0.4 + (vn(x * 0.7 + 3, z * 0.7) - 0.5) * 0.8);
+    return b > h ? b : h;
+  }
+  /* freie Fläche: Wiesenhöhe, im Fluss Böschung und Flussbett */
+  function lowH(x, z) {
+    var out = x < 0 || z < 0 || x > A.W || z > A.H, h = out ? -0.01 : -0.05;
+    if (WF) { var dw = dAtF(WF, x, z); if (dw > 0.001) return h - 0.45 * smooth(0, 1.05, dw); }
+    return portalBoost(x, z, h);
   }
 
   /* Höhe der Berge (Oberfläche): sanfter Fuß, dahinter Grate und Gipfel; nie höher als die Blicklinie der Kamera */
   function hTop(x, z) {
     var d = dAt(x, z);
-    if (d <= 0.001) return -0.05;
+    if (d <= 0.001) return lowH(x, z);
     var X = x + NO.x, Z = z + NO.z, n1 = fbm(X * 0.07, Z * 0.07, 3), r = ridged(X * 0.02, Z * 0.02, 4);
     var h = smooth(0, 5, d) * (0.4 + 1.8 * n1);
     h += smooth(3, 15, d) * (3 + 15 * r) * (0.7 + 0.6 * n1);
@@ -261,7 +413,7 @@
     }
     var lim = 1.3 * d + 0.3, k = lim * 0.75;
     if (h > k) h = k + (lim - k) * (1 - Math.exp(-(h - k) / (lim - k)));
-    return h;
+    return portalBoost(x, z, h);
   }
   /* Höhe der Höhlenwände: steile Klippe, Schichtstufen, dahinter unruhige Felsmasse */
   function hCave(x, z) {
@@ -293,7 +445,7 @@
     if (PAL) return PAL;
     var o = {};
     [['g1', 0x4f8c38], ['g2', 0x67a446], ['g3', 0x3a6a2a], ['g4', 0x748f48], ['r1', 0x6f665a], ['r2', 0x4c453d], ['r3', 0x9a9080], ['sc', 0xa8a294], ['sn', 0xf4f6fa], ['rh', 0xbab6ae],
-      ['c1', 0x5a4b3e], ['c2', 0x3e342c], ['c3', 0x7d6a56], ['c4', 0x6e6052], ['c5', 0x2a221c], ['moss', 0x6b8a3a], ['dirt', 0x6f6a56]
+      ['c1', 0x5a4b3e], ['c2', 0x3e342c], ['c3', 0x7d6a56], ['c4', 0x6e6052], ['c5', 0x2a221c], ['moss', 0x6b8a3a], ['dirt', 0x6f6a56], ['mud', 0x7d6c4e], ['bed', 0x3c4436]
     ].forEach(function (e) { o[e[0]] = col(e[1]); });
     return (PAL = o);
   }
@@ -317,7 +469,9 @@
     for (var kk = 0; kk < KX * KZ; kk++) chunks.push([]);
     for (iz = 0; iz < NZ - 1; iz++) for (ix = 0; ix < NX - 1; ix++) {
       var a = iz * NX + ix, b = a + 1, c = a + NX, d = c + 1, idx = chunks[((iz / CS) | 0) * KX + ((ix / CS) | 0)];
-      if (pos[a * 3 + 1] <= 0 && pos[b * 3 + 1] <= 0 && pos[c * 3 + 1] <= 0 && pos[d * 3 + 1] <= 0) continue;
+      var ha = pos[a * 3 + 1], hb = pos[b * 3 + 1], hc = pos[c * 3 + 1], hd = pos[d * 3 + 1];
+      // flacher Boden in der Karte liegt unter der Bodenplatte; außerhalb (Straße, Flussufer) und Flussbett werden gezeichnet
+      if (ha <= 0 && hb <= 0 && hc <= 0 && hd <= 0 && ((ha > -0.06 && hb > -0.06 && hc > -0.06 && hd > -0.06 && xs[ix] >= 0 && xs[ix + 1] <= W && zs[iz] >= 0 && zs[iz + 1] <= H) || !RX)) continue;
       // Diagonale zwischen den Punkten mit ähnlicherer Höhe (sauberere Kanten an Klippen)
       if (Math.abs(pos[b * 3 + 1] - pos[c * 3 + 1]) <= Math.abs(pos[a * 3 + 1] - pos[d * 3 + 1])) idx.push(a, c, b, b, c, d); else idx.push(a, c, d, a, d, b);
     }
@@ -347,6 +501,7 @@
         CC.lerp(P.sc, scr * 0.55);
         var snl = 17 + 8 * nn, sn = smooth(snl - 2, snl + 2, Y) * (smooth(0.4, 0.68, ny) + smooth(snl + 6, snl + 14, Y) * 0.5);
         CC.lerp(P.sn, Math.min(1, sn));
+        if (Y < -0.06) { CC.lerp(P.mud, smooth(-0.06, -0.2, Y)); CC.lerp(P.bed, smooth(-0.22, -0.45, Y)); }
         CC.multiplyScalar(jit);
       } else {
         CC.copy(P.c1).lerp(P.c2, nn);
@@ -511,6 +666,7 @@
 
   function buildTerrain() {
     terrSets.forEach(killSet); terrSets = [];
+    clearVeh();
     for (var k in oreSets) oreSets[k].forEach(function (s) { if (s) killSet(s); });
     oreSets = {}; scatter = [];
     while (terrRoot.children.length) { var c = terrRoot.children[0]; terrRoot.remove(c); disposeObj(c); }
@@ -543,7 +699,17 @@
         peaks.push({ x: bx + nx2 * od + (sr() - 0.5) * 20, z: bz + nz2 * od + (sr() - 0.5) * 20, h: 16 + sr() * 30, r: 8 + sr() * 12 });
       }
     }
-    buildField(cave ? 26 : 46);
+    var MGF = cave ? 26 : 56, Wt = A.terr;
+    prepRR(MGF);
+    F = buildField(MGF, function (fx, fy) {
+      if (fx < 0 || fy < 0 || fx >= W || fy >= H) { if (!RX) return false; var ex = fx + MGF, ey = fy + MGF; return ex >= 0 && ey >= 0 && ex < RX.EW && ey < RX.EH && RX.free[ey * RX.EW + ex] === 1; }
+      var t0 = Wt[fy * W + fx];
+      return cave ? !solidT(t0) : t0 !== 4;
+    });
+    WF = (RX && RX.riv) ? buildField(MGF, function (fx, fy) {
+      if (fx < 0 || fy < 0 || fx >= W || fy >= H) { var ex = fx + MGF, ey = fy + MGF; return !(ex >= 0 && ey >= 0 && ex < RX.EW && ey < RX.EH && RX.water[ey * RX.EW + ex] === 1); }
+      return !RX.riv.cells[fy * W + fx];
+    }) : null;
     var hf = cave ? hCave : hTop;
 
     // Zellabstand zum nächsten freien Feld (für Deko-Entscheidungen)
@@ -580,6 +746,7 @@
     terrRoot.add(gm);
 
     buildDeco(GW, GH, M, tt, dist, cave, seed, hf, puddles);
+    buildRR();
     oreTiles = [];
     for (var j = 0; j < W * H; j++) if (A.ore[j] && !solidT(A.terr[j])) oreTiles.push(j);
     updOre();
@@ -747,6 +914,15 @@
         }
       } else if (t === 2) {
         x.fillStyle = '#2d5f6e'; x.fillRect(X0, Y0, S + 0.6, S + 0.6);
+      } else if (t === 5) {
+        x.fillStyle = '#4a4b4c'; x.fillRect(X0, Y0, S + 0.6, S + 0.6);
+        for (n = 0; n < 6; n++) { x.fillStyle = r() < 0.5 ? 'rgba(0,0,0,0.12)' : 'rgba(255,255,255,0.06)'; x.fillRect(X0 + r() * S, Y0 + r() * S, 2, 2); }
+      } else if (t === 6) {
+        // Kai: Betonplatten mit Fugen
+        x.fillStyle = '#a19d93'; x.fillRect(X0, Y0, S + 0.6, S + 0.6);
+        x.fillStyle = 'rgba(255,255,255,0.07)'; x.fillRect(X0 + S * 0.1, Y0 + S * 0.1, S * 0.5, S * 0.4);
+        x.fillStyle = 'rgba(60,56,50,0.55)'; x.fillRect(X0, Y0, S + 0.6, Math.max(1, S * 0.04)); x.fillRect(X0, Y0, Math.max(1, S * 0.04), S + 0.6);
+        for (n = 0; n < 5; n++) { x.fillStyle = 'rgba(40,36,30,0.18)'; x.fillRect(X0 + r() * S, Y0 + r() * S, 1.5 + r() * 3, 1.5 + r() * 3); }
       } else if (t === 3 && !cave) {
         x.fillStyle = 'rgba(105,100,80,0.85)'; x.fillRect(X0, Y0, S + 0.6, S + 0.6);
       } else if (solidT(t)) {
@@ -763,7 +939,13 @@
         var ex = xx * S, ey = y * S, sw = S * 0.4;
         var rx = d === 0 ? ex + S - sw : ex, ry = d === 1 ? ey + S - sw : ey, rw = d & 1 ? S : sw, rh = d & 1 ? sw : S;
         if (t === 3) continue;
-        if (nt === 2) { x.fillStyle = 'rgba(214,196,140,0.85)'; x.fillRect(rx, ry, rw, rh); }
+        if (nt === 2 && t === 6) {
+          // gelbe Sicherheitslinie an der Kaikante
+          var kw = S * 0.08, ko = S * 0.1;
+          x.fillStyle = '#e2b21f';
+          x.fillRect(d === 0 ? ex + S - ko - kw : d === 2 ? ex + ko : ex, d === 1 ? ey + S - ko - kw : d === 3 ? ey + ko : ey, d & 1 ? S + 0.6 : kw, d & 1 ? kw : S + 0.6);
+        } else if (nt === 2 && t !== 5) { x.fillStyle = 'rgba(214,196,140,0.85)'; x.fillRect(rx, ry, rw, rh); }
+        else if (t === 5 || t === 6) continue;
         else if (t === 1 && nt !== 1) { x.fillStyle = 'rgba(70,50,30,0.35)'; x.fillRect(rx, ry, d & 1 ? S : S * 0.08, d & 1 ? S * 0.08 : S); }
         else if (solidT(nt)) {
           var x0 = d === 0 ? ex + S : d === 2 ? ex : 0, y0 = d === 1 ? ey + S : d === 3 ? ey : 0;
@@ -803,10 +985,16 @@
       x.fillStyle = r() < 0.5 ? 'rgba(0,0,0,0.06)' : 'rgba(255,255,255,0.05)';
       x.fillRect(r() * c.width, r() * c.height, 2 + r() * 3, 2 + r() * 3);
     }
+    // Fluss: Löcher in der Bodenplatte, darunter liegen Böschung, Flussbett und Wasser
+    var holes = !cave && RX && RX.riv;
+    if (holes) {
+      var rc = RX.riv.cells;
+      for (i = 0; i < W * H; i++) if (rc[i]) { var hx0 = Math.round((i % W) * S), hy0 = Math.round(((i / W) | 0) * S); x.clearRect(hx0, hy0, Math.round(((i % W) + 1) * S) - hx0, Math.round((((i / W) | 0) + 1) * S) - hy0); }
+    }
     var tex = new T.CanvasTexture(c);
     tex.encoding = T.sRGBEncoding;
     tex.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
-    var m = new T.Mesh(new T.PlaneGeometry(W, H), new T.MeshLambertMaterial({ map: tex }));
+    var m = new T.Mesh(new T.PlaneGeometry(W, H), new T.MeshLambertMaterial(holes ? { map: tex, alphaTest: 0.5 } : { map: tex }));
     m.rotation.x = -PI / 2; m.position.set(W / 2, 0, H / 2);
     m.receiveShadow = true; m.userData.own = true;
     return m;
@@ -815,7 +1003,7 @@
   function waterMesh() {
     var W = A.W, H = A.H, pos = [], uv = [];
     for (var y = 0; y < H; y++) for (var x = 0; x < W; x++) {
-      if (A.terr[y * W + x] !== 2) continue;
+      if (A.terr[y * W + x] !== 2 || (RX && RX.riv && RX.riv.cells[y * W + x])) continue;
       pos.push(x, 0, y, x, 0, y + 1, x + 1, 0, y + 1, x, 0, y, x + 1, 0, y + 1, x + 1, 0, y);
       uv.push(x / 4, y / 4, x / 4, (y + 1) / 4, (x + 1) / 4, (y + 1) / 4, x / 4, y / 4, (x + 1) / 4, (y + 1) / 4, (x + 1) / 4, y / 4);
     }
@@ -843,6 +1031,248 @@
     m.position.y = 0.05; m.receiveShadow = true;
     m.userData.ownGeo = true;
     return m;
+  }
+
+  /* ---------- Fluss, Straße, Kai: Meshes ---------- */
+  var riverMat = null, riverTex = null, roadMat = null;
+  function riverTexture() {
+    var c = document.createElement('canvas'); c.width = 128; c.height = 256;
+    var g = c.getContext('2d'), r = rng(77), i, o;
+    g.fillStyle = '#2f6e82'; g.fillRect(0, 0, 128, 256);
+    for (i = 0; i < 26; i++) {
+      var px = r() * 128, py = r() * 256, rr = 10 + r() * 26, gr = g.createRadialGradient(px, py, 0, px, py, rr), lt = r() < 0.5;
+      gr.addColorStop(0, lt ? 'rgba(90,160,180,0.25)' : 'rgba(18,60,80,0.3)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
+      for (o = -1; o <= 1; o++) { g.fillStyle = gr; g.save(); g.translate(0, o * 256); g.fillRect(px - rr, py - rr, rr * 2, rr * 2); g.restore(); }
+    }
+    // Strömungslinien entlang v (Fließrichtung)
+    for (i = 0; i < 110; i++) {
+      var sx = r() * 128, sy = r() * 256, L = 18 + r() * 60, w = 0.8 + r() * 1.8, ph = r() * 6.28, lt2 = r() < 0.62;
+      g.strokeStyle = lt2 ? 'rgba(210,240,250,' + (0.12 + r() * 0.2) + ')' : 'rgba(10,45,65,' + (0.15 + r() * 0.2) + ')';
+      g.lineWidth = w; g.lineCap = 'round';
+      for (var ox = -128; ox <= 128; ox += 128) for (var oy = -256; oy <= 256; oy += 256) {
+        g.beginPath();
+        for (var k = 0; k <= 8; k++) { var yy = sy + oy + L * k / 8, xx = sx + ox + Math.sin(ph + k * 0.7) * 2.2; if (k) g.lineTo(xx, yy); else g.moveTo(xx, yy); }
+        g.stroke();
+      }
+    }
+    var t = new T.CanvasTexture(c);
+    t.wrapS = t.wrapT = T.RepeatWrapping; t.encoding = T.sRGBEncoding;
+    t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+    return t;
+  }
+  function roadTexture() {
+    var c = document.createElement('canvas'); c.width = 128; c.height = 512;
+    var g = c.getContext('2d'), r = rng(91), i;
+    g.fillStyle = '#46484b'; g.fillRect(0, 0, 128, 512);
+    for (i = 0; i < 2600; i++) { g.fillStyle = r() < 0.5 ? 'rgba(0,0,0,0.16)' : 'rgba(255,255,255,0.07)'; g.fillRect(r() * 128, r() * 512, 1 + r() * 2, 1 + r() * 2); }
+    // Fahrspuren etwas dunkler
+    [30, 98].forEach(function (cx) { var gr = g.createLinearGradient(cx - 14, 0, cx + 14, 0); gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(0.5, 'rgba(0,0,0,0.12)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(cx - 14, 0, 28, 512); });
+    // Flickstellen
+    for (i = 0; i < 5; i++) { g.fillStyle = 'rgba(25,25,27,0.35)'; g.fillRect(14 + r() * 80, r() * 480, 10 + r() * 22, 10 + r() * 30); }
+    g.fillStyle = 'rgba(232,232,222,0.92)';
+    g.fillRect(5, 0, 4, 512); g.fillRect(119, 0, 4, 512);
+    g.fillRect(62, 20, 4, 108); g.fillRect(62, 276, 4, 108);
+    var t = new T.CanvasTexture(c);
+    t.wrapS = T.ClampToEdgeWrapping; t.wrapT = T.RepeatWrapping; t.encoding = T.sRGBEncoding;
+    t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+    return t;
+  }
+  /* Band entlang eines Linienzugs (Gehrung an Ecken); hw(i) halbe Breite, uv: u über die Breite, v = Weg/len */
+  function ribbon(pts, hw, y, uScale, vLen, miter) {
+    var n = pts.length, pos = new Float32Array(n * 6), uv = new Float32Array(n * 4), idx = [], s = 0;
+    for (var i = 0; i < n; i++) {
+      var p = pts[i], a = pts[Math.max(0, i - 1)], b = pts[Math.min(n - 1, i + 1)];
+      var d1x = p[0] - a[0], d1z = p[1] - a[1], d2x = b[0] - p[0], d2z = b[1] - p[1], l1 = Math.sqrt(d1x * d1x + d1z * d1z), l2 = Math.sqrt(d2x * d2x + d2z * d2z);
+      if (l1 > 1e-6) { d1x /= l1; d1z /= l1; } else { d1x = d2x / (l2 || 1); d1z = d2z / (l2 || 1); }
+      if (l2 > 1e-6) { d2x /= l2; d2z /= l2; } else { d2x = d1x; d2z = d1z; }
+      var tx = d1x + d2x, tz = d1z + d2z, tl = Math.sqrt(tx * tx + tz * tz) || 1;
+      tx /= tl; tz /= tl;
+      var rx = -tz, rz = tx, k = 1;
+      if (miter) { var cs = rx * -d1z + rz * d1x; k = 1 / Math.max(0.5, cs); }
+      if (i) s += l1;
+      var h = hw(i) * k, o = i * 6;
+      pos[o] = p[0] - rx * h; pos[o + 1] = y; pos[o + 2] = p[1] - rz * h;
+      pos[o + 3] = p[0] + rx * h; pos[o + 4] = y; pos[o + 5] = p[1] + rz * h;
+      uv[i * 4] = uScale < 0 ? 0 : -hw(i) / uScale; uv[i * 4 + 1] = s / vLen; uv[i * 4 + 2] = uScale < 0 ? 1 : hw(i) / uScale; uv[i * 4 + 3] = s / vLen;
+      if (i) { var q = (i - 1) * 2; idx.push(q, q + 1, q + 2, q + 1, q + 3, q + 2); }
+    }
+    var geo = new T.BufferGeometry();
+    geo.setAttribute('position', new T.BufferAttribute(pos, 3));
+    geo.setAttribute('uv', new T.BufferAttribute(uv, 2));
+    geo.setIndex(idx);
+    flatNormals(geo);
+    geo.computeBoundingSphere();
+    return geo;
+  }
+  function riverMesh() {
+    var rv = RX.riv;
+    if (!riverMat) {
+      riverTex = riverTexture();
+      riverMat = new T.MeshPhongMaterial({ map: riverTex, transparent: true, opacity: 0.9, shininess: 70, specular: 0x6f8f9c });
+    }
+    var m = new T.Mesh(ribbon(rv.poly.p, function (i) { return rv.w[i] / 2 + 0.7; }, WL, 3, 6, false), riverMat);
+    m.receiveShadow = true; m.renderOrder = 1; m.userData.ownGeo = true;
+    return m;
+  }
+  function roadMesh() {
+    var rd = RX.road;
+    if (!roadMat) roadMat = new T.MeshLambertMaterial({ map: roadTexture(), polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+    var m = new T.Mesh(ribbon(rd.poly.p, function () { return 1; }, 0.012, -1, 8, true), roadMat);
+    m.receiveShadow = true; m.userData.ownGeo = true;
+    return m;
+  }
+  /* Kisten mit Vertexfarben in eine gemeinsame Geometrie (Kai-Mauer, Fender, Ersatzmodelle) */
+  var BX = [[-1, -1, 1], [1, -1, 1], [1, 1, 1], [-1, 1, 1], [-1, -1, -1], [1, -1, -1], [1, 1, -1], [-1, 1, -1]], BF = [0, 1, 2, 0, 2, 3, 5, 4, 7, 5, 7, 6, 3, 2, 6, 3, 6, 7, 4, 5, 1, 4, 1, 0, 1, 5, 6, 1, 6, 2, 4, 0, 3, 4, 3, 7];
+  function pbox(P, Cs, cx, cy, cz, sx, sy, sz, ry, hex) {
+    var c = Math.cos(ry || 0), n = Math.sin(ry || 0);
+    CC.set(hex).convertSRGBToLinear();
+    for (var f = 0; f < 36; f++) {
+      var v = BX[BF[f]], lx = v[0] * sx / 2, ly = (v[1] + 1) * sy / 2, lz = v[2] * sz / 2;
+      P.push(cx + lx * c + lz * n, cy + ly, cz - lx * n + lz * c);
+      Cs.push(CC.r, CC.g, CC.b);
+    }
+  }
+  function pmesh(P, Cs, shadow) {
+    if (!P.length) return null;
+    var geo = new T.BufferGeometry();
+    geo.setAttribute('position', new T.Float32BufferAttribute(P, 3));
+    geo.setAttribute('color', new T.Float32BufferAttribute(Cs, 3));
+    geo.computeVertexNormals();
+    var m = new T.Mesh(geo, new T.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.8, metalness: 0.05 }));
+    m.castShadow = shadow !== false; m.receiveShadow = true; m.userData.own = true;
+    return m;
+  }
+  /* Ersatzmodelle, falls FFModels.deco die Sorte (noch) nicht kennt */
+  var FBDECO = {
+    streetlight: function (P, C) {
+      pbox(P, C, 0, 0, 0, 0.22, 0.08, 0.22, 0, '#5d6166');
+      pbox(P, C, 0, 0.08, 0, 0.08, 2.1, 0.08, 0, '#8d949b');
+      pbox(P, C, 0.3, 2.12, 0, 0.66, 0.05, 0.06, 0, '#8d949b');
+      pbox(P, C, 0.62, 2.04, 0, 0.26, 0.09, 0.14, 0, '#3e4246');
+      pbox(P, C, 0.62, 2.0, 0, 0.2, 0.04, 0.1, 0, '#fff1c0');
+    },
+    guardrail: function (P, C) {
+      pbox(P, C, -0.5, 0, 0, 0.06, 0.4, 0.06, 0, '#7d848b');
+      pbox(P, C, 0, 0.22, 0.05, 1.02, 0.14, 0.04, 0, '#b9c0c6');
+    },
+    bollard: function (P, C) {
+      pbox(P, C, 0, 0, 0, 0.2, 0.06, 0.2, 0, '#2e3034');
+      pbox(P, C, 0, 0.06, 0, 0.13, 0.17, 0.13, 0, '#3a3d42');
+      pbox(P, C, 0, 0.23, 0, 0.19, 0.05, 0.19, 0, '#e2b21f');
+    },
+    buoy: function (P, C) {
+      pbox(P, C, 0, 0, 0, 0.36, 0.2, 0.36, PI / 4, '#c8352b');
+      pbox(P, C, 0, 0.2, 0, 0.22, 0.12, 0.22, PI / 4, '#f0f0ea');
+      pbox(P, C, 0, 0.32, 0, 0.06, 0.32, 0.06, 0, '#4a4d52');
+      pbox(P, C, 0, 0.64, 0, 0.12, 0.08, 0.12, 0, '#ffcf3a');
+    },
+    sign: function (P, C) {
+      pbox(P, C, 0, 0, 0, 0.06, 1.1, 0.06, 0, '#8d949b');
+      pbox(P, C, 0, 0.95, 0.04, 0.9, 0.45, 0.03, 0, '#2a6e3c');
+      pbox(P, C, 0, 1.12, 0.06, 0.7, 0.05, 0.01, 0, '#f0f0ea');
+    }
+  };
+  function decoSetF(kind, tr) {
+    if (!tr.length) return;
+    var p = getProto(decoProto, 'rr_' + kind, function () {
+      var o = null;
+      if (window.FFModels && FFModels.deco) { try { o = FFModels.deco(kind); } catch (e) { o = null; } }
+      if (o) return o;
+      var P = [], C = [];
+      FBDECO[kind](P, C);
+      return pmesh(P, C);
+    });
+    if (!p) return;
+    var st = makeSet(p, terrRoot, kind === 'buoy');
+    fillSet(st, tr);
+    terrSets.push(st);
+  }
+  function findB(type) { var L = world.list || []; for (var i = 0; i < L.length; i++) if (L[i].type === type && bArea(L[i]) === R.area) return L[i]; return null; }
+  function inMap(x, z) { return x >= 0 && z >= 0 && x < A.W && z < A.H; }
+  function terrAt(x, z) { return inMap(x, z) ? A.terr[Math.floor(z) * A.W + Math.floor(x)] : 4; }
+  /* Fluss, Straße, Kai und Tunnelportal aufbauen (nach dem Gelände) */
+  function buildRR() {
+    if (!RX) return;
+    var W = A.W, H = A.H, P = [], C = [], bag = { streetlight: [], guardrail: [], bollard: [], buoy: [], sign: [] }, i, s, y, x;
+    var Q = { x: 0, z: 0, tx: 0, tz: 0 }, D = { tx: 0, tz: 0 };
+    if (RX.riv) {
+      var rv = RX.riv;
+      terrRoot.add(riverMesh());
+      // Kaimauer: senkrechte Betonwand an Zeilen, deren Landseite Kai (terr 6) ist, mit Fendern, Leitern und Pollern
+      var kaiRun = function (E, ya, yb, sg) {
+        var len = yb - ya, zc = ya + len / 2;
+        pbox(P, C, E - sg * 0.12, -0.6, zc, 0.48, 0.62, len, 0, '#9c988f');
+        pbox(P, C, E - sg * 0.08, 0.0, zc, 0.44, 0.06, len, 0, '#bdb8ad');
+        for (s = ya + 0.8; s < yb - 0.3; s += 1.6) pbox(P, C, E + sg * 0.18, -0.34, s, 0.12, 0.32, 0.42, 0, '#1f1f20');
+        for (s = ya + 1.2; s < yb - 0.5; s += 2.4) bag.bollard.push(E - sg * 0.42, 0, s, sg > 0 ? 0 : PI, 1);
+        for (s = ya + 3.2; s < yb - 1; s += 7) {
+          pbox(P, C, E + sg * 0.14, -0.55, s - 0.14, 0.04, 0.62, 0.04, 0, '#e2b21f'); pbox(P, C, E + sg * 0.14, -0.55, s + 0.14, 0.04, 0.62, 0.04, 0, '#e2b21f');
+          for (var lr = -0.45; lr < 0; lr += 0.14) pbox(P, C, E + sg * 0.14, lr, s, 0.03, 0.025, 0.28, 0, '#6f747a');
+        }
+      };
+      [-1, 1].forEach(function (sg) {
+        var ya = -1, E0 = 0;
+        for (y = rv.y0; y <= rv.y1 + 1; y++) {
+          var row = y <= rv.y1 ? rv.rows[y] : null, E = row ? (sg > 0 ? row[0] : row[1] + 1) : -999;
+          var kai = !!row && terrAt(E - sg * 0.5, y + 0.5) === 6;
+          if (ya >= 0 && (!kai || E !== E0)) { kaiRun(E0, ya, y, sg); ya = -1; }
+          if (kai && ya < 0) { ya = y; E0 = E; }
+        }
+      });
+      // Bojen am Fahrwasser, abwechselnd links/rechts
+      var pl = rv.poly, dkS = findB('dock_ship'), sd = dkS ? polyProj(pl, dkS.x + dkS.w / 2, dkS.y + dkS.h / 2) : -99, alt = 0;
+      for (s = 6; s < pl.L - 4; s += 11) {
+        if (Math.abs(s - sd) < 9) continue;
+        polyAt(pl, s, Q); polyDir(pl, s, 1, D);
+        var wi = rv.w[Math.min(rv.w.length - 1, Math.round(s))] || 6, lat = (alt++ & 1 ? 1 : -1) * Math.max(1, wi / 2 - 1.1);
+        bag.buoy.push(Q.x - D.tz * lat, WL - 0.12, Q.z + D.tx * lat, hash(s | 0, 3, 5) * 6.3, 1);
+      }
+    }
+    if (RX.road) {
+      var rd = RX.road, pp = rd.poly, Lr = pp.L, ne = rd.ext.length ? mkPoly(rd.ext).L : 0;
+      terrRoot.add(roadMesh());
+      // Leitplanken draußen und dort, wo neben der Straße Fels/Berg ist; Laternen abwechselnd
+      var side2 = 0;
+      for (s = 0.5; s < Lr - 0.2; s += 1) {
+        polyAt(pp, s, Q); polyDir(pp, s, 0.5, D);
+        var rx = -D.tz, rz = D.tx, a = Math.atan2(-D.tz, D.tx);
+        for (var sg2 = -1; sg2 <= 1; sg2 += 2) {
+          var gx = Q.x + rx * sg2 * 1.3, gz = Q.z + rz * sg2 * 1.3, tt2 = terrAt(gx, gz);
+          if (s < ne || ((tt2 === 4 || tt2 === 3) && s < Lr - 7)) bag.guardrail.push(Q.x + rx * sg2 * 1.18, inMap(gx, gz) ? 0 : -0.01, Q.z + rz * sg2 * 1.18, a + (sg2 > 0 ? PI : 0), 1);
+        }
+      }
+      for (s = 3; s < Lr - 6; s += 7) {
+        polyAt(pp, s, Q); polyDir(pp, s, 0.5, D);
+        var sg3 = (side2++ & 1) ? 1 : -1, lx2 = Q.x - D.tz * sg3 * 1.45, lz2 = Q.z + D.tx * sg3 * 1.45, t3 = terrAt(lx2, lz2), off = (t3 === 4 || t3 === 3 || !inMap(lx2, lz2)) ? 1.45 : 0.9;
+        var px2 = Q.x - D.tz * sg3 * off, pz2 = Q.z + D.tx * sg3 * off;
+        bag.streetlight.push(px2, inMap(px2, pz2) ? 0 : -0.01, pz2, Math.atan2(-(Q.z - pz2), Q.x - px2), 1);
+      }
+      if (ne) { polyAt(pp, ne + 2.5, Q); polyDir(pp, ne + 2.5, 0.5, D); bag.sign.push(Q.x + D.tz * 1.5, 0, Q.z - D.tx * 1.5, Math.atan2(-D.tz, D.tx) + PI / 2, 1); }
+      // Tunnelportal (Felshang mit Betonportal aus FFModels, vergrößert)
+      var pt = rd.portal;
+      if (pt) {
+        var por = null, sc = 1.9;
+        if (window.FFModels && FFModels.caveEntrance) { try { var ce = FFModels.caveEntrance(); por = ce && (ce.g || ce); } catch (e) { por = null; } }
+        if (por) {
+          por.scale.setScalar(sc);
+          por.position.set(pt.x - pt.ux * 1.62 * sc, -0.01, pt.z - pt.uz * 1.62 * sc);
+          por.rotation.y = Math.atan2(pt.uz, -pt.ux);
+          por.traverse(function (o) { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+          terrRoot.add(por);
+        } else {
+          var ar = Math.atan2(-pt.uz, pt.ux), ox = pt.x, oz = pt.z, cr = Math.cos(ar), sr2 = Math.sin(ar);
+          var at2 = function (lx, lz) { return [ox + lx * cr + lz * sr2, oz - lx * sr2 + lz * cr]; };
+          var q1 = at2(1.2, 0); pbox(P, C, q1[0], -0.01, q1[1], 2.4, 2.6, 2.6, ar, '#101012');
+          q1 = at2(0, 1.6); pbox(P, C, q1[0], -0.01, q1[1], 0.5, 2.9, 0.6, ar, '#a7a296');
+          q1 = at2(0, -1.6); pbox(P, C, q1[0], -0.01, q1[1], 0.5, 2.9, 0.6, ar, '#a7a296');
+          q1 = at2(0, 0); pbox(P, C, q1[0], 2.5, q1[1], 0.55, 0.7, 3.8, ar, '#a7a296');
+          for (i = 0; i < 8; i++) { q1 = at2(-0.29, -1.75 + i * 0.5 + 0.25); pbox(P, C, q1[0], 2.62, q1[1], 0.02, 0.24, 0.5, ar, i & 1 ? '#1d1d1d' : '#e2b21f'); }
+        }
+      }
+    }
+    var pm = pmesh(P, C);
+    if (pm) terrRoot.add(pm);
+    for (var kd in bag) decoSetF(kd, bag[kd]);
   }
 
   function decoSet(kind, v, tr) {
@@ -907,7 +1337,9 @@
         if (t === 2) {
           var shore = false;
           for (d = 0; d < 4; d++) { nx = gx + DIR[d][0]; ny = gy + DIR[d][1]; if (nx >= 0 && ny >= 0 && nx < GW && ny < GH && tt[ny * GW + nx] !== 2) shore = true; }
-          if (shore && r() < 0.35) put('reed', x + (r() - 0.5) * 0.6, 0.02, z + (r() - 0.5) * 0.6, r() * 6.3, 0.8 + r() * 0.5);
+          var kaiN = false, rivC = RX && RX.riv && x > 0 && z > 0 && x < W && z < H && RX.riv.cells[Math.floor(z) * W + Math.floor(x)];
+          for (d = 0; d < 4; d++) { nx = gx + DIR[d][0]; ny = gy + DIR[d][1]; if (nx >= 0 && ny >= 0 && nx < GW && ny < GH && (tt[ny * GW + nx] === 5 || tt[ny * GW + nx] === 6)) kaiN = true; }
+          if (shore && !kaiN && r() < (rivC ? 0.18 : 0.35)) put('reed', x + (r() - 0.5) * 0.6, rivC ? WL - 0.03 : 0.02, z + (r() - 0.5) * 0.6, r() * 6.3, 0.8 + r() * 0.5);
           continue;
         }
         if (t === 3) {
@@ -1003,6 +1435,7 @@
     for (var id in recs) removeRec(id);
     recList = [];
     for (var k in beltProto) if (beltProto[k] && beltProto[k].set) beltProto[k].set.ims.forEach(function (im) { im.count = 0; });
+    for (k in pipeProto) pipeProto[k].set.ims.forEach(function (im) { im.count = 0; });
   }
   function getBelt(tier, shape) {
     var key = tier + shape;
@@ -1019,6 +1452,49 @@
     }
     beltProto[key] = bp;
     return bp;
+  }
+
+  /* Rohre: je Maske (verbundene Seiten, absolut) ein instanzierter Satz */
+  var pipeProto = {}, PIPEMAT = null;
+  function partsFrom(x) {
+    if (!x) return null;
+    if (x.isObject3D) { var p = protoParts(x); return p.length ? p : null; }
+    if (x.g && x.g.isObject3D) return partsFrom(x.g);
+    if (Array.isArray(x)) {
+      var out = [];
+      for (var i = 0; i < x.length; i++) {
+        var q = x[i], geo = q && (q.geo || q.geometry), mat = q && (q.mat || q.material);
+        if (geo && mat) out.push({ geo: geo, mat: mat, m: (q.m && q.m.isMatrix4) ? q.m : (q.matrix && q.matrix.isMatrix4) ? q.matrix : new T.Matrix4(), cs: q.cs !== undefined ? !!q.cs : q.castShadow !== false, rs: true });
+      }
+      return out.length ? out : null;
+    }
+    return null;
+  }
+  function fallbackPipe(mask) {
+    if (!PIPEMAT) PIPEMAT = new T.MeshStandardMaterial({ color: col(0x8d949b), metalness: 0.4, roughness: 0.5, flatShading: true });
+    var g = new T.Group(), y = 0.45, n = 0;
+    for (var d = 0; d < 4; d++) {
+      if (!(mask & (1 << d))) continue;
+      n++;
+      var m = new T.Mesh(new T.CylinderGeometry(0.13, 0.13, 0.5, 10), PIPEMAT);
+      m.rotation.z = PI / 2; m.rotation.y = -d * PI / 2;
+      m.position.set(DIR[d][0] * 0.25, y, DIR[d][1] * 0.25); m.castShadow = true; g.add(m);
+    }
+    var c = new T.Mesh(new T.SphereGeometry(n ? 0.15 : 0.2, 10, 8), PIPEMAT);
+    c.position.y = y; c.castShadow = true; g.add(c);
+    var st = new T.Mesh(new T.BoxGeometry(0.12, y, 0.3), PIPEMAT);
+    st.position.y = y / 2; g.add(st);
+    return g;
+  }
+  function getPipe(mask) {
+    if (pipeProto[mask] !== undefined) return pipeProto[mask];
+    var parts = null;
+    if (window.FFModels) {
+      try { if (FFModels.pipeParts) parts = partsFrom(FFModels.pipeParts(mask)); } catch (e) { parts = null; }
+      if (!parts) { try { if (FFModels.pipe) parts = partsFrom(FFModels.pipe(mask)); } catch (e) { parts = null; } }
+    }
+    if (!parts) parts = protoParts(fallbackPipe(mask));
+    return (pipeProto[mask] = { set: makeSet(parts, bldRoot), anim: null });
   }
 
   // Stromkabel: Netzknoten als Spannbaum (Abstand ≤ 12), jede Maschine zum nächsten Knoten in Reichweite
@@ -1042,7 +1518,7 @@
     var nodes = [], mach = [], i, j;
     for (i = 0; i < list.length; i++) {
       var b = list[i]; if (bArea(b) !== R.area) continue;
-      if (WRANGE[b.type]) nodes.push(b); else if (WPOW[b.type]) mach.push(b);
+      if (WRANGE[b.type]) nodes.push(b); else if (WPOW[b.type] || (b.type !== 'pipe' && BUILD(b.type) && BUILD(b.type).power > 0)) mach.push(b);
     }
     if (!nodes.length) return;
     var cx = function (b) { return b.x + b.w / 2; }, cy = function (b) { return b.y + b.h / 2; };
@@ -1081,7 +1557,7 @@
   function sync() {
     lastVer = world.ver;
     var list = world.list || Object.keys(world.blds).map(function (k) { return world.blds[k]; });
-    var seen = {}, belts = {}, id;
+    var seen = {}, belts = {}, pipes = {}, id, dockT = null, dockS = null;
     recList = [];
     for (var i = 0; i < list.length; i++) {
       var b = list[i];
@@ -1095,6 +1571,14 @@
         recs[b.id] = { id: b.id, belt: true, b: b };
         continue;
       }
+      if (b.type === 'pipe') {
+        var mk = (b.mask | 0) & 15;
+        (pipes[mk] || (pipes[mk] = [])).push(cx, 0, cz, 0, 1);
+        if (recs[b.id] && !recs[b.id].belt) removeRec(b.id);
+        recs[b.id] = { id: b.id, belt: true, pipe: true, b: b };
+        continue;
+      }
+      if (b.type === 'dock_truck') dockT = b; else if (b.type === 'dock_ship') dockS = b;
       var k2 = b.type + '|' + b.r, rec = recs[b.id];
       if (rec && (rec.belt || rec.key !== k2)) { removeRec(b.id); rec = null; }
       if (!rec) {
@@ -1104,7 +1588,7 @@
           try { var ce = FFModels.caveEntrance(); if (ce) g.add(ce.g || ce); } catch (e) { console.warn('FFRender caveEntrance', e); }
         }
         g.matrixAutoUpdate = false;
-        rec = recs[b.id] = { id: b.id, key: k2, g: g, anim: typeof mdl.anim === 'function' ? mdl.anim : null, acc: 0 };
+        rec = recs[b.id] = { id: b.id, key: k2, g: g, anim: typeof mdl.anim === 'function' ? mdl.anim : null, acc: 0, fluid: hasFluid(b.type), flT: -Math.random(), fl: 0, fu: null };
         bldRoot.add(g);
       }
       rec.b = b;
@@ -1116,12 +1600,28 @@
     beltUsed = {};
     for (var bk in beltProto) if (!belts[bk] && beltProto[bk]) beltProto[bk].set.ims.forEach(function (im) { im.count = 0; });
     for (bk in belts) { var bp = getBelt(belts[bk].tier, belts[bk].shape); fillSet(bp.set, belts[bk].tr); beltUsed[bk] = bp; }
+    for (bk in pipeProto) if (!pipes[bk]) pipeProto[bk].set.ims.forEach(function (im) { im.count = 0; });
+    for (bk in pipes) fillSet(getPipe(+bk).set, pipes[bk]);
+    prepVeh(dockT, dockS);
     updOre();
     buildWires(list);
     if (hl.id != null) placeHl();
   }
 
-  var ST = { on: false, sat: 1, prog: 0, recipe: null, outItem: null, open: true, ore: 0 };
+  var ST = { on: false, sat: 1, prog: 0, recipe: null, outItem: null, open: true, ore: 0, fill: 0, fluid: null, filterItem: null, load: 0 };
+  var FLUIDT = { tank: 1, water_pump: 1, oil_pump: 1, refinery: 1, mixer: 1 };
+  function hasFluid(t) {
+    if (!window.FFSim || typeof FFSim.fluidInfo !== 'function') return false;
+    var B = BUILD(t);
+    return !!FLUIDT[t] || !!(B && ((B.fins && B.fins.length) || (B.fouts && B.fouts.length) || B.fio));
+  }
+  function orderOf(src) { return world.orders ? world.orders[src] || null : null; }
+  function orderLoad(O) {
+    if (!O || !O.items) return 0;
+    var need = 0, got = 0;
+    for (var k in O.items) { need += O.items[k]; got += Math.min(O.items[k], (O.got && O.got[k]) || 0); }
+    return need > 0 ? got / need : 0;
+  }
   /* Erzsorte unter einem Bohrer (falls die Sim kein b.ore liefert): häufigste Sorte unter der Grundfläche */
   function oreUnder(b) {
     if (b._ore !== undefined) return b._ore;
@@ -1148,9 +1648,180 @@
       ST.open = true;
       ST.ore = b.ore || (b.type.indexOf('drill') === 0 ? oreUnder(b) : 0);
       if (b.type === 'lift_top' && b.link && world.areas && world.areas[b.link]) ST.open = world.areas[b.link].open !== false;
+      ST.filterItem = b.filter || null; ST.fill = 0; ST.fluid = null; ST.load = 0;
+      if (rec.fluid) {
+        if (now - rec.flT > 0.3) {
+          rec.flT = now;
+          var fi = null;
+          try { fi = FFSim.fluidInfo(world, b.id); } catch (e) { rec.fluid = false; }
+          rec.fl = fi && fi.cap > 0 ? clamp((fi.amt || 0) / fi.cap, 0, 1) : 0; rec.fu = fi ? fi.fluid || null : null;
+        }
+        ST.fill = rec.fl; ST.fluid = rec.fu;
+      }
+      if (b.type === 'dock_truck' || b.type === 'dock_ship') {
+        var O = orderOf(b.type === 'dock_truck' ? 'truck' : 'ship');
+        ST.on = !!O && O.phase === 'load'; ST.load = orderLoad(O);
+        if (b.type === 'dock_ship') ST.open = !O || O.phase !== 'locked';
+      }
       try { rec.anim(rec.acc, ST); } catch (e) { console.warn('FFRender anim', b.type, e); rec.anim = null; }
       rec.acc = 0;
     }
+  }
+
+  /* ---------- Fahrzeuge (Aufträge): LKW auf der Landstraße, Containerschiff auf dem Fluss ---------- */
+  var vehRoot = null, VEH = { truck: null, ship: null }, VP = { x: 0, z: 0, tx: 0, tz: 0 }, VD = { tx: 0, tz: 0 };
+  var VT = { truck: [6, 6], ship: [12, 12] };
+  function fallbackVehicle(kind) {
+    var P = [], C = [], g = new T.Group();
+    if (kind === 'truck') {
+      pbox(P, C, 1.05, 0.22, 0, 0.75, 0.75, 0.95, 0, '#c9cdd1');
+      pbox(P, C, 1.33, 0.55, 0, 0.2, 0.3, 0.8, 0, '#2a3138');
+      pbox(P, C, -0.35, 0.3, 0, 2.2, 0.9, 1.0, 0, '#b8562e');
+      pbox(P, C, -0.35, 0.18, 0, 2.3, 0.12, 1.02, 0, '#e2b21f');
+      [1.05, -0.9, -1.25].forEach(function (wx) { pbox(P, C, wx, 0, 0.42, 0.34, 0.34, 0.16, 0, '#1b1b1c'); pbox(P, C, wx, 0, -0.42, 0.34, 0.34, 0.16, 0, '#1b1b1c'); });
+    } else {
+      pbox(P, C, 0, -0.35, 0, 8.2, 0.75, 2.1, 0, '#3a3f46');
+      pbox(P, C, 0.2, 0.25, 0, 7.6, 0.18, 2.0, 0, '#8e2f25');
+      pbox(P, C, 4.25, -0.35, 0, 0.6, 0.78, 1.2, PI / 4, '#3a3f46');
+      pbox(P, C, -3.2, 0.42, 0, 1.2, 1.4, 1.7, 0, '#e8e4d8');
+      pbox(P, C, -3.2, 1.82, 0, 1.4, 0.12, 1.9, 0, '#2a3138');
+      var CK = ['#2f6db5', '#b8562e', '#3a8a5a', '#c9a43c', '#8a5cc7', '#9ba5b0'];
+      for (var i = 0; i < 10; i++) pbox(P, C, -2.0 + (i >> 1) * 1.25, 0.43, (i & 1) ? 0.45 : -0.45, 1.15, 0.55, 0.85, 0, CK[i % CK.length]);
+    }
+    var m = pmesh(P, C);
+    m.userData.own = false;
+    g.add(m);
+    return { g: g, anim: null };
+  }
+  function getVeh(kind) {
+    if (VEH[kind]) return VEH[kind];
+    var md = null;
+    if (window.FFModels && FFModels.vehicle) { try { md = FFModels.vehicle(kind); } catch (e) { md = null; } }
+    if (!md || !md.g) md = fallbackVehicle(kind);
+    md.g.traverse(function (o) { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+    var bb = new T.Box3().setFromObject(md.g), sz = new T.Vector3();
+    bb.getSize(sz);
+    var g = new T.Group();
+    g.add(md.g);
+    // Modelle sollen mit der Front nach +x zeigen; ist ein Modell länger in z, um 90° drehen
+    if (sz.z > sz.x * 1.2) { md.g.rotation.y = PI / 2; var t = sz.x; sz.x = sz.z; sz.z = t; }
+    g.visible = false; g.matrixAutoUpdate = false;
+    vehRoot.add(g);
+    var v = VEH[kind] = { g: g, anim: typeof md.anim === 'function' ? md.anim : null, len: Math.max(1, sz.x), wid: Math.max(0.5, sz.z), ph: null, lt: 0, x: 0, z: 0, ok: false, st: { speed: 0, load: 0, on: false, phase: null } };
+    return v;
+  }
+  function clearVeh() {
+    if (vehRoot) { while (vehRoot.children.length) vehRoot.remove(vehRoot.children[0]); }
+    VEH = { truck: null, ship: null };
+  }
+  /* Haltepunkte aus Straße/Fluss und Docks berechnen (nach jedem sync, ändert sich praktisch nie) */
+  function prepVeh(dT, dS) {
+    if (!RX) return;
+    var key = (dT ? dT.id + ',' + dT.x + ',' + dT.y : '-') + '|' + (dS ? dS.id + ',' + dS.x + ',' + dS.y : '-');
+    if (RX.vk === key) return;
+    RX.vk = key; RX.tk = null; RX.sk = null;
+    if (!vehRoot) { vehRoot = new T.Group(); root.add(vehRoot); }
+    if (RX.road) {
+      var vp = RX.road.vpoly, L = vp.L, sE = L, s;
+      if (dT) {
+        // endet die Straße vor der Rampe (LKW-Hof), bis an die Rampe verlängern
+        var lp = vp.p[vp.p.length - 1], pp2 = vp.p[vp.p.length - 2], ux = lp[0] - pp2[0], uz = lp[1] - pp2[1], ul = Math.sqrt(ux * ux + uz * uz) || 1;
+        ux /= ul; uz /= ul;
+        for (s = 0; s <= 8; s += 0.1) { var qx = lp[0] + ux * s, qz = lp[1] + uz * s; if (qx >= dT.x - 0.02 && qx <= dT.x + dT.w + 0.02 && qz >= dT.y - 0.02 && qz <= dT.y + dT.h + 0.02) { if (s > 0.05) { vp = mkPoly(vp.p.concat([[qx, qz]])); L = vp.L; sE = L; } break; } }
+        RX.road.vpoly = vp;
+      }
+      if (dT) for (s = 0; s <= L; s += 0.1) { polyAt(vp, s, VP); if (VP.x >= dT.x - 0.02 && VP.x <= dT.x + dT.w + 0.02 && VP.z >= dT.y - 0.02 && VP.z <= dT.y + dT.h + 0.02) { sE = s; break; } }
+      var tv = getVeh('truck'), r = 1.4, sB = Math.max(2, sE - tv.len / 2 - 0.12), sP = Math.max(1, sB - 2 * r - 1.2);
+      polyAt(vp, sB, VP); polyDir(vp, sB - 1, 1, VD);
+      RX.tk = { sB: sB, sP: sP, r: r, bx: VP.x, bz: VP.z, hx: VD.tx, hz: VD.tz, L: L };
+    }
+    if (RX.riv && dS) {
+      var rv = RX.riv, cx = dS.x + dS.w / 2, cz = dS.y + dS.h / 2, sv = getVeh('ship'), row = rv.rows[clamp(Math.floor(cz), rv.y0, rv.y1)];
+      if (row) {
+        var bxs = cx < row[0] ? row[0] + 0.3 + sv.wid / 2 : row[1] + 1 - 0.3 - sv.wid / 2;
+        var sD = polyProj(rv.poly, bxs, cz);
+        polyAt(rv.poly, sD, VP); polyDir(rv.poly, sD, 1.5, VD);
+        var lat = (bxs - VP.x) * -VD.tz + (cz - VP.z) * VD.tx;
+        RX.sk = { sD: sD, lat: lat, L: rv.poly.L };
+      }
+    }
+  }
+  function easeO(u) { return 1 - (1 - u) * (1 - u); }
+  function ease3(u) { return u * u * (3 - 2 * u); }
+  /* lokale Phasenzeit: folgt O.t (20 Hz) weich, steht bei Pause */
+  function vTime(v, O, dt) {
+    var t = +O.t || 0;
+    if (O.phase !== v.ph) { v.ph = O.phase; v.lt = t; }
+    else { v.lt += dt; if (v.lt > t + 0.06) v.lt = t + 0.06; else if (v.lt < t - 0.06) v.lt = t - 0.06; }
+    return v.lt;
+  }
+  function placeVeh(v, x, y, z, hx, hz, rev, dt, lift) {
+    var sp = 0;
+    if (v.ok && dt > 0) { var mx = x - v.x, mz = z - v.z; sp = Math.sqrt(mx * mx + mz * mz) / dt; if (rev) sp = -sp; }
+    v.x = x; v.z = z; v.ok = true;
+    v.st.speed += (sp - v.st.speed) * Math.min(1, dt * 10);
+    var a = Math.atan2(-hz, hx), g = v.g;
+    g.position.set(x, y, z); g.rotation.set(lift || 0, a, 0, 'YXZ'); g.updateMatrix();
+    g.visible = true;
+  }
+  function updTruck(dt) {
+    var O = orderOf('truck'), v = VEH.truck, K = RX && RX.tk;
+    if (!O || !K || (O.phase !== 'arrive' && O.phase !== 'load' && O.phase !== 'leave')) { if (v) { v.g.visible = false; v.ok = false; v.ph = O ? O.phase : null; } return; }
+    v = getVeh('truck');
+    var t = vTime(v, O, dt), vp = RX.road.vpoly, hx = K.hx, hz = K.hz, rx = -hz, rz = hx, lx = -rx, lz = -rz, x, z, h1, h2, rev = false, u, e;
+    if (O.phase === 'arrive') {
+      u = clamp(t / (O.dur > 0 ? O.dur : VT.truck[0]), 0, 1);
+      if (u < 0.55) {
+        e = easeO(u / 0.55);
+        var s = K.sP * e;
+        polyAt(vp, s, VP); polyDir(vp, s, 0.9, VD);
+        x = VP.x - VD.tz * 0.5; z = VP.z + VD.tx * 0.5; h1 = VD.tx; h2 = VD.tz;
+      } else {
+        polyAt(vp, K.sP, VP);
+        var px = VP.x + rx * 0.5, pz = VP.z + rz * 0.5, r = K.r;
+        if (u < 0.72) {
+          var th = ease3((u - 0.55) / 0.17) * PI / 2, c = Math.cos(th), sn = Math.sin(th);
+          x = px + lx * r - lx * r * c + hx * r * sn; z = pz + lz * r - lz * r * c + hz * r * sn;
+          h1 = hx * c + lx * sn; h2 = hz * c + lz * sn;
+        } else if (u < 0.88) {
+          var ph = ease3((u - 0.72) / 0.16) * PI / 2, c2 = Math.cos(ph), s2 = Math.sin(ph), c2x = px + hx * 2 * r + lx * r, c2z = pz + hz * 2 * r + lz * r;
+          x = c2x - hx * r * c2 - lx * r * s2; z = c2z - hz * r * c2 - lz * r * s2;
+          h1 = -hx * s2 + lx * c2; h2 = -hz * s2 + lz * c2; rev = true;
+        } else {
+          e = ease3((u - 0.88) / 0.12);
+          var ex = px + hx * 2 * r, ez = pz + hz * 2 * r;
+          x = ex + (K.bx - ex) * e; z = ez + (K.bz - ez) * e; h1 = -hx; h2 = -hz; rev = true;
+        }
+      }
+    } else if (O.phase === 'load') { x = K.bx; z = K.bz; h1 = -hx; h2 = -hz; }
+    else {
+      u = clamp(t / (O.dur > 0 ? O.dur : VT.truck[1]), 0, 1);
+      var s3 = K.sB * (1 - u * u), lat = -0.5 * smooth(0, 3, K.sB - s3);
+      polyAt(vp, s3, VP); polyDir(vp, s3, 0.9, VD);
+      x = VP.x - VD.tz * lat; z = VP.z + VD.tx * lat; h1 = -VD.tx; h2 = -VD.tz;
+      if (K.sB - s3 < 0.5) { var bl = (K.sB - s3) / 0.5; x = K.bx + (x - K.bx) * bl; z = K.bz + (z - K.bz) * bl; }
+    }
+    placeVeh(v, x, inMap(x, z) ? 0.02 : 0.0, z, h1, h2, rev, dt, 0);
+    v.st.load = orderLoad(O); v.st.on = O.phase === 'load'; v.st.phase = O.phase;
+    if (v.anim) { try { v.anim(dt, v.st); } catch (e2) { v.anim = null; } }
+  }
+  function updShip(dt) {
+    var O = orderOf('ship'), v = VEH.ship, K = RX && RX.sk;
+    if (!O || !K || (O.phase !== 'arrive' && O.phase !== 'load' && O.phase !== 'leave')) { if (v) { v.g.visible = false; v.ok = false; v.ph = O ? O.phase : null; } return; }
+    v = getVeh('ship');
+    var t = vTime(v, O, dt), pl = RX.riv.poly, s, lat, u;
+    if (O.phase === 'arrive') { u = clamp(t / (O.dur > 0 ? O.dur : VT.ship[0]), 0, 1); s = K.sD * (1 - Math.pow(1 - u, 3)); lat = K.lat * ease3(clamp((u - 0.55) / 0.45, 0, 1)); }
+    else if (O.phase === 'load') { s = K.sD; lat = K.lat; }
+    else { u = clamp(t / (O.dur > 0 ? O.dur : VT.ship[1]), 0, 1); s = K.sD + (K.L - K.sD) * u * u * u; lat = K.lat * (1 - ease3(clamp(u / 0.4, 0, 1))); }
+    polyAt(pl, s, VP); polyDir(pl, s, 2, VD);
+    var x = VP.x - VD.tz * lat, z = VP.z + VD.tx * lat, bob = Math.sin(now * 1.3) * 0.025;
+    placeVeh(v, x, WL + bob, z, VD.tx, VD.tz, false, dt, Math.sin(now * 0.9) * 0.012);
+    v.st.load = orderLoad(O); v.st.on = O.phase === 'load'; v.st.phase = O.phase;
+    if (v.anim) { try { v.anim(dt, v.st); } catch (e2) { v.anim = null; } }
+  }
+  function updVehicles(dt) {
+    if (!RX || !world.orders || !vehRoot) return;
+    updTruck(dt); updShip(dt);
   }
 
   /* ---------- Items ---------- */
@@ -1302,12 +1973,14 @@
     arrowGeo.rotateX(-PI / 2);
     arrowMat = { out: new T.MeshBasicMaterial({ color: col(0xffb020), depthWrite: false, transparent: true, opacity: 0.95 }), in: new T.MeshBasicMaterial({ color: col(0x3fa9ff), depthWrite: false, transparent: true, opacity: 0.95 }) };
   }
-  function makeGhost(type, shape) {
+  function makeGhost(type, shape, mask) {
     var o = null;
     try {
       if (isBelt(type)) o = FFModels.belt(+type.charAt(4) || 1, shape || 'S');
+      else if (type === 'pipe') o = FFModels.pipe ? FFModels.pipe(mask || 0) : { g: fallbackPipe(mask || 0) };
       else o = FFModels.make(type);
     } catch (e) { }
+    if (!o && type === 'pipe') o = { g: fallbackPipe(mask || 0) };
     var g = o && o.g ? o.g : fallbackModel({ type: type }).g, meshes = [];
     g.traverse(function (c) { if (c.isMesh) { c.castShadow = false; c.receiveShadow = false; c.renderOrder = 5; meshes.push(c); } });
     ghostRoot.add(g);
@@ -1333,10 +2006,10 @@
     var used = {}, mi = 0, ai = 0, key, k;
     for (var i = 0; i < arr.length; i++) {
       var q = arr[i], ok = !!q.ok, r = q.r | 0;
-      key = isBelt(q.type) ? q.type + (q.shape || 'S') : q.type;
+      key = isBelt(q.type) ? q.type + (q.shape || 'S') : q.type === 'pipe' ? 'pipe' + ((q.mask | 0) & 15) : q.type;
       var pool = ghostPool[key] || (ghostPool[key] = []);
       k = used[key] || 0; used[key] = k + 1;
-      var gh = pool[k] || (pool[k] = makeGhost(q.type, q.shape));
+      var gh = pool[k] || (pool[k] = makeGhost(q.type, q.shape, (q.mask | 0) & 15));
       if (gh.ok !== ok) { var mt = gMat(ok); for (var j = 0; j < gh.meshes.length; j++) gh.meshes[j].material = mt; gh.ok = ok; }
       var fp = footprint(q.type, q.x, q.y, r);
       gh.g.visible = true;
@@ -1495,6 +2168,11 @@
       for (i = 0; i < 4; i++) spawn(2, x + (r() - 0.5), 1.4 + r() * 0.6, y + (r() - 0.5), 0, 0.8, 0, 0.5 + r() * 0.3, 0.06, '#ffffff', 0, 1);
     } else if (kind === 'milestone') {
       for (i = 0; i < 180; i++) { an = r() * PI * 2; sp = 1 + r() * 4; spawn(3, x + (r() - 0.5) * 2, 2 + r() * 2, y + (r() - 0.5) * 2, Math.cos(an) * sp, 5 + r() * 5, Math.sin(an) * sp, 2.6 + r() * 1.4, 0.2 + r() * 0.08, CONF[i % CONF.length], 5, 1.6); }
+    } else if (kind === 'order') {
+      // Auftrag erfüllt: Münzen und Scheine regnen, ein paar Funken
+      for (i = 0; i < 34; i++) { an = r() * PI * 2; sp = 0.4 + r() * 1.4; spawn(3, x + (r() - 0.5) * 2.2, 2.6 + r() * 1.8, y + (r() - 0.5) * 2.2, Math.cos(an) * sp, 1 + r() * 2.5, Math.sin(an) * sp, 1.6 + r() * 0.8, 0.17 + r() * 0.05, r() < 0.7 ? '#ffcf3a' : '#f0a81c', 7, 0.8); }
+      for (i = 0; i < 18; i++) { an = r() * PI * 2; sp = 0.6 + r() * 1.2; spawn(3, x + (r() - 0.5) * 2.6, 3 + r() * 1.5, y + (r() - 0.5) * 2.6, Math.cos(an) * sp, 0.5 + r(), Math.sin(an) * sp, 2.2 + r() * 0.8, 0.3 + r() * 0.06, r() < 0.5 ? '#5cb85c' : '#8fd18a', 1.6, 1.8); }
+      for (i = 0; i < 10; i++) spawn(2, x + (r() - 0.5) * 1.5, 1.5 + r(), y + (r() - 0.5) * 1.5, (r() - 0.5) * 2, 2 + r() * 2, (r() - 0.5) * 2, 0.6 + r() * 0.4, 0.07, '#ffffff', 2, 1);
     } else if (kind === 'nopower') {
       var fl = flashes[0];
       for (i = 1; i < flashes.length; i++) if (flashes[i].t > fl.t) fl = flashes[i];
@@ -1661,16 +2339,18 @@
       updCam(dt);
       if (world.ver !== lastVer) sync();
       animate(dt);
+      updVehicles(dt);
       fillItems(dt);
       glitter(dt);
       updLamps();
       if (waterTex) { waterTex.offset.x = (now * 0.03) % 1; waterTex.offset.y = Math.sin(now * 0.4) * 0.05; }
+      if (riverTex) { riverTex.offset.y = -((now * 0.09) % 1); riverTex.offset.x = Math.sin(now * 0.3) * 0.015; }
       if (hl.id != null && hl.box.visible) hl.box.material.opacity = 0.65 + 0.35 * Math.sin(now * 5);
     }
     updFx(dt);
     renderer.render(scene, camera);
   };
 
-  R.debug = function () { return { scene: scene, camera: camera, renderer: renderer, particles: pIm }; };
+  R.debug = function () { return { scene: scene, camera: camera, renderer: renderer, particles: pIm, rr: RX, veh: VEH }; };
   window.FFRender = R;
 })();

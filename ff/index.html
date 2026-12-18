@@ -12,7 +12,7 @@
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=1">
+<link rel="stylesheet" href="style.css?v=2">
 </head>
 <body>
 <canvas id="cv"></canvas>
@@ -28,6 +28,7 @@
     <div class="chip" id="powChip" title="Strom: genutzt / verfügbar"><i class="ico"><svg viewBox="0 0 24 24"><path fill="currentColor" d="M13 2 4 14h6l-1 8 9-12h-6z"/></svg></i><span id="pow">0/0</span><small>MW</small></div>
     <button class="chip" id="areaChip" type="button" title="Gebiet wechseln"><i class="adot" id="areaDot"></i><span id="areaName">Oberfläche</span></button>
     <button class="chip" id="msChip" type="button" title="Meilensteine"><span class="msn" id="msNum">1</span><span class="mstx"><b id="msName">…</b><span class="msbar"><i id="msBar"></i></span></span></button>
+    <button class="chip hidden" id="ordChip" type="button" title="Aufträge"><span class="olbl">Aufträge</span><span class="oseg"><i class="oi"><svg viewBox="0 0 24 24"><path fill="currentColor" d="M1 7h13v10H1zM14 10h5l3 3v4h-8z"/><circle cx="5" cy="18" r="2" fill="currentColor"/><circle cx="17" cy="18" r="2" fill="currentColor"/></svg></i><span class="obar"><i id="oTb"></i></span></span><span class="oseg"><i class="oi"><svg viewBox="0 0 24 24"><path fill="currentColor" d="M2 14h20l-3 6H5zM5 9h4v5H5zM10 9h4v5h-4zM15 6h4v8h-4z"/></svg></i><span class="obar"><i id="oSb"></i></span></span></button>
     <span class="sp"></span>
     <i class="brk"></i>
     <button class="hb" id="menuBtn" type="button" title="Menü">☰</button>
@@ -69,22 +70,27 @@
   <a class="wide link" href="/">‹ Zurück zu Arcadia</a>
   <p class="note" id="mStats"></p>
 </div></div></div>
+<div id="ordModal" class="modal hidden"><div class="box"><div class="bhead"><h2>Aufträge</h2><button class="x" type="button" data-close>✕</button></div><div class="bbody" id="ordBody"></div></div></div>
 <div id="helpModal" class="modal hidden"><div class="box"><div class="bhead"><h2>Hilfe</h2><button class="x" type="button" data-close>✕</button></div><div class="bbody">
   <p class="note"><b>Ziel:</b> Baue Erz ab, verarbeite es in Maschinen und liefere die Waren ans Hauptquartier (HQ). So schließt du Meilensteine ab und schaltest neue Gebäude frei. Überschuss wird verkauft.</p>
   <p class="note"><b>Höhlen:</b> Erz gibt es nur in den Höhlen. Fahre mit dem Aufzug hinunter, stelle Bohrer auf das Erz und bringe es per Laufband zum Aufzug. Oben kommt es am Höhleneingang wieder heraus.</p>
   <p class="note"><b>Bänder:</b> Ziehe vom Start- zum Zielfeld. Gebäude haben hinten Eingänge und vorn den Ausgang (Pfeile am Modell). Mit <b>Drehen</b> änderst du die Richtung.</p>
   <p class="note"><b>Strom:</b> Maschinen brauchen Strom vom HQ oder einem Kraftwerk. Strommasten verlängern das Netz, der Aufzug leitet Strom in die Höhle.</p>
+  <p class="note"><b>Band-Upgrade:</b> Band antippen und „Auf Stufe II/III“ wählen – oder mit Band II/III einfach über vorhandene Bänder ziehen. Die Teile bleiben liegen.</p>
+  <p class="note"><b>Filter:</b> Antippen und ein Teil wählen. Dieses Teil geht nur nach vorn, alles andere nach links und rechts.</p>
+  <p class="note"><b>Flüssigkeiten:</b> Brunnen- und Ölpumpen gehen überall auf Gras an der Oberfläche. Rohre ziehst du wie Bänder, sie verbinden sich von selbst. Ein Rohrnetz führt nur eine Flüssigkeit; Tanks puffern.</p>
+  <p class="note"><b>Aufträge:</b> Ein LKW kommt über die Landstraße zur Laderampe, später legen Schiffe am Hafenkran an. Liefere die gewünschten Waren per Band hin – das bringt viel mehr Geld als der Verkauf. Oben auf „Aufträge“ tippen für Details.</p>
   <h3>PC</h3>
-  <p class="note">Linke Maus: bauen/auswählen · Rechte oder mittlere Maus ziehen: Karte schieben · Rad: Zoom · Q/E: Kamera drehen · WASD/Pfeile: schieben · R: drehen · X: abreißen · Esc: abbrechen · 1–5: Bau-Kategorien</p>
+  <p class="note">Linke Maus: bauen/auswählen · Rechte oder mittlere Maus ziehen: Karte schieben · Rad: Zoom · Q/E: Kamera drehen · WASD/Pfeile: schieben · R: drehen · X: abreißen · Esc: abbrechen · 1–6: Bau-Kategorien</p>
   <h3>Handy</h3>
   <p class="note">Ein Finger: Karte schieben bzw. Bauvorschau bewegen, dann „Bauen ✓“ · Zwei Finger: zoomen und drehen</p>
 </div></div></div>
 <div id="dlg" class="modal hidden"><div class="box"><div class="bbody" id="dlgBody"></div></div></div>
 
 <script src="/vendor/three.min.js"></script>
-<script src="sim.js?v=2"></script>
-<script src="models.js?v=2"></script>
-<script src="render.js?v=3"></script>
-<script src="main.js?v=4"></script>
+<script src="sim.js?v=3"></script>
+<script src="models.js?v=3"></script>
+<script src="render.js?v=4"></script>
+<script src="main.js?v=5"></script>
 </body>
 </html>

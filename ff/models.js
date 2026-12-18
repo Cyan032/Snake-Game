@@ -28,8 +28,14 @@
     ['rotor', 'Rotor', '#c9a43c', 70, 'rotor'],
     ['motor', 'Motor', '#3a8a5a', 260, 'motor'],
     ['wheat', 'Weizen', '#e2c25a', 2, 'crop'],
-    ['biofuel', 'Bio-Brikett', '#7a9a3a', 6, 'block']
-  ].forEach(function (a) { ITEMS[a[0]] = { id: a[0], name: a[1], color: a[2], price: a[3], shape: a[4] }; });
+    ['biofuel', 'Bio-Brikett', '#7a9a3a', 6, 'block'],
+    ['plastic', 'Kunststoff', '#e8e4d8', 10, 'plate'],
+    ['rubber', 'Gummi', '#3b3b3b', 8, 'block'],
+    ['fuel', 'Treibstoff', '#c23b22', 12, 'canister'],
+    ['circuit', 'Platine', '#2f7d4a', 90, 'circuit'],
+    ['water', 'Wasser', '#3a8fd6', 0, 'fluid', true],
+    ['oil', 'Rohöl', '#2a2320', 0, 'fluid', true]
+  ].forEach(function (a) { ITEMS[a[0]] = { id: a[0], name: a[1], color: a[2], price: a[3], shape: a[4] }; if (a[5]) ITEMS[a[0]].fluid = true; });
   var ORE_ID = [null, 'ore_iron', 'ore_copper', 'coal', 'limestone'];
 
   // Grundflächen und Ports (lokal bei r = 0) laut Vertrag
@@ -49,8 +55,25 @@
     sell: { len: 3, wid: 3, ins: [[0, 1, 2], [1, 0, 3], [1, 2, 1]], outs: [] },
     farm: { len: 3, wid: 3, ins: [], outs: [[2, 1, 0]] },
     lift_top: { len: 3, wid: 3, ins: [], outs: [[2, 1, 0]] },
-    lift_down: { len: 3, wid: 3, ins: [[0, 1, 2], [1, 0, 3], [1, 2, 1], [2, 1, 0]], outs: [] }
+    lift_down: { len: 3, wid: 3, ins: [[0, 1, 2], [1, 0, 3], [1, 2, 1], [2, 1, 0]], outs: [] },
+    // Nachtrag 3: Flüssigkeiten (fins/fouts), Filter, Aufträge
+    water_pump: { len: 2, wid: 2, ins: [], outs: [], fins: [], fouts: [[1, 0, 0]] },
+    oil_pump: { len: 2, wid: 2, ins: [], outs: [], fins: [], fouts: [[1, 0, 0]] },
+    tank: { len: 2, wid: 2, ins: [], outs: [], fins: [[0, 0, 2], [0, 1, 2], [1, 0, 0], [1, 1, 0], [0, 0, 3], [1, 0, 3], [0, 1, 1], [1, 1, 1]], fouts: [[0, 0, 2], [0, 1, 2], [1, 0, 0], [1, 1, 0], [0, 0, 3], [1, 0, 3], [0, 1, 1], [1, 1, 1]] },
+    refinery: { len: 3, wid: 3, ins: [], outs: [[2, 1, 0]], fins: [[0, 1, 2]], fouts: [] },
+    mixer: { len: 3, wid: 3, ins: [[0, 1, 2]], outs: [[2, 1, 0]], fins: [[1, 0, 3]], fouts: [] },
+    filter: { len: 1, wid: 1, ins: [[0, 0, 2]], outs: [[0, 0, 0], [0, 0, 3], [0, 0, 1]] },
+    dock_truck: { len: 3, wid: 3, ins: [[1, 0, 3], [1, 2, 1], [2, 1, 0]], outs: [] },
+    dock_ship: { len: 3, wid: 5, ins: [[0, 0, 2], [0, 2, 2], [0, 4, 2], [0, 0, 3], [0, 4, 1]], outs: [] }
   };
+  // Neue Typen: Ports bevorzugt aus FFSim.BUILD (falls geladen), sonst DEF
+  var NEWT = { water_pump: 1, oil_pump: 1, tank: 1, refinery: 1, mixer: 1, filter: 1, dock_truck: 1, dock_ship: 1 };
+  function pdef(type) {
+    var d = DEF[type], S = NEWT[type] && window.FFSim && window.FFSim.BUILD && window.FFSim.BUILD[type];
+    if (!S) return d;
+    var fio = Array.isArray(S.fios) ? S.fios : (Array.isArray(S.fio) ? S.fio : []);
+    return { len: S.len || d.len, wid: S.wid || d.wid, ins: S.ins || [], outs: S.outs || [], fins: (S.fins || []).concat(fio), fouts: (S.fouts || []).concat(fio) };
+  }
 
   // Menü-Farben (Akzent); im Modell nur klein (Schild, Streifen)
   var ICON = {
@@ -59,7 +82,9 @@
     drill1: '#e2892f', drill2: '#e2892f', drill: '#e2892f',
     smelter: '#d4563a', press: '#3f7fbf', assembler: '#8a5cc7',
     plant: '#e3b341', pole: '#d9b45a', hq: '#2f9e8f', sell: '#3fae4f',
-    farm: '#8bb33a', lift_top: '#c98b3a', lift_down: '#c98b3a'
+    farm: '#8bb33a', lift_top: '#c98b3a', lift_down: '#c98b3a',
+    water_pump: '#3a8fd6', oil_pump: '#8a6a4a', pipe: '#8b939a', tank: '#6f8fa8', refinery: '#c2562e',
+    mixer: '#9a8f7a', filter: '#4fb0b8', dock_truck: '#d08a2a', dock_ship: '#2f6fa0'
   };
 
   // Palette (sRGB)
@@ -250,6 +275,13 @@
     o = Object.assign({ round: true, cls: 'm', seg: 8 }, o || {});
     for (var i = 0; i < pts.length - 1; i++) this.beam(col, pts[i], pts[i + 1], r * 2, o);
     for (i = 1; i < pts.length - 1; i++) this.put(gSphere(8, 6), col, pts[i][0], pts[i][1], pts[i][2], r, r, r, { cls: o.cls });
+    return this;
+  };
+  // Rohr mit echtem Radius r (Kugel-Gelenke gleich dick)
+  Kit.prototype.tube = function (col, pts, r, o) {
+    o = Object.assign({ round: true, cls: 'm', seg: 12 }, o || {});
+    for (var i = 0; i < pts.length - 1; i++) this.beam(col, pts[i], pts[i + 1], r, o);
+    for (i = 1; i < pts.length - 1; i++) this.put(gSphere(10, 6), col, pts[i][0], pts[i][1], pts[i][2], r, r, r, { cls: o.cls });
     return this;
   };
   // Flansch: Ring mit Schrauben, Achse ax
@@ -447,10 +479,37 @@
     k.put(gArrow(), out ? C.outA : C.inA, -D / 2 - 0.02, 0.583, 0, al, 1, al * 0.75, { ry: out ? 0 : PI, cls: 'b' });
     k.reset();
   }
-  function docks(k, type, depth, s) {
-    var d = DEF[type];
-    d.ins.forEach(function (p) { dock(k, d, p, 'in', depth, s); });
-    d.outs.forEach(function (p) { dock(k, d, p, 'out', depth, s); });
+  function docks(k, type, depth, s, fdepth) {
+    var d = pdef(type), seen = {}, order = [];
+    (d.ins || []).forEach(function (p) { dock(k, d, p, 'in', depth, s); });
+    (d.outs || []).forEach(function (p) { dock(k, d, p, 'out', depth, s); });
+    (d.fouts || []).forEach(function (p) { var q = p.join(','); if (!seen[q]) order.push(q); seen[q] = 'fout'; });
+    (d.fins || []).forEach(function (p) { var q = p.join(','); if (!seen[q]) { order.push(q); seen[q] = 'fin'; } else if (seen[q] === 'fout') seen[q] = 'fio'; });
+    order.forEach(function (q) { fport(k, d, q.split(',').map(Number), seen[q], fdepth || depth); });
+  }
+  // ---------- Flüssigkeiten: Rohrmaße, Flansch-Anschlüsse ----------
+  var PY = 0.45, PR = 0.1, PFR = 0.165, PCOL = '#a4acb3', PCOLD = '#646a70';
+  var FLUID = { water: '#3a8fd6', oil: '#2a2320' };
+  // Rohrstütze: Betonsockel, Stahlstiel, Sattel und Schelle (Rohr entlang lokal x bzw. z)
+  function pipeSupport(k, x, z, alongZ, one) {
+    var cc = one ? 'm' : 'c';
+    k.box(C.concD, x, 0, z, 0.2, 0.06, 0.2, { cls: cc });
+    k.box(C.castD, x, 0.06, z, 0.045, PY - PR - 0.09, 0.045, { cls: 'm' });
+    k.box(C.castD, x, PY - PR - 0.035, z, alongZ ? 0.26 : 0.06, 0.03, alongZ ? 0.06 : 0.26, { cls: 'm' });
+    k.put(gTorus(0.12, 4, 12, PI), C.castD, x, PY, z, PR + 0.012, PR + 0.012, PR + 0.012, { ry: alongZ ? 0 : HP, cls: 'm' });
+    if (alongZ) { k.bolt(x - 0.115, PY - PR - 0.005, z, '+y', 0.011); k.bolt(x + 0.115, PY - PR - 0.005, z, '+y', 0.011); }
+    else { k.bolt(x, PY - PR - 0.005, z - 0.115, '+y', 0.011); k.bolt(x, PY - PR - 0.005, z + 0.115, '+y', 0.011); }
+  }
+  // Flüssigkeits-Anschluss: Rohrstutzen bis zur Kante, Flansch mit Schrauben, Farbring (blau = rein, orange = raus)
+  function fport(k, d, p, kind, depth) {
+    var pp = portPos(d, p), x0 = -depth, x1 = -0.03;
+    k.at(pp.x, pp.z, pp.ry);
+    k.cylX(PCOL, (x0 + x1) / 2, PY, 0, PR, x1 - x0, 14, { cls: 'm' });
+    k.flange(PCOLD, -0.016, PY, 0, PFR, '+x', 6);
+    if (kind === 'fio') { k.cylX(C.inA, -0.09, PY, 0, PR + 0.006, 0.035, 14, { cls: 'b' }); k.cylX(C.outA, -0.13, PY, 0, PR + 0.006, 0.035, 14, { cls: 'b' }); }
+    else k.cylX(kind === 'fin' ? C.inA : C.outA, -0.1, PY, 0, PR + 0.006, 0.05, 14, { cls: 'b' });
+    if (depth > 0.28) pipeSupport(k, -depth * 0.6, 0, false);
+    k.reset();
   }
   // kleines Akzent-Schild (einzige bunte Fläche), Fläche zeigt nach ax
   function sign(k, acc, x, y, z, w, h, ax) {
@@ -1282,7 +1341,7 @@
   };
 
   // Splitter / Zusammenführer: flaches Stahlgehäuse mit Drehscheibe
-  function junction(type) {
+  function junction(type, extra) {
     return {
       build: function () {
         var acc = ICON[type], k = new Kit(), d = DEF[type], i;
@@ -1303,6 +1362,7 @@
         d.ins.forEach(function (p) { k.at(0, 0, -p[2] * HP); k.put(gArrow(), C.inA, 0.36, 0.214, 0, 0.14, 1, 0.12, { ry: PI, cls: 'b' }); k.reset(); });
         d.outs.forEach(function (p) { k.at(0, 0, -p[2] * HP); k.put(gArrow(), C.outA, 0.36, 0.214, 0, 0.14, 1, 0.12, { cls: 'b' }); k.reset(); });
         k.box(acc, -0.47, 0.06, 0.3, 0.006, 0.06, 0.1, { cls: 'b' });
+        if (extra) extra(k);
         var t = new Kit();
         t.cyl(C.steel, 0, 0, 0, 0.25, 0.018, 20, { cls: 'm' });
         for (i = 0; i < 3; i++) t.box(C.castD, 0.12 * Math.cos(i * PI * 2 / 3), 0.018, 0.12 * Math.sin(i * PI * 2 / 3), 0.22, 0.03, 0.03, { ry: -i * PI * 2 / 3, cls: 'm' });
@@ -1655,6 +1715,755 @@
     }
   };
 
+  // =====================================================================
+  // Nachtrag 3: Flüssigkeiten, Filter, Aufträge
+  // =====================================================================
+  var _fm = {};
+  function fluidMat(fl) {
+    var key = fl || 'none';
+    if (_fm[key]) return _fm[key];
+    var m;
+    if (fl === 'oil') m = new T.MeshStandardMaterial({ color: lin('#3a2c22'), emissive: lin('#20150e'), roughness: 0.15, metalness: 0.3 });
+    else if (fl === 'water') m = new T.MeshStandardMaterial({ color: lin('#4a9be0'), emissive: lin('#1d5c95'), roughness: 0.2, metalness: 0.1 });
+    else m = new T.MeshStandardMaterial({ color: lin('#55595d'), roughness: 0.6 });
+    return (_fm[key] = m);
+  }
+  // Farbe eines Items als Material (Filter-Schild)
+  var _im = {};
+  function tagMat(id) {
+    var key = id && ITEMS[id] ? id : '-';
+    if (_im[key]) return _im[key];
+    var col = key === '-' ? '#4b5055' : ITEMS[key].color;
+    if (key === 'coal') col = '#3a3a42';
+    return (_im[key] = new T.MeshStandardMaterial({ color: lin(col), emissive: lin(col).clone().multiplyScalar(key === '-' ? 0 : 0.35), roughness: 0.45, metalness: 0.1 }));
+  }
+  // Container (1 × 0.42 × 0.42, entlang x), Unterseite bei y
+  function contK(k, col, x, y, z, L, cls, w, h) {
+    w = w || 0.4; h = h || 0.4;
+    L = L || 0.98;
+    var i, n = Math.max(4, Math.round(L / 0.075)), dk = shade(col, 0.78), o = { cls: cls || 'p' };
+    k.box(col, x, y, z, L, h, w, o);
+    for (i = 1; i < n; i++) {
+      k.box(dk, x - L / 2 + i * L / n, y + 0.03, z, 0.022, h - 0.06, w + 0.012, o);
+    }
+    k.box(shade(col, 0.6), x, y + h - 0.025, z, L + 0.01, 0.03, w + 0.016, o);
+    k.box(shade(col, 0.6), x, y, z, L + 0.01, 0.03, w + 0.016, o);
+    k.box(shade(col, 0.6), x - L / 2, y, z, 0.03, h, w + 0.016, o);
+    k.box(shade(col, 0.6), x + L / 2, y, z, 0.03, h, w + 0.016, o);
+    for (i = -1; i <= 1; i += 2) k.box(shade(col, 0.5), x + L / 2 + 0.01, y + 0.05, z + i * 0.06, 0.012, h - 0.1, 0.014, o);
+  }
+
+  // Brunnenpumpe 2×2: Bohrturm über dem Brunnen, Kreiselpumpe mit Motor, Druckkessel, Wasserzähler
+  var WP = { wx: -0.42, wz: 0.38, H: 1.72 };
+  B.water_pump = {
+    build: function () {
+      var acc = ICON.water_pump, k = new Kit(), i, s, t, wx = WP.wx, wz = WP.wz, H = WP.H;
+      foundation(k, 2, 2); docks(k, 'water_pump', 0.4);
+      // Brunnenkopf
+      k.cyl(C.concL, wx, 0.08, wz, 0.33, 0.12, 18, { cls: 'c' });
+      k.cyl(C.castD, wx, 0.2, wz, 0.29, 0.035, 18, { cls: 'm' });
+      for (i = 0; i < 8; i++) k.bolt(wx + Math.cos(i * PI / 4 + 0.2) * 0.245, 0.235, wz + Math.sin(i * PI / 4 + 0.2) * 0.245, '+y', 0.014);
+      k.cyl(C.cast, wx, 0.235, wz, 0.085, 0.2, 12, { cls: 'm' });
+      k.flange(C.castD, wx, 0.44, wz, 0.13, '+y', 6);
+      k.cyl(C.steelD, wx, 0.455, wz, 0.05, 0.12, 10, { cls: 'm' });
+      k.haz(wx, 0.2, wz - 0.33, 0.5, 0.012, 0.06); k.haz(wx + 0.33, 0.2, wz, 0.06, 0.012, 0.5);
+      // Bohrturm: vier geneigte Eckstiele mit Verbänden
+      var b0 = 0.27, b1 = 0.07, C4 = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
+      function hw(y) { return b0 + (b1 - b0) * (y - 0.2) / (H - 0.2); }
+      C4.forEach(function (p) {
+        k.beam(C.cast, [wx + p[0] * b0, 0.2, wz + p[1] * b0], [wx + p[0] * b1, H, wz + p[1] * b1], 0.04, { cls: 'p' });
+        k.box(C.castD, wx + p[0] * b0, 0.2, wz + p[1] * b0, 0.08, 0.03, 0.08, { cls: 'm' });
+      });
+      var LV = [0.62, 1.02, 1.38];
+      LV.forEach(function (y, li) {
+        var w = hw(y);
+        for (i = 0; i < 4; i++) {
+          var a = C4[i], b = C4[(i + 1) % 4];
+          k.beam(C.castL, [wx + a[0] * w, y, wz + a[1] * w], [wx + b[0] * w, y, wz + b[1] * w], 0.022, { cls: 'p' });
+          var y0 = li ? LV[li - 1] : 0.2, w0 = hw(y0);
+          k.beam(C.castL, [wx + a[0] * w0, y0, wz + a[1] * w0], [wx + b[0] * w, y, wz + b[1] * w], 0.016, { cls: 'p' });
+        }
+      });
+      k.box(C.castD, wx, H, wz, 0.24, 0.05, 0.24, { cls: 'p' });
+      k.rivets([wx - 0.1, H + 0.025, wz + 0.122], [wx + 0.1, H + 0.025, wz + 0.122], 3, '+z');
+      for (s = -1; s <= 1; s += 2) k.box(C.cast, wx, H + 0.05, wz + s * 0.045, 0.06, 0.12, 0.018, { cls: 'p' });
+      k.cylZ(C.castD, wx, H + 0.14, wz, 0.075, 0.06, 14, { cls: 'm' });
+      beaconBase(k, wx + 0.08, H + 0.05, wz - 0.08, 0.8);
+      // Grundrahmen mit Motor und Kreiselpumpe
+      k.box(C.castD, 0.36, 0.08, 0.48, 0.86, 0.07, 0.38, { cls: 'p' });
+      k.haz(0.36, 0.08, 0.672, 0.86, 0.07, 0.008);
+      k.rivets([-0.02, 0.115, 0.668], [0.74, 0.115, 0.668], 6, '+z');
+      k.cylX(C.paintD, 0.1, 0.32, 0.48, 0.13, 0.34, 16, { cls: 'p' });
+      for (i = 0; i < 7; i++) k.cylX(C.castD, -0.03 + i * 0.045, 0.32, 0.48, 0.142, 0.012, 16, { cls: 'm' });
+      k.cylX(C.cast, -0.1, 0.32, 0.48, 0.125, 0.06, 16, { cls: 'm' });
+      k.cylX(C.dark, -0.131, 0.32, 0.48, 0.095, 0.004, 16, { cls: 'b' });
+      for (s = -1; s <= 1; s += 2) k.box(C.castD, 0.1, 0.15, 0.48 + s * 0.09, 0.26, 0.06, 0.04, { cls: 'm' });
+      k.box(C.cast, 0.12, 0.44, 0.48, 0.12, 0.07, 0.11, { cls: 'p' });
+      k.haz(0.345, 0.15, 0.48, 0.1, 0.012, 0.3);
+      k.cylX(C.cast, 0.43, 0.32, 0.48, 0.065, 0.1, 12, { cls: 'm' });
+      k.cylZ(C.paint, 0.55, 0.33, 0.48, 0.16, 0.13, 18, { cls: 'p' });
+      k.cylZ(C.castD, 0.55, 0.33, 0.48, 0.17, 0.03, 18, { cls: 'm' });
+      k.box(C.castD, 0.55, 0.15, 0.48, 0.16, 0.06, 0.18, { cls: 'm' });
+      k.cyl(C.dark, 0.55, 0.49, 0.48, 0.03, 0.02, 8, { cls: 'b' });
+      // Saugleitung vom Brunnen über den Motor, Druckleitung zum Kessel
+      k.tube(PCOL, [[wx, 0.56, wz], [wx, 0.8, wz], [0.8, 0.8, wz + 0.1], [0.8, 0.33, 0.48], [0.62, 0.33, 0.48]], 0.055);
+      k.flange(PCOLD, wx, 0.6, wz, 0.085, '+y', 5);
+      k.flange(PCOLD, 0.68, 0.33, 0.48, 0.085, '+x', 5);
+      k.tube(PCOL, [[0.55, 0.48, 0.48], [0.55, 0.66, 0.48], [0.55, 0.66, -0.42], [0.42, 0.66, -0.42]], 0.05);
+      // Wasserzähler auf der Druckleitung
+      k.box(C.cast, 0.55, 0.6, 0.06, 0.16, 0.14, 0.2, { cls: 'p' });
+      k.cyl('#f0ede4', 0.55, 0.74, 0.06, 0.06, 0.012, 16, { cls: 'b' });
+      k.cyl(acc, 0.55, 0.735, 0.06, 0.07, 0.01, 16, { cls: 'b' });
+      k.box(C.dark, 0.56, 0.752, 0.06, 0.04, 0.004, 0.006, { ry: 0.6, cls: 'b' });
+      k.flange(PCOLD, 0.55, 0.66, -0.06, 0.08, '+z', 5); k.flange(PCOLD, 0.55, 0.66, 0.18, 0.08, '+z', 5);
+      // Druckkessel
+      var vx = 0.22, vz = -0.42;
+      for (i = 0; i < 4; i++) { t = i * HP + PI / 4; k.box(C.castD, vx + Math.cos(t) * 0.15, 0.08, vz + Math.sin(t) * 0.15, 0.04, 0.26, 0.04, { cls: 'm' }); }
+      k.put(gSphere(16, 8), C.paintL, vx, 0.38, vz, 0.21, 0.12, 0.21, { cls: 'p' });
+      k.cyl(C.paintL, vx, 0.38, vz, 0.21, 0.5, 18, { cls: 'p' });
+      k.put(gSphere(16, 8), C.paintL, vx, 0.88, vz, 0.21, 0.12, 0.21, { cls: 'p' });
+      k.band(vx, 0.48, vz, 0.21, 12); k.band(vx, 0.76, vz, 0.21, 12);
+      k.box(acc, vx, 0.58, vz + 0.212, 0.2, 0.06, 0.006, { cls: 'b' });
+      k.cyl(C.castD, vx, 0.98, vz, 0.04, 0.06, 8, { cls: 'm' });
+      k.cylX('#f0ede4', vx + 0.25, 0.86, vz, 0.035, 0.012, 12, { cls: 'b' });
+      k.cylX(C.castD, vx + 0.235, 0.86, vz, 0.045, 0.02, 12, { cls: 'm' });
+      k.cylX(PCOL, 0.52, PY, -0.5, 0.075, 0.2, 12, { cls: 'm' });
+      // Schaltschrank, Kabel
+      cabinet(k, -0.66, -0.6, 0.34, 0.56, 0.3, '+x');
+      sign(k, acc, -0.482, 0.42, -0.6, 0.14, 0.08, '+x');
+      k.tube(C.rubber, [[-0.5, 0.12, -0.45], [-0.25, 0.1, 0.1], [0.05, 0.1, 0.3], [0.12, 0.44, 0.44]], 0.014, { cls: 'b' });
+      // Gestänge (bewegt) und Kupplung (dreht)
+      var rd = new Kit();
+      rd.cyl(C.chrome, 0, -0.75, 0, 0.018, 0.75, 8, { cls: 'm' });
+      rd.box(C.rail, 0, -0.02, 0, 0.16, 0.06, 0.08, { cls: 'p' });
+      rd.box(C.castD, 0, 0.04, 0, 0.05, 0.12, 0.05, { cls: 'p' });
+      rd.box(C.dark, 0, 0.16, 0, 0.008, H - 1.38, 0.008, { cls: 'b' });
+      var cp = new Kit();
+      cp.cylX(C.steelD, 0, 0, 0, 0.07, 0.06, 12, { cls: 'm' });
+      for (i = 0; i < 4; i++) cp.bolt(0.032, Math.cos(i * HP) * 0.045, Math.sin(i * HP) * 0.045, '+x', 0.011);
+      cp.box(C.rail, 0, 0, 0, 0.065, 0.02, 0.15, { c: true, cls: 'p' });
+      return { st: k.build(), rod: rd.build({ m: 'p', b: 'p' }), cpl: cp.build({ m: 'p' }) };
+    },
+    inst: function (c, g) {
+      var rod = pivot(g, c.rod, WP.wx, 1.2, WP.wz), cpl = pivot(g, c.cpl, 0.3, 0.32, 0.48);
+      var bc = beacon(g, C.lampG, WP.wx + 0.08, WP.H + 0.05, WP.wz - 0.08, 0.8);
+      var R = runner(), ph = Math.random() * PI * 2;
+      return function (dt, st) {
+        var v = R.step(dt, st);
+        rod.position.y = 1.2 + 0.13 * Math.sin(R.t * 3.2 + ph);
+        cpl.rotation.x += dt * v * 16;
+        bc(dt, v > 0.05, 'steady');
+      };
+    }
+  };
+
+  // Ölpumpe 2×2: Pferdekopfpumpe (Bock, Schwinge mit Pferdekopf, Kurbel mit Gegengewichten, Pleuel), Absperrgitter
+  var OJ = { px: -0.04, py: 1.24, z: 0.2, R: 0.64, Lr: 0.7, cx: -0.7, cy: 0.54, cr: 0.24, ry: 0.84 };
+  function gHorse() {
+    return G('horse', function () {
+      var s = new T.Shape(), R = OJ.R, a, i, n = 10, a0 = -0.5, a1 = 0.3;
+      for (i = 0; i <= n; i++) { a = a0 + (a1 - a0) * i / n; if (i) s.lineTo(Math.cos(a) * (R + 0.02), Math.sin(a) * (R + 0.02)); else s.moveTo(Math.cos(a) * (R + 0.02), Math.sin(a) * (R + 0.02)); }
+      s.lineTo(Math.cos(a1) * (R - 0.2), Math.sin(a1) * (R - 0.2) + 0.03);
+      s.lineTo(R - 0.36, 0.06); s.lineTo(R - 0.36, -0.06);
+      s.lineTo(Math.cos(a0) * (R - 0.16), Math.sin(a0) * (R - 0.16));
+      s.lineTo(Math.cos(a0) * (R + 0.02), Math.sin(a0) * (R + 0.02));
+      var g = new T.ExtrudeGeometry(s, { depth: 1, bevelEnabled: false });
+      g.translate(0, 0, -0.5);
+      return flat(g);
+    });
+  }
+  B.oil_pump = {
+    build: function () {
+      var acc = ICON.oil_pump, k = new Kit(), i, s, z = OJ.z, wx = OJ.px + OJ.R;
+      foundation(k, 2, 2); docks(k, 'oil_pump', 0.4);
+      k.box(C.concL, -0.36, 0.08, z, 1.08, 0.08, 0.72, { cls: 'c' });
+      // Bock (A-Rahmen)
+      for (s = -1; s <= 1; s += 2) {
+        k.beam(C.cast, [OJ.px - 0.32, 0.16, z + s * 0.25], [OJ.px - 0.01, OJ.py - 0.07, z + s * 0.08], 0.055, { cls: 'p' });
+        k.beam(C.cast, [OJ.px + 0.3, 0.16, z + s * 0.25], [OJ.px + 0.01, OJ.py - 0.07, z + s * 0.08], 0.055, { cls: 'p' });
+        k.beam(C.castL, [OJ.px - 0.2, 0.62, z + s * 0.19], [OJ.px + 0.19, 0.62, z + s * 0.19], 0.03, { cls: 'p' });
+        k.box(C.castD, OJ.px - 0.32, 0.16, z + s * 0.25, 0.1, 0.03, 0.1, { cls: 'm' });
+        k.box(C.castD, OJ.px + 0.3, 0.16, z + s * 0.25, 0.1, 0.03, 0.1, { cls: 'm' });
+        k.bolt(OJ.px - 0.32, 0.19, z + s * 0.25, '+y', 0.013); k.bolt(OJ.px + 0.3, 0.19, z + s * 0.25, '+y', 0.013);
+      }
+      k.box(C.castL, OJ.px, 0.62, z, 0.03, 0.03, 0.4, { c: true, cls: 'p' });
+      k.ladder(OJ.px + 0.2, z - 0.25, 0.16, 1.0, '+x', 0.1);
+      k.box(C.castD, OJ.px, OJ.py - 0.1, z, 0.13, 0.05, 0.22, { cls: 'm' });
+      k.cylZ(C.steelD, OJ.px, OJ.py, z, 0.04, 0.24, 10, { cls: 'm' });
+      // Getriebe mit Kurbelwelle
+      k.box(C.paintD, OJ.cx, 0.16, z, 0.36, OJ.cy - 0.04, 0.3, { cls: 'p' });
+      k.cylZ(C.paintD, OJ.cx, OJ.cy, z, 0.17, 0.3, 18, { cls: 'p' });
+      k.cylZ(C.castD, OJ.cx, OJ.cy, z, 0.1, 0.36, 14, { cls: 'm' });
+      k.rivets([OJ.cx - 0.15, 0.24, z + 0.152], [OJ.cx + 0.15, 0.24, z + 0.152], 4, '+z');
+      k.rivets([OJ.cx - 0.15, 0.24, z - 0.152], [OJ.cx + 0.15, 0.24, z - 0.152], 4, '-z');
+      k.cylZ(C.steelL, OJ.cx, OJ.cy, z, 0.035, 0.58, 10, { cls: 'm' });
+      // Motor mit Riemenschutz
+      k.box(C.castD, -0.52, 0.16, z - 0.42, 0.34, 0.05, 0.18, { cls: 'm' });
+      k.cylX(C.paint, -0.5, 0.31, z - 0.42, 0.09, 0.26, 14, { cls: 'p' });
+      for (i = 0; i < 5; i++) k.cylX(C.castD, -0.6 + i * 0.05, 0.31, z - 0.42, 0.1, 0.01, 14, { cls: 'm' });
+      k.box('#ffffff', -0.8, 0.2, z - 0.28, 0.08, 0.36, 0.42, { cls: 'hz' });
+      k.box(C.castD, -0.8, 0.56, z - 0.28, 0.09, 0.02, 0.43, { cls: 'm' });
+      // Bohrlochkopf (Eruptionskreuz) mit Absperrschiebern
+      k.cyl(C.concL, wx, 0.08, z, 0.2, 0.05, 14, { cls: 'c' });
+      k.cyl(C.castD, wx, 0.13, z, 0.1, 0.08, 12, { cls: 'm' });
+      k.flange(C.cast, wx, 0.22, z, 0.12, '+y', 6);
+      k.cyl(C.cast, wx, 0.22, z, 0.065, 0.26, 12, { cls: 'm' });
+      k.flange(C.cast, wx, 0.48, z, 0.1, '+y', 6);
+      k.cyl(C.steelD, wx, 0.49, z, 0.045, 0.1, 10, { cls: 'm' });
+      k.cylZ(C.cast, wx, 0.34, z + 0.1, 0.05, 0.12, 10, { cls: 'm' });
+      k.cyl(C.steelD, wx, 0.34, z + 0.14, 0.012, 0.12, 6, { cls: 'm' });
+      k.put(gTorus(0.16, 4, 12), '#8a3a2c', wx, 0.47, z + 0.14, 0.055, 0.055, 0.055, { rx: HP, cls: 'm' });
+      k.tube(PCOL, [[wx, 0.32, z - 0.05], [wx, 0.32, -0.25], [wx, PY, -0.42], [wx + 0.02, PY, -0.5]], 0.055);
+      k.flange(PCOLD, wx, 0.32, z - 0.12, 0.08, '+z', 5);
+      // Absperrgitter rundum (gelb, Warnpfosten an den Ecken), Warnschild
+      var F = 0.93;
+      k.railing([[-F, -F], [F, -F], [F, F], [-F, F], [-F, -F]], 0.08, 0.25);
+      [[-F, -F], [F, -F], [F, F], [-F, F]].forEach(function (p) { k.haz(p[0], 0.08, p[1], 0.05, 0.3, 0.05); k.box(C.castD, p[0], 0.38, p[1], 0.06, 0.02, 0.06, { cls: 'p' }); });
+      for (i = -3; i <= 3; i++) if (i) { k.box(C.dark, i * 0.26, 0.12, F, 0.006, 0.18, 0.006, { cls: 'b' }); k.box(C.dark, -F, 0.12, i * 0.26, 0.006, 0.18, 0.006, { cls: 'b' }); }
+      sign(k, acc, F + 0.016, 0.16, 0.45, 0.16, 0.1, '+x');
+      cabinet(k, -0.7, -0.66, 0.24, 0.4, 0.2, '+x');
+      // Schwinge mit Pferdekopf (lokal um den Drehpunkt)
+      var bm = new Kit();
+      bm.box(C.cast, -0.13, -0.055, 0, OJ.Lr + 0.22 + 0.32, 0.11, 0.08, { cls: 'p' });
+      bm.box(C.castD, -0.13, 0.05, 0, OJ.Lr + 0.22 + 0.32, 0.018, 0.13, { cls: 'p' });
+      bm.box(C.castD, -0.13, -0.068, 0, OJ.Lr + 0.22 + 0.32, 0.018, 0.13, { cls: 'p' });
+      bm.rivets([-OJ.Lr + 0.04, 0, 0.042], [0.3, 0, 0.042], 8, '+z');
+      bm.rivets([-OJ.Lr + 0.04, 0, -0.042], [0.3, 0, -0.042], 8, '-z');
+      bm.put(gHorse(), '#b8913a', 0, 0, 0, 1, 1, 0.16, { cls: 'p' });
+      bm.box('#ffffff', OJ.R - 0.27, -0.02, 0, 0.1, 0.08, 0.165, { c: true, cls: 'hz' });
+      bm.cylZ(C.steelD, -OJ.Lr, -0.06, 0, 0.03, 0.56, 10, { cls: 'p' });
+      bm.box(C.castD, -OJ.Lr + 0.04, -0.06, 0, 0.1, 0.06, 0.12, { c: true, cls: 'p' });
+      bm.box('#ffffff', -OJ.Lr - 0.04, -0.06, 0, 0.04, 0.08, 0.5, { c: true, cls: 'hz' });
+      // Kurbeln mit Gegengewichten (lokal um die Kurbelwelle, Zapfen bei +x)
+      var cr = new Kit();
+      for (s = -1; s <= 1; s += 2) {
+        cr.cylZ(C.castD, 0, 0, s * 0.3, 0.07, 0.05, 12, { cls: 'p' });
+        cr.box(C.castD, 0.12, 0, s * 0.3, 0.32, 0.1, 0.045, { c: true, cls: 'p' });
+        cr.box('#4e5358', 0.25, 0, s * 0.33, 0.2, 0.3, 0.07, { c: true, cls: 'p' });
+        cr.box('#3e4247', 0.25, 0, s * 0.33, 0.21, 0.04, 0.075, { c: true, cls: 'p' });
+        cr.bolt(0.2, 0.09, s * 0.367, s > 0 ? '+z' : '-z', 0.013); cr.bolt(0.3, -0.09, s * 0.367, s > 0 ? '+z' : '-z', 0.013);
+        cr.cylZ(C.steelL, OJ.cr, 0, s * 0.265, 0.025, 0.06, 8, { cls: 'p' });
+      }
+      // Pleuel (Einheitslänge nach −y, wird gestreckt)
+      var ar = new Kit();
+      for (s = -1; s <= 1; s += 2) ar.box(C.cast, 0, -0.5, s * 0.25, 0.045, 1, 0.04, { c: true, cls: 'p' });
+      // Gestänge-Traverse mit Polierstange, Seile (Einheitslänge nach oben)
+      var rd = new Kit();
+      rd.box(C.castD, 0, 0, 0, 0.06, 0.04, 0.17, { c: true, cls: 'p' });
+      rd.cyl(C.chrome, 0, -0.6, 0, 0.016, 0.6, 8, { cls: 'p' });
+      rd.box(C.steelD, 0, -0.06, 0, 0.04, 0.05, 0.04, { c: true, cls: 'p' });
+      var cb = new Kit();
+      for (s = -1; s <= 1; s += 2) cb.box(C.dark, 0, 0, s * 0.05, 0.01, 1, 0.01, { cls: 'p' });
+      return { st: k.build({ b: 'm', g: 'm' }), beam: bm.build({ m: 'p' }), crank: cr.build({ m: 'p' }), arms: ar.build(), rod: rd.build({ m: 'p' }), cab: cb.build() };
+    },
+    inst: function (c, g) {
+      var wx = OJ.px + OJ.R;
+      var beam = pivot(g, c.beam, OJ.px, OJ.py, OJ.z), crank = pivot(g, c.crank, OJ.cx, OJ.cy, OJ.z);
+      var arms = pivot(g, c.arms, 0, 0, OJ.z), rod = pivot(g, c.rod, wx, OJ.ry, OJ.z), cab = pivot(g, c.cab, wx, OJ.ry, OJ.z);
+      var R = runner(), th = Math.random() * PI * 2, sp = 0.85 + Math.random() * 0.3;
+      function pose() {
+        var phi = Math.asin(clamp(-OJ.cr * Math.sin(th) / OJ.Lr, -0.9, 0.9)), cs = Math.cos(phi), sn = Math.sin(phi);
+        beam.rotation.z = phi; crank.rotation.z = th;
+        var ex = OJ.px - OJ.Lr * cs + 0.06 * sn, ey = OJ.py - OJ.Lr * sn - 0.06 * cs;
+        var vx = OJ.cx + OJ.cr * Math.cos(th) - ex, vy = OJ.cy + OJ.cr * Math.sin(th) - ey;
+        arms.position.set(ex, ey, OJ.z); arms.rotation.z = Math.atan2(vx, -vy); arms.scale.y = Math.sqrt(vx * vx + vy * vy);
+        var y = OJ.ry + OJ.R * phi;
+        rod.position.y = y; cab.position.y = y; cab.scale.y = Math.max(0.01, OJ.py - y);
+      }
+      pose();
+      return function (dt, st) {
+        var v = R.step(dt, st);
+        th -= dt * v * 1.7 * sp;
+        if (v > 0) pose();
+      };
+    }
+  };
+
+  // Tank 2×2: genieteter Zylindertank, Kegeldach mit Geländer, Leiter, Füllstandsanzeige (st.fill, st.fluid)
+  var TK = { r: 0.76, y0: 0.14, h: 1.38, gx: 0.8, g0: 0.3, g1: 1.4 };
+  B.tank = {
+    build: function () {
+      var acc = ICON.tank, k = new Kit(), i, a, r = TK.r, top = TK.y0 + TK.h, pts = [];
+      foundation(k, 2, 2);
+      k.cyl(C.concL, 0, 0.08, 0, r + 0.1, 0.06, 28, { cls: 'c' });
+      docks(k, 'tank', 0.4, 1, 0.42);
+      k.cyl('#b3b8bc', 0, TK.y0, 0, r, TK.h, 32, { cls: 'p' });
+      k.cyl('#ffffff', 0, TK.y0, 0, r + 0.005, 0.09, 32, { cls: 'hz' });
+      [0.5, 0.95, 1.4].forEach(function (y) { k.band(0, y, 0, r, 24); });
+      for (i = 0; i < 9; i++) if (Math.abs(0.3 + i * 0.14 - 0.95) > 0.05) k.rivetRing(0, 0.3 + i * 0.14, 0, r + 0.002, 8, null, 0.015);
+      k.cyl('#a2a7ab', 0, top, 0, r + 0.02, 0.2, 32, { top: 0.22, cls: 'p' });
+      k.cyl(C.castD, 0, top - 0.03, 0, r + 0.035, 0.05, 32, { cls: 'm' });
+      k.cyl(C.cast, 0, top + 0.19, 0, 0.17, 0.05, 14, { cls: 'm' });
+      for (i = 0; i < 6; i++) k.bolt(Math.cos(i * PI / 3) * 0.13, top + 0.24, Math.sin(i * PI / 3) * 0.13, '+y', 0.012);
+      k.tube(C.steel, [[-0.35, top + 0.1, -0.3], [-0.35, top + 0.32, -0.3], [-0.3, top + 0.38, -0.3], [-0.25, top + 0.3, -0.3]], 0.03);
+      for (i = 0; i <= 10; i++) { a = -0.25 + i / 10 * (PI * 2 - 0.55); pts.push([Math.cos(a) * (r - 0.02), Math.sin(a) * (r - 0.02)]); }
+      k.railing(pts.map(function (p) { return [p[0] * 1, p[1] * 1]; }), top + 0.02, 0.24);
+      // Leiter mit Rückenschutz
+      var lz = -Math.sqrt(r * r - 0.04) - 0.06;
+      k.ladder(0.2, lz, 0.14, top + 0.28, '-z', 0.16);
+      for (i = 0; i < 5; i++) k.put(gTorus(0.06, 4, 12, PI), C.steelD, 0.2, 0.75 + i * 0.2, lz, 0.13, 0.13, 0.13, { rx: HP, ry: PI, cls: 'm' });
+      // Füllstandsanzeige vorn (+x)
+      k.box(C.castD, TK.gx + 0.005, TK.g0 - 0.06, 0, 0.04, TK.g1 - TK.g0 + 0.12, 0.13, { cls: 'p' });
+      k.box(C.dark, TK.gx + 0.026, TK.g0, 0, 0.006, TK.g1 - TK.g0, 0.08, { cls: 'b' });
+      for (i = 0; i <= 10; i++) k.box(i % 5 ? C.steelL : C.rail, TK.gx + 0.03, TK.g0 + i * (TK.g1 - TK.g0) / 10, 0.05, 0.006, 0.008, i % 5 ? 0.025 : 0.04, { cls: 'b' });
+      k.bolt(TK.gx + 0.026, TK.g0 - 0.03, 0.045, '+x', 0.01); k.bolt(TK.gx + 0.026, TK.g1 + 0.03, 0.045, '+x', 0.01);
+      sign(k, acc, 0, 1.08, r + 0.012, 0.3, 0.13, '+z');
+      return { st: k.build() };
+    },
+    inst: function (c, g) {
+      var col = mesh(gBox(), fluidMat(null), false), cur = 0, curF = null;
+      col.position.set(TK.gx + 0.03, TK.g0, 0); col.scale.set(0.008, 0.001, 0.07); col.visible = false; g.add(col);
+      return function (dt, st) {
+        var f = st && typeof st.fill === 'number' ? clamp(st.fill, 0, 1) : 0, fl = st && st.fluid ? st.fluid : null;
+        cur += (f - cur) * Math.min(1, dt * 4);
+        if (fl !== curF) { curF = fl; col.material = fluidMat(fl); }
+        col.visible = !!fl && cur > 0.004;
+        var h = Math.max(0.001, cur * (TK.g1 - TK.g0));
+        col.scale.y = h; col.position.y = TK.g0 + h / 2;
+      };
+    }
+  };
+
+  // Fackel-Flamme: äußerer Kegel orange (durchscheinend), innerer gelb; Basis bei y = 0
+  var _flG = null, _flM = null;
+  function flameGeo() {
+    if (_flG) return _flG;
+    var k = new Kit('b');
+    k.put(gIco(1), '#ff6a14', 0, 0.12, 0, 0.1, 0.14, 0.1);
+    k.put(gCone(10), '#ff8a1e', 0, 0.32, 0, 0.09, 0.42, 0.09);
+    k.put(gCone(8), '#ffd25a', 0, 0.22, 0, 0.05, 0.3, 0.05);
+    k.put(gIco(1), '#fff0b0', 0, 0.1, 0, 0.055, 0.08, 0.055);
+    return (_flG = merge(k.parts.b, 'b'));
+  }
+  function flameMat() { return _flM || (_flM = new T.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.88, depthWrite: false })); }
+
+  // Raffinerie 3×3: Röhrenofen mit Kamin, zwei Destillationskolonnen, Rohrbrücke, Fackel
+  B.refinery = {
+    build: function () {
+      var acc = ICON.refinery, k = new Kit(), i, s, y, a;
+      foundation(k, 3, 3); docks(k, 'refinery', 0.45, 1, 0.42);
+      k.rbox(C.concL, 0, 0.08, 0, 2.7, 0.05, 2.7, 0.15, { cls: 'c' });
+      // Röhrenofen hinten links
+      k.box('#6e6a66', -0.72, 0.13, -0.78, 0.74, 0.82, 0.8, { cls: 'p' });
+      k.box(C.castD, -0.72, 0.95, -0.78, 0.8, 0.05, 0.86, { cls: 'p' });
+      k.rivets([-0.345, 0.3, -1.15], [-0.345, 0.3, -0.41], 7, '+x'); k.rivets([-0.345, 0.88, -1.15], [-0.345, 0.88, -0.41], 7, '+x');
+      k.box(C.dark, -0.347, 0.2, -0.95, 0.01, 0.12, 0.16, { cls: 'b' }); k.box(C.dark, -0.347, 0.2, -0.61, 0.01, 0.12, 0.16, { cls: 'b' });
+      k.haz(-0.343, 0.13, -0.78, 0.006, 0.05, 0.78);
+      k.put(gFrustum4(0.45), C.cast, -0.72, 1.12, -0.78, 0.5, 0.3, 0.52, { cls: 'p' });
+      k.cyl('#5d5853', -0.72, 1.25, -0.78, 0.11, 1.35, 14, { cls: 'p' });
+      [1.65, 2.15].forEach(function (yy) { k.band(-0.72, yy, -0.78, 0.11, 8); });
+      k.cyl(C.dark, -0.72, 2.58, -0.78, 0.125, 0.04, 14, { cls: 'm' });
+      sign(k, acc, -0.343, 0.55, -0.78, 0.22, 0.1, '+x');
+      // Kolonne A (hoch)
+      var ax = 0.25, az = -0.62, ar = 0.25, ah = 2.95;
+      k.cyl(C.castD, ax, 0.13, az, ar + 0.03, 0.25, 18, { cls: 'm' });
+      k.cyl('#bcc0c3', ax, 0.38, az, ar, ah - 0.38, 20, { cls: 'p' });
+      k.put(gSphere(16, 8), '#bcc0c3', ax, ah, az, ar, 0.16, ar, { cls: 'p' });
+      [0.8, 1.6, 2.4].forEach(function (yy) { k.band(ax, yy, az, ar, 14); });
+      [1.25, 2.1, ah - 0.05].forEach(function (yy) {
+        k.cyl(C.castD, ax, yy, az, ar + 0.16, 0.03, 18, { cls: 'm' });
+        var pts = []; for (i = 0; i <= 7; i++) { a = 0.6 + i / 7 * PI * 1.6; pts.push([ax + Math.cos(a) * (ar + 0.14), az + Math.sin(a) * (ar + 0.14)]); }
+        k.railing(pts, yy + 0.03, 0.22);
+      });
+      k.ladder(ax + ar + 0.07, az, 0.13, ah, '+x', 0.14);
+      k.tube(C.steel, [[ax, ah + 0.14, az], [ax, ah + 0.3, az], [ax - 0.4, ah + 0.3, az], [ax - 0.4, 1.3, az + 0.6]], 0.045);
+      beaconBase(k, ax, ah + 0.14, az + 0.0, 0.7);
+      // Kolonne B (niedriger)
+      var bx = 0.55, bz = 0.74, br = 0.19, bh = 2.15;
+      k.cyl(C.castD, bx, 0.13, bz, br + 0.03, 0.22, 16, { cls: 'm' });
+      k.cyl('#c4c7ca', bx, 0.35, bz, br, bh - 0.35, 18, { cls: 'p' });
+      k.put(gSphere(14, 7), '#c4c7ca', bx, bh, bz, br, 0.12, br, { cls: 'p' });
+      [0.7, 1.4].forEach(function (yy) { k.band(bx, yy, bz, br, 12); });
+      k.cyl(C.castD, bx, 1.5, bz, br + 0.13, 0.03, 16, { cls: 'm' });
+      k.ladder(bx, bz + br + 0.06, 0.13, 1.5, '+z', 0.13);
+      // Rohrbrücke entlang z
+      var rx = -0.32;
+      [-0.2, 0.75].forEach(function (zz) {
+        for (s = -1; s <= 1; s += 2) k.box(C.cast, rx + s * 0.22, 0.13, zz, 0.06, 1.05, 0.06, { cls: 'p' });
+        k.box(C.castD, rx, 1.18, zz, 0.56, 0.06, 0.08, { cls: 'p' });
+        k.box(C.castD, rx, 0.7, zz, 0.5, 0.04, 0.05, { cls: 'p' });
+        k.haz(rx - 0.22, 0.13, zz, 0.065, 0.25, 0.065); k.haz(rx + 0.22, 0.13, zz, 0.065, 0.25, 0.065);
+      });
+      k.cylZ(C.steel, rx - 0.14, 1.3, 0.35, 0.05, 1.5, 12, { cls: 'm' });
+      k.cylZ(C.paintD, rx, 1.3, 0.35, 0.06, 1.5, 12, { cls: 'm' });
+      k.cylZ('#d8d3c6', rx + 0.15, 1.31, 0.35, 0.07, 1.5, 12, { cls: 'm' });
+      for (i = 0; i < 3; i++) k.cylZ(C.castD, rx + 0.15, 1.31, -0.2 + i * 0.55, 0.075, 0.03, 12, { cls: 'm' });
+      // Zulauf vom Anschluss hinten in den Ofen, Leitungen Ofen → Kolonnen
+      k.tube(PCOL, [[-1.08, PY, 0], [-0.9, PY, 0], [-0.9, PY, -0.36]], 0.07);
+      k.flange(PCOLD, -0.9, PY, -0.3, 0.11, '+z', 6);
+      k.tube(C.steel, [[-0.34, 0.75, -0.6], [-0.1, 0.75, -0.6], [-0.02, 0.75, -0.62]], 0.055);
+      k.tube(C.paintD, [[-0.32, 1.3, 0.7], [-0.32, 1.3, 0.9], [0.3, 1.3, 0.9], [0.38, 1.3, 0.85]], 0.05);
+      k.tube(C.steel, [[-0.17, 1.3, 1.1], [0.0, 1.3, 1.25], [0.0, 0.5, 1.25], [0.0, 0.3, 1.25]], 0.04);
+      // Behälter (liegend) hinten rechts
+      for (s = -1; s <= 1; s += 2) k.box(C.castD, -0.95 + s * 0.22, 0.13, 0.9, 0.06, 0.18, 0.3, { cls: 'm' });
+      k.cylX(C.paintL, -0.95, 0.42, 0.9, 0.17, 0.62, 16, { cls: 'p' });
+      k.put(gSphere(12, 6), C.paintL, -0.64, 0.42, 0.9, 0.08, 0.17, 0.17, { cls: 'p' });
+      k.put(gSphere(12, 6), C.paintL, -1.26, 0.42, 0.9, 0.08, 0.17, 0.17, { cls: 'p' });
+      // Abfüllung vor dem Ausgang
+      k.box(C.paint, 0.82, 0.13, 0, 0.36, 0.46, 0.56, { cls: 'p' });
+      k.box(C.castD, 0.82, 0.59, 0, 0.4, 0.04, 0.6, { cls: 'p' });
+      k.haz(0.82, 0.13, 0.285, 0.36, 0.06, 0.008); k.haz(0.82, 0.13, -0.285, 0.36, 0.06, 0.008);
+      k.tube(C.steel, [[0.48, 0.5, -0.62], [0.82, 0.5, -0.62], [0.82, 0.63, -0.3], [0.82, 0.63, -0.1]], 0.035);
+      // Fackel vorn rechts (bei −z)
+      var fx = 1.18, fz = -1.15, fh = 3.35;
+      k.cyl(C.concD, fx, 0.13, fz, 0.13, 0.08, 10, { cls: 'c' });
+      k.cyl(C.cast, fx, 0.21, fz, 0.05, fh - 0.21, 10, { cls: 'm' });
+      k.cyl(C.castD, fx, fh, fz, 0.075, 0.12, 10, { cls: 'm' });
+      k.cyl('#ffffff', fx, fh - 0.25, fz, 0.056, 0.2, 10, { cls: 'hz' });
+      k.cyl(C.castD, fx, 2.2, fz, 0.16, 0.025, 12, { cls: 'm' });
+      [[-0.32, 0.05], [0.0, 0.3], [0.25, -0.2]].forEach(function (p) { k.beam(C.dark, [fx, 2.6, fz], [fx + p[0], 0.13, fz + p[1]], 0.008, { round: true, seg: 4, cls: 'b' }); });
+      cabinet(k, 1.12, 1.05, 0.34, 0.52, 0.32, '+x', 0.13);
+      return { st: k.build(), glow: glowGeo([[-0.342, 0.21, -0.95, 0.004, 0.1, 0.13], [-0.342, 0.21, -0.61, 0.004, 0.1, 0.13]]) };
+    },
+    inst: function (c, g) {
+      var glow = mesh(c.glow, glowMat('#ff6a10', 0), false); g.add(glow);
+      var fl = new T.Mesh(flameGeo(), flameMat()); fl.position.set(1.18, 3.47, -1.15); g.add(fl);
+      var bc = beacon(g, C.lampR, 0.25, 2.95 + 0.14, -0.62, 0.7);
+      var slot = outSlot(g, 1.4, 0.22, 0), R = runner();
+      return function (dt, st) {
+        var v = R.step(dt, st), f = 0.75 + 0.25 * Math.sin(R.t * 17) * Math.sin(R.t * 5.3);
+        glow.material = glowMat('#ff6a10', 0.15 + 0.85 * v);
+        fl.visible = v > 0.03;
+        var s = v * f;
+        fl.scale.set(1.1 + 0.4 * s, 0.25 + 1.35 * s, 1.1 + 0.4 * s);
+        fl.rotation.z = 0.12 * Math.sin(R.t * 2.3); fl.rotation.x = 0.08 * Math.sin(R.t * 3.1);
+        bc(dt, true, 'blink');
+        slot(st && st.outItem);
+      };
+    }
+  };
+
+  // Mischanlage 3×3: Silo, Zuführband mit Trichter, drehende Mischtrommel, Wasserleitung vom Anschluss links
+  var MX = { x: 0.05, y: 1.0, tilt: -0.18 };
+  B.mixer = {
+    build: function () {
+      var acc = ICON.mixer, k = new Kit(), i, s, t;
+      foundation(k, 3, 3); docks(k, 'mixer', 0.45, 1, 0.42);
+      k.rbox(C.concL, 0, 0.08, 0, 2.6, 0.05, 2.4, 0.15, { cls: 'c' });
+      // Trommelbock: zwei Rahmen mit Laufrollen
+      [[-0.22, 0.62], [0.33, 0.52]].forEach(function (p) {
+        for (s = -1; s <= 1; s += 2) {
+          k.beam(C.cast, [p[0] - 0.12, 0.13, s * 0.46], [p[0], p[1] - 0.04, s * 0.3], 0.06, { cls: 'p' });
+          k.beam(C.cast, [p[0] + 0.12, 0.13, s * 0.46], [p[0], p[1] - 0.04, s * 0.3], 0.06, { cls: 'p' });
+          k.box(C.castD, p[0], 0.13, s * 0.46, 0.34, 0.04, 0.12, { cls: 'm' });
+          k.cylX(C.dark, p[0], p[1], s * 0.26, 0.06, 0.08, 12, { cls: 'm' });
+        }
+        k.box(C.castD, p[0], 0.4, 0, 0.05, 0.05, 0.85, { c: true, cls: 'p' });
+      });
+      // Antrieb mit Kettenschutz
+      k.box(C.paintD, 0.62, 0.13, -0.48, 0.3, 0.3, 0.26, { cls: 'p' });
+      k.cylX(C.paint, 0.62, 0.32, -0.48, 0.09, 0.3, 12, { cls: 'p' });
+      k.box('#ffffff', 0.48, 0.2, -0.36, 0.06, 0.5, 0.14, { cls: 'hz' });
+      // Silo hinten rechts (+z)
+      var sx = -0.8, sz = 0.82, sr = 0.36;
+      for (i = 0; i < 4; i++) { t = i * HP + PI / 4; k.box(C.cast, sx + Math.cos(t) * 0.28, 0.13, sz + Math.sin(t) * 0.28, 0.05, 0.92, 0.05, { cls: 'p' }); }
+      k.beam(C.castL, [sx - 0.2, 0.3, sz - 0.2], [sx + 0.2, 0.9, sz - 0.2], 0.025, { cls: 'p' });
+      k.beam(C.castL, [sx + 0.2, 0.3, sz - 0.2], [sx - 0.2, 0.9, sz - 0.2], 0.025, { cls: 'p' });
+      k.cyl(C.paint, sx, 0.62, sz, 0.08, 0.42, 18, { top: 4.5, cls: 'p' });
+      k.cyl(C.castD, sx, 0.45, sz, 0.07, 0.17, 10, { cls: 'm' });
+      k.cyl(C.paintL, sx, 1.04, sz, sr, 1.25, 20, { cls: 'p' });
+      [1.3, 1.75, 2.15].forEach(function (yy) { k.band(sx, yy, sz, sr, 14); });
+      k.cyl(C.castD, sx, 2.29, sz, sr + 0.02, 0.14, 20, { top: 0.35, cls: 'p' });
+      k.railing([[sx - 0.3, sz - 0.2], [sx + 0.3, sz - 0.2], [sx + 0.3, sz + 0.2]], 2.3, 0.2);
+      k.ladder(sx + sr + 0.06, sz, 0.13, 2.35, '+x', 0.13);
+      sign(k, acc, sx + 0.12, 1.45, sz - Math.sqrt(sr * sr - 0.0144) - 0.008, 0.18, 0.1, '-z');
+      beaconBase(k, sx - 0.12, 2.36, sz + 0.1, 0.8);
+      // Förderschnecke Silo → Trichter, Zuführband vom Eingang
+      k.beam(C.cast, [sx + 0.05, 0.42, sz - 0.1], [-0.7, 1.4, 0.18], 0.07, { round: true, seg: 10, cls: 'm' });
+      k.box(C.castD, sx + 0.05, 0.32, sz - 0.1, 0.12, 0.12, 0.12, { cls: 'm' });
+      k.beam(C.castD, [-1.12, 0.6, 0], [-0.86, 1.5, 0], 0.08, { tz: 0.22, cls: 'p' });
+      k.beam(C.rubber, [-1.12, 0.66, 0], [-0.86, 1.56, 0], 0.02, { tz: 0.17, cls: 'b' });
+      for (s = -1; s <= 1; s += 2) k.beam(C.rail, [-1.12, 0.74, s * 0.11], [-0.86, 1.64, s * 0.11], 0.018, { cls: 'p' });
+      k.box(C.cast, -1.0, 0.13, 0, 0.05, 0.85, 0.05, { cls: 'p' });
+      hopper(k, -0.7, 0.02, 1.62, 0.38, 0.14, 0.34);
+      // Wasser: Anschluss links (−z) hoch zum Trichter
+      k.tube(PCOL, [[0, PY, -1.08], [0, PY, -0.85], [0, 1.72, -0.85], [-0.62, 1.72, -0.85], [-0.62, 1.72, -0.15]], 0.06);
+      k.flange(PCOLD, 0, 1.0, -0.85, 0.1, '+y', 6);
+      k.put(gTorus(0.16, 4, 12), '#3f6f9a', 0.1, 1.2, -0.85, 0.07, 0.07, 0.07, { rz: HP, cls: 'm' });
+      k.cylX(C.steelD, 0.04, 1.2, -0.85, 0.012, 0.1, 6, { cls: 'm' });
+      // Austrag vorn: Schurre zum Ausgang
+      k.box(C.steelD, 0.98, 0.66, 0, 0.42, 0.04, 0.3, { c: true, rz: -0.5, cls: 'm' });
+      for (s = -1; s <= 1; s += 2) k.box(C.steelD, 0.98, 0.7, s * 0.15, 0.42, 0.08, 0.02, { c: true, rz: -0.5, cls: 'm' });
+      k.box(C.cast, 1.12, 0.13, 0.25, 0.04, 0.45, 0.04, { cls: 'p' });
+      cabinet(k, 1.0, 0.98, 0.38, 0.56, 0.34, '+x', 0.13);
+      // Mischtrommel (lokal entlang x, dreht um x)
+      var d = new Kit();
+      d.put(gCyl(18, 0.48), C.paint, -0.47, 0, 0, 0.42, 0.36, 0.42, { rz: HP, cls: 'p' });
+      d.cylX(C.paint, -0.02, 0, 0, 0.42, 0.54, 18, { cls: 'p' });
+      d.put(gCyl(18, 0.3), C.paint, 0.47, 0, 0, 0.42, 0.36, 0.42, { rz: -HP, cls: 'p' });
+      d.cylX(C.dark, -0.66, 0, 0, 0.19, 0.01, 14, { cls: 'p' });
+      d.cylX(C.castD, -0.65, 0, 0, 0.215, 0.04, 14, { cls: 'p' });
+      [-0.27, 0.25].forEach(function (xx) { d.cylX(C.castD, xx, 0, 0, 0.445, 0.06, 18, { cls: 'p' }); });
+      d.cylX('#ffffff', -0.02, 0, 0, 0.425, 0.14, 18, { cls: 'hz' });
+      for (i = 0; i < 6; i++) { t = i / 6 * PI * 2; d.box(C.castD, 0.0, Math.cos(t) * 0.42, Math.sin(t) * 0.42, 0.5, 0.02, 0.025, { c: true, rx: t, cls: 'p' }); }
+      for (i = 0; i < 12; i++) { t = i / 12 * PI * 2; d.put(gRivet(), C.steelL, -0.25, Math.cos(t) * 0.47, Math.sin(t) * 0.47, 0.016, 0.01, 0.016, { rx: t, cls: 'p' }); d.put(gRivet(), C.steelL, 0.27, Math.cos(t) * 0.47, Math.sin(t) * 0.47, 0.016, 0.01, 0.016, { rx: t, cls: 'p' }); }
+      return { st: k.build(), drum: d.build() };
+    },
+    inst: function (c, g) {
+      var hold = new T.Group(); hold.position.set(MX.x, MX.y, 0); hold.rotation.z = MX.tilt; g.add(hold);
+      var drum = pivot(hold, c.drum, 0, 0, 0);
+      var bc = beacon(g, C.lampA, -0.92, 2.36, 0.92, 0.8);
+      var slot = outSlot(g, 1.4, 0.22, 0), R = runner();
+      return function (dt, st) {
+        var v = R.step(dt, st);
+        drum.rotation.x += dt * v * 2.2;
+        bc(dt, v > 0.05);
+        slot(st && st.outItem);
+      };
+    }
+  };
+
+  // Filter 1×1: Splitter-Gehäuse mit Siebklappe am Hauptausgang und Anzeigeschild (Farbe + Mini-Item von st.filterItem)
+  B.filter = {
+    build: function () {
+      var base = junction('filter', filterExtra).build();
+      return { st: base.st, disc: base.disc, tag: filterTag() };
+    },
+    inst: null
+  };
+  // Siebrahmen über dem vorderen Ausgang (Items fahren darunter durch), Schildmast hinten links
+  function filterExtra(k) {
+      var s;
+      for (s = -1; s <= 1; s += 2) {
+        k.box(C.castD, 0.43, 0.2, s * 0.3, 0.04, 0.38, 0.04, { cls: 'p' });
+        k.bolt(0.43, 0.2, s * 0.3, '+y', 0.012);
+      }
+      k.box(C.cast, 0.43, 0.56, 0, 0.06, 0.05, 0.66, { cls: 'p' });
+      k.haz(0.432, 0.44, 0, 0.012, 0.11, 0.56);
+      k.grille(0.44, 0.45, 0, 0.5, 0.09, '+x', 3);
+      // Schildmast hinten links
+      k.cyl(C.castD, -0.39, 0.32, -0.39, 0.025, 0.3, 8, { cls: 'm' });
+      k.box(C.castD, -0.39, 0.62, -0.39, 0.2, 0.025, 0.2, { cls: 'p' });
+  }
+  function filterTag() {
+      var t = new Kit();
+      t.box('#ffffff', -0.39, 0.6, -0.39, 0.215, 0.03, 0.215, { cls: 'b' });
+      t.box('#ffffff', 0.455, 0.53, 0, 0.008, 0.025, 0.6, { cls: 'b' });
+      return merge(t.parts.b, 'b');
+  }
+  B.filter.inst = function (c, g) {
+      var disc = pivot(g, c.disc, 0, 0.212, 0), R = runner();
+      var tag = mesh(c.tag, tagMat(null), false); g.add(tag);
+      var mini = new T.Mesh(EMPTY, mat('b')); mini.visible = false; mini.castShadow = true; mini.position.set(-0.39, 0.645, -0.39); mini.scale.setScalar(0.7); g.add(mini);
+      var cur;
+      return function (dt, st) {
+        var v = R.step(dt, st), id = st ? st.filterItem || null : null;
+        disc.rotation.y += dt * v * 3;
+        if (id !== cur) {
+          cur = id; tag.material = tagMat(id);
+          if (id && ITEMS[id] && !ITEMS[id].fluid) { var it = item(id); mini.geometry = it.geo; mini.material = it.mat; mini.visible = true; } else mini.visible = false;
+        }
+        if (mini.visible) mini.rotation.y += dt * 0.8;
+      };
+  };
+
+  // LKW-Laderampe 3×3: Straße liegt laut sim.js hinten (lokal −x, Eingänge vorn/links/rechts).
+  // Halle mit Rolltor zur Straße, Rampe mit Puffern, Ampel; Teile werden um 180° gedreht gebaut.
+  var DT = { hx: 0.92, dy: 0.48, dh: 0.72, dw: 0.84 };
+  function dockLights(phase, on) {
+    if (phase === 'locked') return 'red';
+    if (phase === 'load') return 'green';
+    if (phase === 'arrive' || phase === 'leave') return 'amber';
+    if (phase) return 'red';
+    return on ? 'green' : 'red';
+  }
+  B.dock_truck = {
+    build: function () {
+      var acc = ICON.dock_truck, k = new Kit(), i, s, hx = DT.hx, H = 1.32, z0 = 1.05, x0 = -1.05;
+      foundation(k, 3, 3); docks(k, 'dock_truck', 0.45);
+      k.at(0, 0, PI);
+      // Halle (Trapezblech mit Rippen)
+      k.box(C.paintL, (x0 + hx) / 2, 0.08, 0, hx - x0, H, 2 * z0, { cls: 'p' });
+      for (i = 0; i <= 13; i++) for (s = -1; s <= 1; s += 2) {
+        var xx = x0 + 0.06 + i * (hx - x0 - 0.12) / 13;
+        if (Math.abs(xx) > 0.42) k.box(C.paint, xx, 0.1, s * (z0 + 0.008), 0.035, H - 0.04, 0.016, { cls: 'p' });
+      }
+      for (i = 0; i <= 13; i++) { var zz = -z0 + 0.06 + i * (2 * z0 - 0.12) / 13; if (Math.abs(zz) > 0.42) k.box(C.paint, x0 - 0.008, 0.1, zz, 0.016, H - 0.04, 0.035, { cls: 'p' }); }
+      k.box(C.castD, (x0 + hx) / 2, 0.08, 0, hx - x0 + 0.04, 0.1, 2 * z0 + 0.04, { cls: 'p' });
+      for (s = -1; s <= 1; s += 2) { k.haz((x0 + hx) / 2, 0.18, s * (z0 + 0.02), hx - x0 + 0.04, 0.06, 0.01); }
+      k.haz(x0 - 0.02, 0.18, 0, 0.01, 0.06, 2 * z0 + 0.04);
+      k.box(C.castD, (x0 + hx) / 2 + 0.02, 0.08 + H, 0, hx - x0 + 0.12, 0.06, 2 * z0 + 0.12, { cls: 'p' });
+      k.box(C.paintD, (x0 + hx) / 2, 0.14 + H, 0, hx - x0 - 0.1, 0.05, 2 * z0 - 0.1, { cls: 'p' });
+      for (s = -1; s <= 1; s += 2) k.box(C.glassL, (x0 + hx) / 2, 0.19 + H, s * 0.5, hx - x0 - 0.4, 0.03, 0.2, { cls: 'm' });
+      k.box(C.cast, -0.55, 0.19 + H, 0, 0.36, 0.16, 0.3, { cls: 'p' });
+      k.grille(-0.55, 0.2 + H, 0.151, 0.28, 0.12, '+z', 3);
+      sign(k, acc, hx + 0.01, 1.05, 0.72, 0.36, 0.16, '+x');
+      // Torzarge, Torabdichtung, Rolltor-Kasten, Vordach mit Lampe
+      k.box(C.hole, hx + 0.004, DT.dy, 0, 0.01, DT.dh, DT.dw, { cls: 'b' });
+      for (s = -1; s <= 1; s += 2) {
+        k.haz(hx + 0.02, 0.08, s * (DT.dw / 2 + 0.05), 0.04, DT.dy + DT.dh - 0.08, 0.08);
+        k.box(C.rubber, hx + 0.06, DT.dy, s * (DT.dw / 2 + 0.02), 0.1, DT.dh + 0.04, 0.05, { cls: 'b' });
+      }
+      k.box(C.rubber, hx + 0.06, DT.dy + DT.dh + 0.0, 0, 0.1, 0.06, DT.dw + 0.1, { cls: 'b' });
+      k.box(C.castD, hx + 0.05, DT.dy + DT.dh + 0.06, 0, 0.1, 0.12, DT.dw + 0.16, { cls: 'p' });
+      k.box(C.cast, hx + 0.2, H - 0.02, 0, 0.42, 0.04, 1.3, { cls: 'p' });
+      for (s = -1; s <= 1; s += 2) k.beam(C.castD, [hx, H - 0.25, s * 0.6], [hx + 0.38, H - 0.03, s * 0.6], 0.03, { cls: 'm' });
+      k.box(C.lampW, hx + 0.3, H - 0.035, 0, 0.08, 0.012, 0.4, { cls: 'g' });
+      // Rampe mit Überladebrücke, Puffern und Warnkante
+      k.box(C.conc, 1.18, 0.08, 0, 0.52, DT.dy - 0.08, 2.5, { cls: 'c' });
+      k.haz(1.41, DT.dy - 0.002, 0, 0.06, 0.012, 2.5);
+      k.box(C.steelD, 1.15, DT.dy, 0, 0.44, 0.015, DT.dw - 0.04, { cls: 'm' });
+      k.haz(1.37, DT.dy + 0.004, 0, 0.04, 0.014, DT.dw - 0.04);
+      for (s = -1; s <= 1; s += 2) {
+        k.box(C.rubber, 1.465, 0.22, s * 0.52, 0.07, 0.2, 0.14, { cls: 'b' });
+        k.bolt(1.5, 0.27, s * 0.52 + 0.04, '+x', 0.012); k.bolt(1.5, 0.37, s * 0.52 - 0.04, '+x', 0.012);
+        k.cyl('#ffffff', 1.36, DT.dy, s * 1.13, 0.04, 0.34, 10, { cls: 'hz' });
+        k.cyl(C.castD, 1.36, DT.dy + 0.34, s * 1.13, 0.045, 0.02, 10, { cls: 'p' });
+      }
+      // Paletten mit Kisten auf der Rampe
+      [[1.12, 0.64, 0], [1.12, 0.95, 0.4]].forEach(function (p, j) {
+        k.box(C.wood, p[0], DT.dy, p[1], 0.3, 0.04, 0.3, { cls: 'b' });
+        k.box('#a88a5e', p[0], DT.dy + 0.04, p[1], 0.26, 0.15, 0.26, { cls: 'b' });
+        k.box('#b89a6a', p[0] - 0.02, DT.dy + 0.19, p[1] + 0.02, 0.2, 0.12, 0.18, { cls: 'b' });
+        k.box('#d9c9a2', p[0], DT.dy + 0.12, p[1] + 0.131, 0.1, 0.04, 0.002, { cls: 'b' });
+      });
+      // Ampel auf der Rampe
+      k.box(C.castD, 1.33, DT.dy, -0.82, 0.04, 0.58, 0.04, { cls: 'm' });
+      k.box(C.dark, 1.33, DT.dy + 0.52, -0.82, 0.1, 0.27, 0.12, { cls: 'p' });
+      k.box(C.castD, 1.385, DT.dy + 0.77, -0.82, 0.05, 0.015, 0.12, { cls: 'p' });
+      k.box(C.castD, 1.385, DT.dy + 0.64, -0.82, 0.05, 0.015, 0.12, { cls: 'p' });
+      k.haz(1.33, DT.dy, -0.82, 0.05, 0.18, 0.05);
+      beaconBase(k, hx - 0.05, 0.14 + H, -0.9, 0.8);
+      // Rolltor (Einheitshöhe nach unten, wird beim Öffnen gestaucht)
+      var sh = new Kit();
+      for (i = 0; i < 12; i++) sh.box(i % 2 ? C.paint : C.paintL, 0, -(i + 1) / 12, 0, 0.012, 1 / 12, DT.dw - 0.02, { cls: 'p' });
+      sh.haz(0.008, -1, 0, 0.006, 0.08, DT.dw - 0.02);
+      return { st: k.build(), shut: sh.build({ hz: 'p' }) };
+    },
+    inst: function (c, g0) {
+      var g = new T.Group(); g.rotation.y = PI; g0.add(g);
+      var sh = pivot(g, c.shut, DT.hx + 0.015, DT.dy + DT.dh, 0); sh.scale.y = DT.dh;
+      var red = glowBox(g, C.lampR, 1.385, DT.dy + 0.69, -0.82, 0.012, 0.07, 0.07);
+      var grn = glowBox(g, C.lampG, 1.385, DT.dy + 0.56, -0.82, 0.012, 0.07, 0.07);
+      var bc = beacon(g, C.lampA, DT.hx - 0.05, 0.14 + 1.32, -0.9, 0.8);
+      var open = 0, t = 0;
+      return function (dt, st) {
+        t += dt;
+        var mode = dockLights(st && st.phase, st && st.on), want = mode === 'green' ? 1 : 0;
+        open += clamp(want - open, -dt * 0.8, dt * 0.8);
+        sh.scale.y = DT.dh * (1 - 0.88 * smooth(open));
+        red.material = glowMat(C.lampR, mode === 'red' ? 1 : 0.08);
+        grn.material = glowMat(C.lampG, mode === 'green' ? 1 : 0.08);
+        bc(dt, mode === 'amber');
+      };
+    }
+  };
+
+  // Hafen-Ladekran 3×5: Kai (vorn +x = Wasser) mit Pollern und Fendern, Portalkran mit Laufkatze, Container-Stapel
+  var SC = { lx: [-0.85, 0.95], lz: 1.72, gy: 2.95, gz: 0.3, bx0: -1.95, bx1: 4.1, tY: 2.9, pick: [-0.25, 0], drop: [3.05, 1.72], top: 2.55 };
+  B.dock_ship = {
+    build: function () {
+      var acc = ICON.dock_ship, k = new Kit(), i, s, j, lx = SC.lx, lz = SC.lz, gy = SC.gy;
+      k.box(C.conc, 0, 0, 0, 3, 0.12, 5, { cls: 'c' });
+      docks(k, 'dock_ship', 0.45);
+      // Kaikante: Warnstreifen, Fender, Poller
+      k.haz(1.44, 0.119, 0, 0.1, 0.012, 5);
+      k.box(C.concD, 1.47, -0.4, 0, 0.06, 0.52, 5, { cls: 'c' });
+      [-1.9, -0.65, 0.65, 1.9].forEach(function (z) { k.box(C.rubber, 1.52, -0.32, z, 0.07, 0.4, 0.34, { cls: 'b' }); k.bolt(1.555, -0.05, z, '+x', 0.015); });
+      [-2.25, -1.25, 1.25, 2.25].forEach(function (z) {
+        k.cyl(C.castD, 1.28, 0.12, z, 0.085, 0.03, 10, { cls: 'm' });
+        k.cyl('#3a3e42', 1.28, 0.15, z, 0.055, 0.14, 10, { cls: 'm' });
+        k.cyl('#3a3e42', 1.28, 0.29, z, 0.085, 0.04, 10, { cls: 'm' });
+        k.cyl('#ffffff', 1.28, 0.2, z, 0.058, 0.04, 10, { cls: 'hz' });
+      });
+      // Kranschienen
+      lx.forEach(function (x) { k.box(C.steelD, x, 0.12, 0, 0.06, 0.02, 4.9, { cls: 'm' }); });
+      // Container-Stapel (gedeckte Farben)
+      var CC = ['#8c4a36', '#4f6a80', '#a88a3c', '#5a6e4a', '#7a7f84'];
+      [[-0.15, -1.1], [-0.15, 1.1]].forEach(function (p, pi) {
+        for (j = 0; j < 2; j++) for (i = 0; i < 2 - (pi && j ? 1 : 0); i++) contK(k, CC[(pi * 3 + i + j * 2) % 5], p[0], 0.12 + i * 0.41, p[1] + (j - 0.5) * 0.44, 0.98);
+      });
+      // Abstellfläche für den nächsten Container
+      k.haz(SC.pick[0], 0.121, SC.pick[1] - 0.25, 1.06, 0.006, 0.03); k.haz(SC.pick[0], 0.121, SC.pick[1] + 0.25, 1.06, 0.006, 0.03);
+      // Portalkran: vier Stützen auf Fahrwerken, Portalträger, Querträger
+      lx.forEach(function (x) {
+        for (s = -1; s <= 1; s += 2) {
+          k.box(C.castD, x, 0.14, s * lz, 0.14, 0.14, 0.5, { cls: 'p' });
+          k.haz(x, 0.14, s * lz + 0.26, 0.142, 0.12, 0.02); k.haz(x, 0.14, s * lz - 0.26, 0.142, 0.12, 0.02);
+          for (j = -1; j <= 1; j += 2) k.cylX(C.dark, x, 0.16, s * lz + j * 0.15, 0.05, 0.16, 10, { cls: 'm' });
+          k.box(C.paintL, x, 0.28, s * lz, 0.13, gy - 0.28, 0.13, { cls: 'p' });
+          k.rivets([x + 0.067, 0.5, s * lz], [x + 0.067, gy - 0.2, s * lz], 9, '+x');
+        }
+        k.box(C.paintL, x, gy - 0.05, 0, 0.16, 0.2, 2 * lz + 0.13, { cls: 'p' });
+        k.haz(x + 0.082, gy - 0.02, 0, 0.004, 0.12, 2 * lz - 0.2);
+      });
+      for (s = -1; s <= 1; s += 2) {
+        k.box(C.paintL, (lx[0] + lx[1]) / 2, 0.9, s * lz, lx[1] - lx[0], 0.12, 0.1, { cls: 'p' });
+        k.beam(C.paint, [lx[0], 1.0, s * lz], [lx[1], gy - 0.08, s * lz], 0.06, { cls: 'p' });
+        k.box(C.paintL, (lx[0] + lx[1]) / 2, gy - 0.1, s * lz, lx[1] - lx[0], 0.16, 0.12, { cls: 'p' });
+      }
+      // Ausleger (zwei Kastenträger) und Fahrbahn der Laufkatze
+      for (s = -1; s <= 1; s += 2) {
+        k.box(C.paintL, (SC.bx0 + SC.bx1) / 2, gy + 0.08, s * SC.gz, SC.bx1 - SC.bx0, 0.27, 0.14, { cls: 'p' });
+        k.box(C.steelD, (SC.bx0 + SC.bx1) / 2, gy + 0.35, s * SC.gz, SC.bx1 - SC.bx0, 0.02, 0.04, { cls: 'm' });
+        k.rivets([SC.bx0 + 0.1, gy + 0.3, s * (SC.gz + 0.071)], [SC.bx1 - 0.1, gy + 0.3, s * (SC.gz + 0.071)], 26, s > 0 ? '+z' : '-z');
+        k.rivets([SC.bx0 + 0.1, gy + 0.13, s * (SC.gz + 0.071)], [SC.bx1 - 0.1, gy + 0.13, s * (SC.gz + 0.071)], 26, s > 0 ? '+z' : '-z');
+        k.haz(SC.bx1 - 0.15, gy + 0.08, s * SC.gz, 0.3, 0.27, 0.144);
+      }
+      for (i = 0; i < 7; i++) k.box(C.paint, SC.bx0 + 0.3 + i * (SC.bx1 - SC.bx0 - 0.6) / 6, gy + 0.18, 0, 0.06, 0.06, 2 * SC.gz, { cls: 'p' });
+      // A-Bock mit Abspannungen
+      for (s = -1; s <= 1; s += 2) {
+        k.beam(C.paintL, [lx[0] - 0.1, gy + 0.25, s * SC.gz], [lx[0] + 0.15, 4.15, s * 0.22], 0.09, { cls: 'p' });
+        k.beam(C.paintL, [lx[1] - 0.1, gy + 0.25, s * SC.gz], [lx[0] + 0.15, 4.15, s * 0.22], 0.08, { cls: 'p' });
+        k.beam(C.steelD, [lx[0] + 0.15, 4.12, s * 0.22], [SC.bx1 - 0.2, gy + 0.3, s * SC.gz], 0.03, { round: true, seg: 5, cls: 'm' });
+        k.beam(C.steelD, [lx[0] + 0.15, 4.12, s * 0.22], [SC.bx0 + 0.2, gy + 0.3, s * SC.gz], 0.03, { round: true, seg: 5, cls: 'm' });
+      }
+      k.box(C.paint, lx[0] + 0.15, 4.12, 0, 0.14, 0.1, 0.56, { cls: 'p' });
+      beaconBase(k, lx[0] + 0.15, 4.22, 0, 1);
+      // Maschinenhaus am hinteren Ausleger-Ende
+      k.box(C.paintL, SC.bx0 + 0.4, gy + 0.37, 0, 0.75, 0.42, 0.9, { cls: 'p' });
+      k.box(C.castD, SC.bx0 + 0.4, gy + 0.79, 0, 0.8, 0.04, 0.95, { cls: 'p' });
+      k.grille(SC.bx0 + 0.4, gy + 0.45, 0.451, 0.5, 0.22, '+z', 4);
+      sign(k, acc, SC.bx0 + 0.776, gy + 0.5, 0, 0.36, 0.14, '+x');
+      // Treppe an einer Stütze
+      k.ladder(lx[0] - 0.09, -lz, 0.28, gy - 0.1, '-x', 0.12);
+      // Laufkatze mit Führerhaus
+      var tr = new Kit();
+      tr.box(C.paint, 0, 0, 0, 0.46, 0.18, 0.76, { cls: 'p' });
+      tr.box(C.castD, 0, 0.18, 0, 0.5, 0.03, 0.8, { cls: 'p' });
+      for (s = -1; s <= 1; s += 2) for (j = -1; j <= 1; j += 2) tr.cylZ(C.dark, j * 0.16, 0.0, s * SC.gz, 0.04, 0.06, 8, { cls: 'm' });
+      tr.box(C.paintL, 0.0, -0.34, 0.5, 0.3, 0.26, 0.24, { cls: 'p' });
+      tr.box(C.glass, 0.152, -0.3, 0.5, 0.01, 0.16, 0.2, { cls: 'm' });
+      tr.box(C.glass, 0.0, -0.345, 0.5, 0.24, 0.005, 0.18, { cls: 'm' });
+      tr.box(C.castD, 0.0, -0.08, 0.5, 0.06, 0.1, 0.06, { cls: 'p' });
+      tr.haz(0.232, 0.02, 0, 0.006, 0.12, 0.7);
+      // Spreader (Rahmen) und Seile (Einheitslänge)
+      var sp = new Kit();
+      sp.box(C.rail, 0, 0, 0, 1.0, 0.06, 0.1, { cls: 'p' });
+      sp.box(C.rail, 0, 0, 0, 0.12, 0.08, 0.42, { cls: 'p' });
+      for (s = -1; s <= 1; s += 2) { sp.box(C.castD, s * 0.48, -0.03, 0, 0.06, 0.06, 0.42, { cls: 'p' }); sp.haz(s * 0.36, 0.06, 0, 0.12, 0.012, 0.1); }
+      sp.box(C.castD, 0, 0.06, 0, 0.2, 0.08, 0.16, { cls: 'p' });
+      var cb = new Kit();
+      for (s = -1; s <= 1; s += 2) for (j = -1; j <= 1; j += 2) cb.box(C.dark, s * 0.08, 0, j * 0.06, 0.012, 1, 0.012, { cls: 'p' });
+      var ct = new Kit(); contK(ct, '#8c4a36', 0, -0.4, 0, 0.98);
+      return { st: k.build(), tr: tr.build({ m: 'p', hz: 'p' }), sp: sp.build({ hz: 'p' }), cb: cb.build(), ct: ct.build() };
+    },
+    inst: function (c, g) {
+      var tr = pivot(g, c.tr, SC.pick[0], SC.gy + 0.37, 0), sp = pivot(g, c.sp, SC.pick[0], SC.top, 0), cb = pivot(g, c.cb, SC.pick[0], SC.top, 0);
+      var ct = pivot(g, c.ct, SC.pick[0], 0.12 + 0.4, 0);
+      var bc = beacon(g, C.lampR, SC.lx[0] + 0.15, 4.22, 0, 1);
+      var R = runner(), CY = 11;
+      function ease(a, b, u0, u1, u) { return a + (b - a) * smooth((u - u0) / (u1 - u0)); }
+      return function (dt, st) {
+        var v = R.step(dt, st), u = (R.t * 0.95) % CY, x, y, carry, show = true;
+        var py = 0.12 + 0.4 + 0.03, dy = SC.drop[1] + 0.4 + 0.03;
+        if (u < 1.3) { x = SC.pick[0]; y = ease(SC.top, py, 0, 1.3, u); carry = false; }
+        else if (u < 1.7) { x = SC.pick[0]; y = py; carry = false; }
+        else if (u < 3.0) { x = SC.pick[0]; y = ease(py, SC.top, 1.7, 3.0, u); carry = true; }
+        else if (u < 5.3) { x = ease(SC.pick[0], SC.drop[0], 3.0, 5.3, u); y = SC.top; carry = true; }
+        else if (u < 6.4) { x = SC.drop[0]; y = ease(SC.top, dy, 5.3, 6.4, u); carry = true; }
+        else if (u < 6.8) { x = SC.drop[0]; y = dy; carry = true; }
+        else if (u < 7.9) { x = SC.drop[0]; y = ease(dy, SC.top, 6.8, 7.9, u); carry = false; show = false; }
+        else if (u < 10.2) { x = ease(SC.drop[0], SC.pick[0], 7.9, 10.2, u); y = SC.top; carry = false; show = u > 9.0; }
+        else { x = SC.pick[0]; y = SC.top; carry = false; }
+        tr.position.x = x; sp.position.set(x, y, 0); cb.position.set(x, y + 0.1, 0); cb.scale.y = Math.max(0.01, SC.gy + 0.37 - y - 0.1);
+        if (carry) { ct.position.set(x, y - 0.03, 0); ct.visible = true; }
+        else { ct.position.set(SC.pick[0], 0.12 + 0.4, 0); ct.visible = show; }
+        bc(dt, true, 'blink');
+      };
+    }
+  };
+
   var TYPE_CACHE = {};
   function make(type) {
     var b = B[type];
@@ -1807,12 +2616,231 @@
     return { g: g, anim: function () {} };
   }
 
+  // ---------- Rohrleitungen ----------
+  // pipe(mask): Bit 1<<dir für verbundene Seiten (0 = +x, 1 = +z, 2 = −x, 3 = −z). Achse auf y = PY.
+  // pipeParts(mask) → { geo, mat }: EINE Geometrie + EIN Material je Maske (für InstancedMesh)
+  var PIPES = {}, _qx = new T.Quaternion(), _qy = new T.Quaternion(), _X = new T.Vector3(1, 0, 0);
+  function pipeKit(mask) {
+    var k = new Kit('m'), d = [], i, n;
+    for (i = 0; i < 4; i++) if (mask & (1 << i)) d.push(i);
+    n = d.length;
+    function seg(dir, a, b, fl) {
+      k.at(0, 0, -dir * HP);
+      k.cylX(PCOL, (a + b) / 2, PY, 0, PR, b - a, 14);
+      if (fl) k.flange(PCOLD, 0.484, PY, 0, PFR, '+x', 6);
+      k.reset();
+    }
+    function cap(dir, x) {
+      k.at(0, 0, -dir * HP);
+      k.flange(PCOLD, x, PY, 0, PFR * 0.95, '-x', 6);
+      k.put(gSphere(12, 6), PCOLD, x + 0.02, PY, 0, 0.035, PR * 0.9, PR * 0.9);
+      k.reset();
+    }
+    function valve() {
+      k.cyl(C.castD, 0, PY + PR - 0.01, 0, 0.05, 0.08, 8);
+      k.cyl(C.steelD, 0, PY + PR + 0.07, 0, 0.012, 0.1, 6);
+      k.put(gTorus(0.16, 4, 14), '#8a3a2c', 0, PY + PR + 0.16, 0, 0.075, 0.075, 0.075, { rx: HP });
+      k.box('#8a3a2c', 0, PY + PR + 0.16, 0, 0.14, 0.012, 0.012, { c: true });
+      k.box('#8a3a2c', 0, PY + PR + 0.16, 0, 0.012, 0.012, 0.14, { c: true });
+    }
+    if (n === 0) {
+      seg(0, -0.3, 0.3, false); cap(0, 0.3); cap(2, 0.3);
+      pipeSupport(k, 0, 0, false, true);
+    } else if (n === 1) {
+      seg(d[0], -0.12, 0.5, true); cap(d[0] + 2, 0.12);
+      k.at(0, 0, -d[0] * HP); pipeSupport(k, 0.12, 0, false, true); k.reset();
+    } else if (n === 2 && (d[1] - d[0]) === 2) {
+      k.at(0, 0, -d[0] * HP);
+      k.cylX(PCOL, 0, PY, 0, PR, 1, 14);
+      k.flange(PCOLD, 0.484, PY, 0, PFR, '+x', 6); k.flange(PCOLD, -0.484, PY, 0, PFR, '-x', 6);
+      k.cylX(PCOLD, 0, PY, 0, PR + 0.006, 0.02, 14);
+      pipeSupport(k, 0.18, 0, false, true);
+      k.reset();
+    } else if (n === 2) {
+      var a = (d[0] === 0 && d[1] === 3) ? 3 : d[0];
+      k.at(0, 0, -a * HP);
+      _qy.setFromAxisAngle(UP, PI); _qx.setFromAxisAngle(_X, HP);
+      k.put(gTorus(PR / 0.5, 10, 12, HP), PCOL, 0.5, PY, 0.5, 0.5, 0.5, 0.5, { q: _qy.clone().multiply(_qx) });
+      k.flange(PCOLD, 0.484, PY, 0, PFR, '+x', 6);
+      k.flange(PCOLD, 0, PY, 0.484, PFR, '+z', 6);
+      k.put(gSphere(10, 6), PCOLD, 0.5 - 0.5 * Math.SQRT1_2, PY, 0.5 - 0.5 * Math.SQRT1_2, PR + 0.006, PR + 0.006, PR + 0.006);
+      k.reset();
+      k.at(0, 0, -a * HP - PI / 4);
+      pipeSupport(k, 0.5 * Math.SQRT2 - 0.5, 0, true, true);
+      k.reset();
+    } else {
+      for (i = 0; i < n; i++) seg(d[i], 0.1, 0.5, true);
+      k.put(gSphere(14, 8), PCOLD, 0, PY, 0, PR + 0.04, PR + 0.04, PR + 0.04);
+      for (i = 0; i < n; i++) { k.at(0, 0, -d[i] * HP); k.flange(PCOLD, 0.11, PY, 0, PR + 0.05, '+x', 4); k.reset(); }
+      valve();
+      pipeSupport(k, 0, 0, false, true);
+    }
+    return k;
+  }
+  function pipeParts(mask) {
+    mask = (mask | 0) & 15;
+    if (PIPES[mask]) return PIPES[mask];
+    var k = pipeKit(mask), all = [];
+    for (var c in k.parts) all = all.concat(k.parts[c]);
+    return (PIPES[mask] = { geo: merge(all, 'm'), mat: mat('m') });
+  }
+  function pipe(mask) {
+    var p = pipeParts(mask), g = new T.Group();
+    g.add(mesh(p.geo, p.mat));
+    g.name = 'pipe' + ((mask | 0) & 15);
+    return { g: g, anim: function () {} };
+  }
+
+  // ---------- Fahrzeuge ----------
+  // vehicle('truck'): Sattelzug mit Container-Auflieger, vorn = +x, Mitte bei x = 0, Räder auf y = 0.
+  // vehicle('ship'): Containerschiff, vorn = +x, ~12 lang, 3 breit, Wasserlinie bei y = 0 (Rumpf bis y = −0.5).
+  var VEH = {};
+  var TRK = { wr: 0.15, axles: [1.0, 0.36, -0.82, -1.06] };
+  function truckBuild() {
+    var k = new Kit(), i, s, cab = '#b8862b', cabD = shade(cab, 0.7), cnt = '#4f6a80';
+    // Fahrgestell Zugmaschine
+    for (s = -1; s <= 1; s += 2) k.box(C.dark, 0.55, 0.2, s * 0.17, 1.3, 0.08, 0.05, { cls: 'm' });
+    k.box(C.castD, 0.3, 0.29, 0, 0.3, 0.03, 0.34, { cls: 'm' });
+    k.cylX(C.steel, 0.42, 0.3, 0.24, 0.07, 0.28, 12, { cls: 'm' });
+    k.cylX(C.dark, 0.42, 0.3, -0.24, 0.06, 0.2, 10, { cls: 'm' });
+    // Fahrerhaus (Frontlenker)
+    k.box(cab, 0.9, 0.3, 0, 0.56, 0.66, 0.6, { cls: 'b' });
+    k.box(cabD, 0.9, 0.96, 0, 0.5, 0.06, 0.56, { cls: 'b' });
+    k.box(C.glass, 1.182, 0.64, 0, 0.01, 0.26, 0.52, { cls: 'm' });
+    for (s = -1; s <= 1; s += 2) { k.box(C.glass, 1.0, 0.66, s * 0.302, 0.26, 0.22, 0.01, { cls: 'm' }); k.box(C.dark, 1.22, 0.6, s * 0.34, 0.02, 0.16, 0.03, { cls: 'b' }); k.box(C.castD, 1.19, 0.75, s * 0.32, 0.06, 0.02, 0.06, { cls: 'm' }); }
+    k.box(C.dark, 1.182, 0.36, 0, 0.012, 0.2, 0.4, { cls: 'b' });
+    for (i = 0; i < 4; i++) k.box(C.steelL, 1.19, 0.39 + i * 0.045, 0, 0.008, 0.012, 0.38, { cls: 'm' });
+    k.haz(1.2, 0.22, 0, 0.06, 0.1, 0.62);
+    for (s = -1; s <= 1; s += 2) { k.box(C.lampW, 1.232, 0.26, s * 0.24, 0.006, 0.05, 0.08, { cls: 'g' }); k.box(C.lampA, 1.232, 0.26, s * 0.3, 0.006, 0.04, 0.02, { cls: 'g' }); }
+    k.box(C.castD, 1.06, 0.98, 0, 0.12, 0.05, 0.5, { cls: 'm' });
+    for (s = -1; s <= 1; s += 2) k.box(C.lampA, 1.06, 1.03, s * 0.18, 0.05, 0.035, 0.05, { cls: 'g' });
+    for (s = -1; s <= 1; s += 2) { k.box(C.castD, 0.75, 0.2, s * 0.31, 0.12, 0.03, 0.04, { cls: 'm' }); k.cyl(C.chrome, 0.6, 0.3, s * 0.22, 0.025, 0.75, 8, { cls: 'm' }); }
+    k.box(C.paintD, 0.64, 0.3, 0, 0.06, 0.5, 0.56, { cls: 'p' });
+    // Auflieger mit Container
+    k.box(C.castD, -0.42, 0.38, 0, 1.78, 0.07, 0.62, { cls: 'm' });
+    k.box('#ffffff', -0.42, 0.4, 0.312, 1.78, 0.03, 0.006, { cls: 'hz' }); k.box('#ffffff', -0.42, 0.4, -0.312, 1.78, 0.03, 0.006, { cls: 'hz' });
+    for (s = -1; s <= 1; s += 2) { k.box(C.steelD, -0.35, 0.22, s * 0.29, 0.6, 0.03, 0.02, { cls: 'm' }); k.box(C.steelD, -0.35, 0.3, s * 0.29, 0.6, 0.03, 0.02, { cls: 'm' }); k.box(C.castD, 0.14, 0.12, s * 0.2, 0.03, 0.26, 0.03, { cls: 'm' }); k.box(C.rubber, -1.24, 0.08, s * 0.25, 0.01, 0.16, 0.1, { cls: 'b' }); }
+    k.haz(-1.31, 0.24, 0, 0.03, 0.06, 0.6);
+    for (s = -1; s <= 1; s += 2) { k.box(C.lampR, -1.327, 0.31, s * 0.25, 0.006, 0.04, 0.08, { cls: 'g' }); k.box(C.lampA, -1.327, 0.31, s * 0.18, 0.006, 0.04, 0.04, { cls: 'g' }); }
+    contK(k, cnt, -0.44, 0.45, 0, 1.72, 'p', 0.58, 0.6);
+    return k.build({ g: 'g' });
+  }
+  function wheelPair() {
+    var k = new Kit(), s, i;
+    for (s = -1; s <= 1; s += 2) {
+      k.cylZ(C.rubber, 0, 0, s * 0.25, TRK.wr, 0.1, 16);
+      k.cylZ(C.steelL, 0, 0, s * 0.302, 0.085, 0.006, 14);
+      k.cylZ(C.castD, 0, 0, s * 0.305, 0.035, 0.01, 10);
+      for (i = 0; i < 5; i++) k.cylZ(C.dark, Math.cos(i * PI * 0.4) * 0.058, Math.sin(i * PI * 0.4) * 0.058, s * 0.306, 0.012, 0.006, 6);
+      k.box(C.rubber, 0.0, 0.135, s * 0.25, 0.04, 0.03, 0.1, { c: true });
+    }
+    return k.build({ m: 'b', p: 'b' });
+  }
+  function shipHull() {
+    return G('shiphull', function () {
+      var s = new T.Shape();
+      s.moveTo(-6, -1.25); s.quadraticCurveTo(-6, -1.5, -5.7, -1.5); s.lineTo(3.0, -1.5);
+      s.quadraticCurveTo(5.6, -1.4, 6.05, 0); s.quadraticCurveTo(5.6, 1.4, 3.0, 1.5);
+      s.lineTo(-5.7, 1.5); s.quadraticCurveTo(-6, 1.5, -6, 1.25); s.lineTo(-6, -1.25);
+      var g = new T.ExtrudeGeometry(s, { depth: 1, bevelEnabled: false, curveSegments: 10 });
+      g.rotateX(-HP); g.translate(0, -0.5, 0);
+      return flat(g);
+    });
+  }
+  var SHIP = { bays: 8, rows: 6, tiers: 2, x0: -3.75, dx: 1.06, z0: -1.1, dz: 0.44, y0: 0.86, dy: 0.42 };
+  function shipBuild() {
+    var k = new Kit('p'), i, s, j, hb = shipHull(), wht = '#d9d9d2';
+    k.put(hb, '#38424c', 0, 0.125, 0, 1, 1.25, 1, { cls: 'p' });
+    k.put(hb, '#7e2f26', 0, -0.2, 0, 1.004, 0.6, 1.006, { cls: 'b' });
+    k.put(hb, '#d9d9d2', 0, 0.12, 0, 1.006, 0.03, 1.008, { cls: 'b' });
+    k.put(hb, '#56605a', 0, 0.76, 0, 0.98, 0.02, 0.96, { cls: 'b' });
+    // Bug: Back mit Mast, Ankerspill, Anker
+    k.box('#38424c', 4.6, 0.75, 0, 1.0, 0.18, 2.3, { cls: 'p' });
+    k.box(C.castD, 4.5, 0.93, 0, 0.4, 0.1, 0.6, { cls: 'm' });
+    k.cyl(C.paintL, 5.0, 0.93, 0, 0.04, 0.9, 8, { cls: 'm' });
+    k.box(C.lampW, 5.0, 1.83, 0, 0.05, 0.05, 0.05, { cls: 'g' });
+    for (s = -1; s <= 1; s += 2) k.box(C.dark, 5.0, 0.45, s * 1.02, 0.18, 0.22, 0.04, { rx: s * 0.6, cls: 'b' });
+    // Lukensüll und Laschbrücken
+    for (i = 0; i < SHIP.bays; i++) k.box('#4a5258', SHIP.x0 + i * SHIP.dx, 0.76, 0, 1.0, 0.1, 2.7, { cls: 'p' });
+    for (i = 0; i <= SHIP.bays; i++) {
+      var bx = SHIP.x0 - SHIP.dx / 2 + i * SHIP.dx;
+      k.box(C.castD, bx, 0.76, 1.32, 0.05, 0.9, 0.05, { cls: 'm' }); k.box(C.castD, bx, 0.76, -1.32, 0.05, 0.9, 0.05, { cls: 'm' });
+      k.box(C.castD, bx, 1.62, 0, 0.04, 0.04, 2.66, { cls: 'm' });
+    }
+    // Aufbau achtern mit Brücke, Schornstein, Rettungsboot
+    k.box(wht, -5.05, 0.76, 0, 1.0, 1.6, 2.2, { cls: 'p' });
+    for (j = 0; j < 4; j++) { k.box(C.glass, -4.545, 1.0 + j * 0.36, 0, 0.01, 0.12, 1.9, { cls: 'm' }); for (s = -1; s <= 1; s += 2) k.box(C.glass, -5.05, 1.0 + j * 0.36, s * 1.105, 0.8, 0.12, 0.01, { cls: 'm' }); }
+    k.box(wht, -4.95, 2.36, 0, 0.8, 0.36, 2.9, { cls: 'p' });
+    k.box(C.glass, -4.545, 2.46, 0, 0.01, 0.16, 2.7, { cls: 'm' });
+    k.box(C.castD, -4.95, 2.72, 0, 0.86, 0.04, 2.96, { cls: 'm' });
+    k.box(C.lampR, -4.7, 2.5, -1.455, 0.08, 0.06, 0.01, { cls: 'g' }); k.box(C.lampG, -4.7, 2.5, 1.455, 0.08, 0.06, 0.01, { cls: 'g' });
+    k.cyl(C.paintL, -5.0, 2.76, 0, 0.03, 0.7, 6, { cls: 'm' });
+    k.box(C.paintL, -5.0, 3.2, 0, 0.04, 0.04, 0.5, { cls: 'm' });
+    k.box('#38424c', -5.75, 0.76, 0, 0.5, 2.5, 0.7, { cls: 'p' });
+    k.box(C.rail, -5.75, 2.8, 0, 0.52, 0.18, 0.72, { cls: 'b' });
+    k.box(C.dark, -5.75, 3.0, 0, 0.5, 0.26, 0.7, { cls: 'b' });
+    for (s = -1; s <= 1; s += 2) {
+      k.box('#d8672a', -5.4, 1.4, s * 1.25, 0.6, 0.18, 0.22, { cls: 'b' });
+      k.box(wht, -5.4, 1.58, s * 1.25, 0.56, 0.05, 0.2, { cls: 'b' });
+      k.box(C.castD, -5.4, 1.2, s * 1.18, 0.04, 0.4, 0.04, { cls: 'm' });
+    }
+    k.railing([[-5.98, -1.2], [-5.98, 1.2]], 0.76, 0.2, C.paintL);
+    var rd = new Kit();
+    rd.box(C.dark, 0, 0, 0, 0.06, 0.06, 0.06, { cls: 'p' });
+    rd.box(C.paintL, 0, 0.06, 0, 0.06, 0.03, 0.5, { cls: 'p' });
+    return { st: k.build(), radar: rd.build() };
+  }
+  var _cGeo = null, _cMat = null, SHIP_COLS = ['#8c4a36', '#4f6a80', '#a88a3c', '#5a6e4a', '#7a7f84', '#9c5a2c', '#4a4f6a', '#6d4a3a', '#8a9094'];
+  function contGeo() {
+    if (_cGeo) return _cGeo;
+    var k = new Kit('b'); contK(k, '#f2f2f2', 0, 0, 0, 0.98, 'b');
+    _cGeo = merge(k.parts.b, 'b');
+    _cMat = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.7, metalness: 0.15 });
+    return _cGeo;
+  }
+  function vehicle(kind) {
+    var g = new T.Group(), inner = new T.Group(), c, i, t = 0;
+    g.add(inner); g.name = 'vehicle_' + kind;
+    if (kind === 'truck') {
+      c = VEH.truck || (VEH.truck = { st: truckBuild(), wh: wheelPair() });
+      inst(c.st, inner);
+      var wh = TRK.axles.map(function (x) { return pivot(inner, c.wh, x, TRK.wr, 0); });
+      return { g: g, anim: function (dt, st) {
+        var v = st && st.speed ? st.speed : 0;
+        for (i = 0; i < wh.length; i++) wh[i].rotation.z -= dt * v / TRK.wr;
+      } };
+    }
+    if (kind === 'ship') {
+      c = VEH.ship || (VEH.ship = shipBuild());
+      inst(c.st, inner);
+      var radar = pivot(inner, c.radar, -5.0, 3.47, 0);
+      var N = SHIP.bays * SHIP.rows * SHIP.tiers, im = new T.InstancedMesh(contGeo(), _cMat, N), m4 = new T.Matrix4(), cl = new T.Color(), r = rng(77), n = 0;
+      for (var tr = 0; tr < SHIP.tiers; tr++) for (var b = 0; b < SHIP.bays; b++) for (var rw = 0; rw < SHIP.rows; rw++) {
+        m4.makeTranslation(SHIP.x0 + b * SHIP.dx, SHIP.y0 + tr * SHIP.dy, SHIP.z0 + rw * SHIP.dz);
+        im.setMatrixAt(n, m4);
+        cl.copy(lin(SHIP_COLS[Math.floor(r() * SHIP_COLS.length)])).multiplyScalar(0.9 + r() * 0.2);
+        im.setColorAt(n, cl); n++;
+      }
+      im.castShadow = true; im.receiveShadow = true; im.count = 0; inner.add(im);
+      var bob = Math.random() * 6;
+      return { g: g, anim: function (dt, st) {
+        t += dt;
+        var ld = st && typeof st.load === 'number' ? clamp(st.load, 0, 1) : 0;
+        im.count = Math.round(ld * N);
+        radar.rotation.y += dt * 1.5;
+        inner.rotation.x = 0.008 * Math.sin(t * 0.6 + bob);
+        inner.position.y = 0.025 * Math.sin(t * 0.9 + bob);
+      } };
+    }
+    throw new Error('FFModels.vehicle: unbekannt ' + kind);
+  }
+
   // ---------- Items ----------
   // je Item EINE Geometrie (Vertex-Farben) und EIN Material (nach Oberflächenart geteilt)
   var IMATS = {};
   function imat(kind) {
     if (IMATS[kind]) return IMATS[kind];
-    var o = { rock: [0.85, 0.02], ore: [0.55, 0.3], gloss: [0.28, 0.15], metal: [0.3, 0.45], paint: [0.5, 0.2], plastic: [0.45, 0.0], plant: [0.8, 0] }[kind] || [0.6, 0.1];
+    var o = { rock: [0.85, 0.02], ore: [0.55, 0.3], gloss: [0.28, 0.15], metal: [0.3, 0.45], paint: [0.5, 0.2], plastic: [0.45, 0.0], plant: [0.8, 0], rubber: [0.93, 0], pcb: [0.4, 0.2] }[kind] || [0.6, 0.1];
     return (IMATS[kind] = new T.MeshStandardMaterial({ vertexColors: true, roughness: o[0], metalness: o[1] }));
   }
   var ICACHE = {};
@@ -1926,6 +2954,54 @@
       k.cyl('#d0d5da', 0.125, 0.1, 0, 0.014, 0.06, 8, { c: true, rz: HP });
       k.box('#2b2b2d', -0.02, 0.17, 0, 0.06, 0.04, 0.06);
       return 'paint';
+    },
+    plastic: function (k, c) {
+      k.rbox(shade(c, 0.9), 0.012, 0, 0.01, 0.22, 0.028, 0.19, 0.03, { ry: 0.12 });
+      k.rbox(c, 0, 0.03, 0, 0.22, 0.028, 0.19, 0.03);
+      k.rbox(shade(c, 1.06), -0.008, 0.06, -0.004, 0.22, 0.028, 0.19, 0.03, { ry: -0.09 });
+      k.box('#3f78b0', 0.03, 0.088, 0.02, 0.07, 0.003, 0.05, { ry: -0.09 });
+      k.box('#f4f2ea', 0.03, 0.0895, 0.02, 0.04, 0.002, 0.012, { ry: -0.09 });
+      return 'plastic';
+    },
+    rubber: function (k, c) {
+      k.rbox(c, 0, 0, 0, 0.21, 0.12, 0.16, 0.04);
+      for (var i = 0; i < 4; i++) k.box(shade(c, 0.55), -0.075 + i * 0.05, 0.12, 0, 0.014, 0.004, 0.13);
+      k.box('#e2ae1c', 0.0, 0.06, 0.0805, 0.07, 0.03, 0.002);
+      k.cyl(shade(c, 1.3), 0.07, 0.12, -0.05, 0.015, 0.004, 8);
+      return 'rubber';
+    },
+    fuel: function (k, c) {
+      k.rbox(c, 0, 0, 0, 0.17, 0.19, 0.095, 0.025);
+      for (var s = -1; s <= 1; s += 2) {
+        k.box(shade(c, 0.78), 0, 0.095, s * 0.049, 0.15, 0.012, 0.004, { c: true, rz: 0.75 });
+        k.box(shade(c, 0.78), 0, 0.095, s * 0.049, 0.15, 0.012, 0.004, { c: true, rz: -0.75 });
+      }
+      k.box(shade(c, 0.85), -0.015, 0.19, 0, 0.1, 0.012, 0.05);
+      [-0.055, -0.015, 0.025].forEach(function (x) { k.box(shade(c, 0.85), x, 0.19, 0, 0.015, 0.035, 0.04); });
+      k.box(shade(c, 0.85), -0.015, 0.218, 0, 0.1, 0.015, 0.03);
+      k.cyl('#2a2a2a', 0.06, 0.19, 0, 0.022, 0.03, 8);
+      k.box('#f2f2ee', 0.0, 0.07, 0.0485, 0.05, 0.04, 0.002);
+      return 'paint';
+    },
+    circuit: function (k, c) {
+      k.box(c, 0, 0, 0, 0.22, 0.018, 0.16);
+      k.box(shade(c, 0.7), 0, 0.018, 0, 0.2, 0.002, 0.14);
+      for (var i = 0; i < 5; i++) k.box('#d8b24a', -0.02 + (i - 2) * 0.012, 0.0205, 0.0, 0.004, 0.002, 0.13);
+      k.box('#d8b24a', 0.05, 0.0205, -0.04, 0.09, 0.002, 0.004);
+      [[-0.045, 0.02, 0.07, 0.05], [0.055, -0.035, 0.05, 0.04], [0.06, 0.04, 0.04, 0.03]].forEach(function (b) {
+        k.box('#1e1f22', b[0], 0.02, b[1], b[2], 0.016, b[3]);
+        for (var j = 0; j < 4; j++) { k.box('#c8ccd0', b[0] - b[2] / 2 - 0.004, 0.02, b[1] - b[3] / 2 + (j + 0.5) * b[3] / 4, 0.008, 0.004, 0.005); k.box('#c8ccd0', b[0] + b[2] / 2 + 0.004, 0.02, b[1] - b[3] / 2 + (j + 0.5) * b[3] / 4, 0.008, 0.004, 0.005); }
+      });
+      k.cyl('#3f5f9a', -0.085, 0.02, -0.05, 0.012, 0.03, 8); k.cyl('#c8ccd0', -0.085, 0.05, -0.05, 0.012, 0.002, 8);
+      k.cyl('#3f5f9a', -0.085, 0.02, 0.055, 0.012, 0.03, 8);
+      k.box('#e8e4d8', 0.1, 0.02, 0.05, 0.012, 0.025, 0.03);
+      return 'pcb';
+    },
+    fluid: function (k, c) {
+      k.cyl(c, 0, 0, 0, 0.085, 0.2, 14);
+      k.cyl(shade(c, 0.7), 0, 0.06, 0, 0.088, 0.015, 14); k.cyl(shade(c, 0.7), 0, 0.13, 0, 0.088, 0.015, 14);
+      k.cyl('#c8ccd0', 0.04, 0.2, 0.02, 0.015, 0.01, 8);
+      return 'gloss';
     },
     crop: function (k, c) {
       var r = rng(99);
@@ -2059,6 +3135,53 @@
       k.put(gIco(1), '#ffd27a', 0.2, 0.86, 0, 0.05, 0.05, 0.05, { cls: 'g' });
       k.box('#ffffff', 0, 0.06, 0, 0.07, 0.25, 0.07, { cls: 'hz' });
     },
+    // Straße / Fluss (Nachtrag 3). streetlight: Ausleger nach +x; guardrail: 1 Feld entlang x; sign: Schild zeigt nach +x
+    streetlight: function (k) {
+      k.box(C.concD, 0, 0, 0, 0.2, 0.06, 0.2, { cls: 'c' });
+      k.cyl(C.castD, 0, 0.06, 0, 0.06, 0.06, 8, { cls: 'm' });
+      k.cyl('#ffffff', 0, 0.06, 0, 0.042, 0.26, 8, { cls: 'hz' });
+      k.cyl('#7d848a', 0, 0.32, 0, 0.035, 1.95, 8, { top: 0.7, cls: 'm' });
+      k.tube('#7d848a', [[0, 2.2, 0], [0.06, 2.34, 0], [0.22, 2.38, 0], [0.52, 2.38, 0]], 0.022, { cls: 'm' });
+      k.box(C.castD, 0.58, 2.34, 0, 0.24, 0.06, 0.13, { cls: 'm' });
+      k.box(C.lampW, 0.58, 2.33, 0, 0.2, 0.012, 0.1, { cls: 'g' });
+      for (var i = 0; i < 3; i++) k.bolt(Math.cos(i * 2.1) * 0.07, 0.06, Math.sin(i * 2.1) * 0.07, '+y', 0.012);
+    },
+    guardrail: function (k) {
+      for (var x = -0.25; x <= 0.25; x += 0.5) { k.box(C.steelD, x, 0, -0.04, 0.04, 0.34, 0.05, { cls: 'm' }); k.box(C.castD, x, 0.18, -0.01, 0.03, 0.12, 0.04, { cls: 'm' }); }
+      k.box('#b8bec3', 0, 0.2, 0.02, 1.0, 0.12, 0.02, { cls: 'm' });
+      k.box('#9aa0a5', 0, 0.245, 0.032, 1.0, 0.03, 0.01, { cls: 'm' });
+      k.box('#9aa0a5', 0, 0.205, 0.032, 1.0, 0.012, 0.01, { cls: 'm' });
+      k.box(C.lampW, 0.25, 0.25, 0.04, 0.05, 0.025, 0.006, { cls: 'g' });
+      k.bolt(-0.25, 0.26, 0.035, '+z', 0.01); k.bolt(0.25, 0.26, 0.035, '+z', 0.01);
+    },
+    bollard: function (k) {
+      k.cyl(C.castD, 0, 0, 0, 0.13, 0.03, 10, { cls: 'm' });
+      for (var i = 0; i < 4; i++) k.bolt(Math.cos(i * HP + 0.7) * 0.1, 0.03, Math.sin(i * HP + 0.7) * 0.1, '+y', 0.012);
+      k.cyl('#34383c', 0, 0.03, 0, 0.075, 0.2, 10, { top: 0.85, cls: 'm' });
+      k.cyl('#ffffff', 0, 0.12, 0, 0.072, 0.05, 10, { cls: 'hz' });
+      k.cyl('#34383c', 0, 0.23, 0, 0.1, 0.05, 10, { cls: 'm' });
+      k.put(gSphere(10, 5), '#34383c', 0, 0.28, 0, 0.1, 0.035, 0.1, { cls: 'm' });
+    },
+    buoy: function (k, r) {
+      var col = r() < 0.5 ? '#b8382c' : '#2f7d4a';
+      k.cyl(col, 0, -0.12, 0, 0.2, 0.26, 12, { top: 0.85, cls: 'b' });
+      k.cyl('#e8e4da', 0, 0.02, 0, 0.172, 0.06, 12, { cls: 'b' });
+      k.cyl(shade(col, 0.8), 0, 0.14, 0, 0.12, 0.04, 12, { cls: 'b' });
+      for (var i = 0; i < 3; i++) k.beam(col, [Math.cos(i * 2.1) * 0.1, 0.17, Math.sin(i * 2.1) * 0.1], [Math.cos(i * 2.1) * 0.04, 0.6, Math.sin(i * 2.1) * 0.04], 0.025, { cls: 'b' });
+      k.cyl(C.castD, 0, 0.6, 0, 0.05, 0.03, 8, { cls: 'm' });
+      k.put(gCone(8), col, 0, 0.72, 0, 0.07, 0.12, 0.07, { cls: 'b' });
+      k.put(gIco(1), C.lampA, 0, 0.66, 0, 0.03, 0.03, 0.03, { cls: 'g' });
+    },
+    sign: function (k) {
+      k.cyl('#8a9095', 0, 0, 0, 0.025, 0.95, 8, { cls: 'm' });
+      k.cyl(C.concD, 0, 0, 0, 0.07, 0.05, 8, { cls: 'c' });
+      var tri = G('tri', function () { var s = new T.Shape(); s.moveTo(-0.5, -0.43); s.lineTo(0.5, -0.43); s.lineTo(0, 0.43); s.lineTo(-0.5, -0.43); var g = new T.ExtrudeGeometry(s, { depth: 1, bevelEnabled: false }); g.translate(0, 0, -0.5); return flat(g); });
+      k.put(tri, '#c0302a', 0.03, 0.95, 0, 0.42, 0.42, 0.012, { ry: HP, cls: 'b' });
+      k.put(tri, '#f2f0ea', 0.04, 0.94, 0, 0.3, 0.3, 0.004, { ry: HP, cls: 'b' });
+      k.box(C.dark, 0.043, 0.92, 0, 0.004, 0.08, 0.022, { cls: 'b' });
+      k.box(C.dark, 0.043, 0.88, 0, 0.004, 0.022, 0.022, { cls: 'b' });
+      k.box(C.steelD, 0.015, 0.84, 0, 0.02, 0.03, 0.06, { cls: 'm' });
+    },
     cavewall: function (k, r) {
       var h = 1.6 + r() * 1.2, i;
       k.put(lumpy(72, 0.3), '#463f37', 0, 0.25, 0, 0.62, 0.4, 0.62, { jit: 0.12 });
@@ -2072,8 +3195,10 @@
   function deco(kind) {
     var fn = DECO[kind];
     if (!fn) throw new Error('FFModels.deco: unbekannt ' + kind);
-    var o = objOf(variant('d_' + kind, kind === 'cavewall' ? 3 : 4, fn), kind !== 'grass' && kind !== 'reed');
+    var fixed = kind === 'streetlight' || kind === 'guardrail' || kind === 'sign' || kind === 'bollard';
+    var o = objOf(variant('d_' + kind, kind === 'cavewall' ? 3 : (fixed ? 1 : 4), fn), kind !== 'grass' && kind !== 'reed');
     if (kind === 'cavewall') o.rotation.y = Math.random() * PI * 2;
+    if (fixed) o.rotation.y = 0;
     return o;
   }
 
@@ -2124,6 +3249,7 @@
 
   window.FFModels = {
     make: make, belt: belt, tick: tick, item: item, ore: ore, deco: deco, ghost: ghost,
-    caveEntrance: caveEntrance, ICON: ICON, ITEMS: ITEMS, WIRE: WIRE, SPEED: SPEED
+    caveEntrance: caveEntrance, ICON: ICON, ITEMS: ITEMS, WIRE: WIRE, SPEED: SPEED,
+    pipe: pipe, pipeParts: pipeParts, vehicle: vehicle, FLUID: FLUID, PIPE_Y: PY
   };
 })();

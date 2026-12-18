@@ -1,6 +1,6 @@
 # Factory Flow – Schnittstellen-Vertrag
 
-> **WICHTIG – Nachträge am Ende dieser Datei (Abschnitt 11 und 12) haben Vorrang vor allen früheren Abschnitten; 12 vor 11.**
+> **WICHTIG – Nachträge am Ende dieser Datei (Abschnitte 11, 12, 13) haben Vorrang vor allen früheren Abschnitten; der spätere vor dem früheren.**
 
 Gilt für alle Dateien in `ff/`. Wer davon abweichen muss, schreibt es in seinen Bericht.
 Alle Skripte sind klassische Browser-Skripte (kein `import`), die je **ein globales Objekt** setzen:
@@ -312,3 +312,81 @@ Wünsche des Nutzers (wörtlich zusammengefasst): Berge im Hintergrund als richt
 - **Wiese**: mehrere Grüntöne, weiche Flecken, Blumen, instanzierte Grasbüschel (dichter in der Nähe der Kamera bzw. sparsam), Wegspuren; Raster nur dezent.
 - **Fahrende Items**: Positionen zwischen den Sim-Ticks **glätten** (Interpolation zwischen letztem und aktuellem Tick, auch in Kurven), leichte Eigendrehung/Wackeln, kein Springen beim Übergang zwischen Bändern.
 - API bleibt; `st.ore` an `anim` für Bohrer mitgeben (`b.ore`).
+
+---
+
+## 13. Nachtrag 3 – Flüssigkeiten, Rohre, Aufträge (Fluss + Landstraße), Filter, Band-Upgrade (hat Vorrang vor allem davor)
+
+Wünsche des Nutzers: Öl und Grundwasser mit Pumpen, die man **überall auf der Oberfläche** bauen kann (viele nebeneinander sollen gut aussehen), Tanks, **Rohrleitungen zum Legen**; **Aufträge**: an einer Kartenseite ein **Fluss mit Containerschiff** und Laderampe, an einer anderen Seite eine **Landstraße**, auf der ein **LKW** kommt; **Laufband per Klick upgraden** statt abreißen; **Filter** als neue Logistik. Alles im Industrie-Stil (Nieten, Warnstreifen, Absperrungen).
+
+### 13.1 Flüssigkeiten
+- Neue Items mit `fluid: true` (fahren NIE auf Bändern, nur in Rohren): `water` Wasser `#3a8fd6` Preis 0, `oil` Rohöl `#2a2320` Preis 0. `shape: 'fluid'`.
+- Neue feste Items: `plastic` Kunststoff `#e8e4d8` 10 $ shape `'plate'`; `rubber` Gummi `#3b3b3b` 8 $ shape `'block'`; `fuel` Treibstoff (Kanister) `#c23b22` 12 $ shape `'canister'`; `circuit` Platine `#2f7d4a` 90 $ shape `'circuit'`.
+- **Rohre** `pipe` (Rohrleitung, 1×1, cat `'fluid'`, 3 $, kein Strom). Drehung egal. Ein Rohr verbindet sich automatisch mit benachbarten Rohren und mit Flüssigkeits-Ports von Gebäuden, die auf das Rohrfeld zeigen. `b.mask` (Bits 1<<dir für dir 0..3) = verbundene Seiten → Modell `FFModels.pipe(mask)`. `b.mask` wird bei Bau-Änderungen neu berechnet (+`ver`).
+- Flüssigkeits-Ports je Gebäude: `BUILD[t].fins`, `BUILD[t].fouts` (wie ins/outs, lokal `[lx,lz,dir]`), `ports(B)` liefert sie mit `kind: 'fin' | 'fout'`.
+- **Netze**: Zusammenhangskomponenten aus Rohren + angeschlossenen Ports (Tanks gehören dazu). Je Netz eine Flüssigkeit (`net.fluid`, null wenn leer), Inhalt `net.amt`, Kapazität `net.cap` = 10 je Rohr + Tankkapazitäten. Erzeuger füllen bis `cap`, Verbraucher nehmen in ihren Eingangspuffer. Andere Flüssigkeit als `net.fluid` → Erzeuger wartet (Info „Falsche Flüssigkeit im Rohr“). Kein Durchsatzlimit.
+- Speichern: Netzinhalt wird anteilig auf Rohre/Tanks verteilt gespeichert (`b.fl`, `b.fa`) und beim Laden wieder summiert.
+- `FFSim.fluidInfo(world, id) → { fluid, amt, cap }` für Rohr/Tank/Gebäude mit Flüssigkeits-Port (Netz des ersten Ports).
+
+| id | Name | len×wid | Ports | Kosten $ | Strom | Leistung | frei ab |
+|---|---|---|---|---|---|---|---|
+| `water_pump` | Brunnenpumpe | 2×2 | fout `[1,0,0]` | 120 | 2 | 2 Wasser/s | Meilenstein 3 |
+| `oil_pump` | Ölpumpe | 2×2 | fout `[1,0,0]` | 300 | 4 | 1 Öl/s | Meilenstein 4 |
+| `tank` | Tank | 2×2 | fin+fout an allen 8 Randfeld-Seiten (alles ist „fio“: Port gilt als ein- und ausgehend) | 150 | 0 | Kapazität 400 | Meilenstein 3 |
+| `refinery` | Raffinerie | 3×3 | fin `[0,1,2]`, out `[2,1,0]` | 600 | 10 | Rezepte `machine:'refinery'` | Meilenstein 4 |
+| `mixer` | Mischanlage | 3×3 | in `[0,1,2]`, fin `[1,0,3]`, out `[2,1,0]` | 250 | 5 | Rezepte `machine:'mixer'` | Meilenstein 3 |
+- Pumpen: **nur Oberfläche**, auf Gras/Boden (`terr 0`) – nicht Acker, nicht Wasser/Fels/Straße. Keine Quelle nötig.
+- Rezepte (Flüssigkeiten in ins wie Items; Puffer je Flüssigkeit max 4 × n):
+  | id | Maschine | Eingang | Ausgang | Zeit |
+  |---|---|---|---|---|
+  | `r_plastic` | refinery | 3 oil | 1 plastic | 4 |
+  | `r_rubber` | refinery | 2 oil | 1 rubber | 4 |
+  | `r_fuel` | refinery | 2 oil | 1 fuel | 3 |
+  | `r_concrete_w` | mixer | 2 limestone + 2 water | 3 concrete | 4 |
+  | `r_circuit` | assembler | 2 plastic + 3 cable | 1 circuit | 10 |
+- Kraftwerk verbrennt zusätzlich `fuel` (1 je 20 s). Brennstoff-Reihenfolge: coal, biofuel, fuel.
+
+### 13.2 Filter und Band-Upgrade
+- `filter` Filter (1×1, cat `'logistik'`, 15 $, frei ab Meilenstein 2): Eingang hinten, Ausgänge vorn/links/rechts wie Splitter. `b.filter` = Item-id oder null. Passende Items gehen **nur nach vorn**, alle anderen reihum nach links/rechts. Ohne Filter verhält er sich wie ein Splitter. `FFSim.setFilter(world, id, item|null) → bool`. Gespeichert.
+- `FFSim.upgrade(world, id, tier) → bool`: Band (belt1/2/3) auf andere Stufe setzen, **Items und Drehung bleiben**, kostet die Differenz (bei Abstufung Erstattung der Differenz), braucht Freischaltung. Ereignis `{t:'upgrade'}`. `canUpgrade(world, id, tier) → {ok, why, cost}`.
+
+### 13.3 Gelände: Fluss und Landstraße (Oberfläche)
+- **Fluss** entlang der **Ostseite** (ca. x 84..91, ganze Höhe, leicht geschwungen erlaubt, aber Uferlinie auf Feldern): `terr 2` (Wasser). Westlich davon eine **Kaimauer** `terr 6` (befestigter Beton-Kai, bebaubar? NEIN – nur Hafenanlage) ca. 2 Felder breit am Hafen-Abschnitt. Östlich vom Fluss: Ufer + Berge.
+- **Landstraße** von der **Westseite** herein (ca. bei y 40..60, 2 Felder breit), `terr 5` (Straße, nicht bebaubar), bis zum LKW-Hof.
+- Höhleneingänge, HQ und Äcker dürfen nicht kollidieren (Generator verschiebt bei Bedarf, alte Stände werden wie gehabt bereinigt + erstattet; Speicherversion 4).
+- `area.river = { x0, x1, y0, y1, path: [[x,y],…] }` (Mittellinie, für Darstellung/Schiff), `area.road = { cells: [[x,y],…], path: [[x,y],…] }` (Mittellinie von Kartenrand bis Hof, für LKW-Fahrt), beide nur auf `top`.
+
+### 13.4 Aufträge: LKW-Hof und Hafen
+- Feste Gebäude (vom Generator gesetzt, `fixed`, `cat: null`):
+  - `dock_truck` Laderampe (LKW), 3×3, am Ende der Landstraße; Eingänge an den drei Seiten, die NICHT zur Straße zeigen (je Mitte). Ab Start aktiv.
+  - `dock_ship` Hafen-Ladekran, 3×5 (len 3 zum Fluss, wid 5 entlang Ufer), am Kai; Eingänge an der Landseite (3 Stück verteilt) und den Schmalseiten. Aktiv ab **Meilenstein 3** (vorher „Hafen gesperrt“).
+- `world.orders = { truck: O, ship: O }`, `O = { phase: 'arrive'|'load'|'leave'|'wait'|'locked', t, items: {id: n}, got: {id: n}, reward, no }`.
+  - `arrive` 6 s (LKW) / 12 s (Schiff) → `load` (Dock nimmt nur Items an, die im Auftrag noch fehlen; andere blockieren – Info zeigt das) → wenn alles da: Geld `reward`, Ereignis `{t:'order', src, money}`, `earned` +, → `leave` 6/12 s → `wait` 10/25 s → neuer Auftrag → `arrive`.
+  - Auftrag erzeugen (deterministisch aus `world.rng`, gespeichert): nur Items, die der Spieler herstellen kann (freigeschaltetes Rezept bzw. Erz aus offener Höhle, Weizen falls Farm frei), keine Flüssigkeiten. LKW: 1–2 Sorten, kleine Mengen (≈ 20–60 s Produktion einer einfachen Linie), Belohnung ≈ 2,0 × Verkaufswert. Schiff: 2–4 Sorten, große Mengen, Belohnung ≈ 2,6 × Verkaufswert + Bonus. Mengen steigen mit Meilenstein.
+  - `FFSim.skipOrder(world, src) → bool`: Auftrag ablehnen (nur in `load`), Fahrzeug fährt leer ab, danach normal `wait`. Kosten: nichts, aber `wait` doppelt so lang.
+  - `t` zählt in jeder Phase hoch (Sekunden), damit render.js die Fahrzeuge animieren kann.
+- Meilenstein-Änderungen: Meilenstein 2 schaltet zusätzlich `filter` frei; 3 zusätzlich `water_pump`, `pipe`, `tank`, `mixer`, `r_concrete_w` und den Hafen; 4 zusätzlich `oil_pump`, `refinery`, `r_plastic`, `r_rubber`, `r_fuel`; 6 zusätzlich `r_circuit`. Neuer **Meilenstein 8 „Petrochemie“**: 200 plastic, 40 circuit, 100 fuel → 40000 $. (Der alte letzte Meilenstein 7 bleibt davor.)
+
+### 13.5 Modelle (models.js) – alles im Industrie-Stil
+- `make(type)` für `water_pump` (Brunnenbohrturm, Pumpe, kleiner Druckkessel, Wasserzähler), `oil_pump` (nickende Pferdekopfpumpe mit Gegengewicht, Kurbel, Motor, Absperrgitter – mehrere nebeneinander müssen schön aussehen), `tank` (großer genieteter Zylindertank, Leiter, Geländer, Füllstandsanzeige über `st.fill` 0..1, Farbe der Flüssigkeit über `st.fluid`), `refinery` (Destillationskolonnen, Rohrbrücken, Fackel mit Flamme), `mixer` (drehende Mischtrommel, Silo, Förderband-Schütte), `filter` (wie Splitter, mit Sieb/Klappe und farbigem Anzeigeschild `st.filterItem`), `dock_truck` (Laderampe mit Rolltor, Puffern, Warnstreifen, Ampel), `dock_ship` (Kai-Containerkran / Portalkran mit Laufkatze, Poller, Container-Stapel).
+- `pipe(mask)` → `{ g }`: Rohr-Stücke für alle 16 Masken (gerade, Bogen, T, Kreuz, Endkappe, einzeln), Flansche mit Schrauben, Rohrstützen am Boden, Rohr-Achse auf Höhe ~0.45, Farbe Stahl mit Farbring je Inhalt optional (`st`). Geteilte Geometrien je Maske.
+- `vehicle('truck')` → `{ g, anim(dt, st) }` Sattelzug mit Container-Auflieger (Räder drehen bei `st.speed`), `vehicle('ship')` → Containerschiff (Rumpf, Brücke, Containerreihen; `st.load` 0..1 zeigt mehr/weniger Container).
+- `item()` für plastic, rubber, fuel (Kanister), circuit (Platine mit Chips).
+- Deko für Straße/Fluss: `deco('streetlight' | 'guardrail' | 'bollard' | 'buoy' | 'sign')`.
+- Kein Preis/ICON-Verlust: `ICON` für alle neuen Typen.
+
+### 13.6 Darstellung (render.js)
+- Fluss: fließendes Wasser (animierte Textur entlang `river.path`), Uferböschung, Kaimauer aus Beton mit Pollern und Fendern am Hafen, Bojen. Gegenüber Ufer + Berge.
+- Landstraße: Asphalt mit Mittellinie/Randlinien, Leitplanken, Straßenlaternen, führt sichtbar aus der Karte hinaus in die Berge (Tunnel- oder Passstraße).
+- LKW fährt nach `world.orders.truck` (`phase`, `t`): `arrive` vom Kartenrand entlang `road.path` zur Rampe, `load` steht an der Rampe (rückwärts angedockt), `leave` fährt zurück/weg, `wait` unsichtbar. Schiff analog entlang `river.path` zum Kran, `st.load` = Fortschritt.
+- Rohre über `FFModels.pipe(b.mask)` (Instancing je Maske empfohlen). Tank-`anim` mit `st.fill`, `st.fluid`. Filter mit `st.filterItem = b.filter`.
+- Gebäude-`st` bekommt zusätzlich: `fill`, `fluid` (aus `FFSim.fluidInfo`), `filterItem`.
+
+### 13.7 Bedienung (main.js, index.html, style.css)
+- Neue Bau-Kategorie **„Flüssig“** (`cat 'fluid'`): Brunnenpumpe, Ölpumpe, Rohr, Tank, Raffinerie, Mischanlage. Filter unter Logistik.
+- **Rohre ziehen** wie Bänder (L-Pfad), ohne Drehung; Vorschau. Ersetzt nichts.
+- **Band-Upgrade**: (a) Info-Fenster eines Bandes: Knöpfe „Stufe II (+$x)“/„Stufe III“; (b) Werkzeug: im Bau-Modus mit Band II/III über bestehende Bänder ziehen → `FFSim.upgrade` statt Abriss (Items bleiben), Kosten-Vorschau.
+- **Filter**: Info-Fenster mit Item-Auswahl (Raster aller festen Items mit Farbe, „Kein Filter“).
+- **Aufträge**: HUD-Chip „Aufträge“ (LKW- und Schiff-Symbol mit Fortschritt) → Fenster mit beiden Aufträgen (benötigte Items mit Fortschritt, Belohnung, Phase-Text „LKW kommt in 4 s“, „Wird beladen“, „Hafen ab Meilenstein 3“), Knopf „Ablehnen“. Tippen auf Rampe/Kran öffnet dasselbe Info. Abschluss: Geld-Effekt + Toast.
+- Flüssigkeits-Anzeige im Info-Fenster (Netz: Inhalt/Kapazität, Flüssigkeit) für Pumpen, Rohre, Tanks, Raffinerie, Mischanlage. Zustände: „Kein Rohr angeschlossen“, „Rohr voll“, „Falsche Flüssigkeit im Rohr“.
+- Tipps/Hilfe kurz um Rohre und Aufträge ergänzen.
