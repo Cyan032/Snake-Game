@@ -431,15 +431,42 @@
     return rc.ins.map(([it, n]) => `${sw(it)}${n}× ${iname(it)}`).join(' + ') + ` → ${sw(rc.out[0])}${rc.out[1]}× ${iname(rc.out[0])}<br><small>${rc.ins.map(([it, n]) => fmtR(n * k) + ' ' + iname(it)).join(', ')} → ${fmtR(rc.out[1] * k)} ${iname(rc.out[0])} pro Minute</small>`;
   }
   const fmtR = (v) => (Math.round(v * 10) / 10).toLocaleString('de-DE');
+  // Was kommt an den Eingängen an? Angeschlossene Zulieferer und ein dort festsitzendes Item
+  function feedOf(b) {
+    const D = S.DIR, out = { ins: 0, fed: 0, stuck: null };
+    for (const p of S.ports(b)) {
+      if (p.kind !== 'in') continue;
+      out.ins++;
+      const nx = p.x + D[p.dir][0], ny = p.y + D[p.dir][1], n = S.at(world, b.area || 'top', nx, ny), back = (p.dir + 2) % 4;
+      if (!n || n === b) continue;
+      if (!S.ports(n).some((q) => q.kind === 'out' && q.x === nx && q.y === ny && q.dir === back)) continue;
+      out.fed++;
+      const it = n.items && n.items[0];
+      if (it && it.p >= 0.97 && !out.stuck) out.stuck = it.id;
+    }
+    return out;
+  }
+  function inputStatus(b) {
+    const f = feedOf(b);
+    if (!f.ins) return null;
+    if (!f.fed) return ['bad', f.ins > 1 ? 'Kein Band an den Eingängen (türkise Pfeile)' : 'Kein Band am Eingang (hinten, türkiser Pfeil)'];
+    if (f.stuck) {
+      const rc = b.recipe && S.RECIPES[b.recipe];
+      const ok = b.type === 'plant' ? (f.stuck === 'coal' || f.stuck === 'biofuel') : rc ? rc.ins.some(([it]) => it === f.stuck) : b.type === 'smelter' ? /^ore_(iron|copper)$/.test(f.stuck) : true;
+      if (!ok) return ['bad', 'Falsches Material am Eingang: ' + iname(f.stuck)];
+    }
+    return null;
+  }
   function statusOf(b) {
     const def = S.BUILD[b.type] || {};
     if (def.power > 0 && !b.sat) return ['bad', 'Kein Strom'];
     if (b.on) return b.sat < 0.999 ? ['wait', 'Arbeitet langsam · Strom ' + Math.round(b.sat * 100) + ' %'] : ['ok', 'Arbeitet'];
-    if (['smelter', 'press', 'assembler'].includes(b.type) && !b.recipe) return ['wait', b.type === 'smelter' ? 'Wartet auf Erz' : 'Kein Rezept gewählt'];
     if (b.outb && b.outb.n >= 10) return ['wait', 'Ausgang voll – Band anschließen'];
+    if (['smelter', 'press', 'assembler', 'plant'].includes(b.type)) { const is = inputStatus(b); if (is) return is; }
+    if (['smelter', 'press', 'assembler'].includes(b.type) && !b.recipe) return ['wait', b.type === 'smelter' ? 'Wartet auf Erz' : 'Kein Rezept gewählt'];
     if (b.type === 'drill' || b.type === 'farm') return ['wait', 'Gestaut'];
     if (b.type === 'plant') return ['wait', 'Braucht Kohle oder Bio-Briketts'];
-    return ['wait', 'Wartet auf Zutaten'];
+    return ['wait', 'Hat Strom · wartet auf Zutaten'];
   }
   function updateInfo() {
     const b = st.sel && world.blds[st.sel];
@@ -512,7 +539,7 @@
     if ((el = q('st'))) { const [c, t] = statusOf(b); el.className = 'st ' + c; el.textContent = t; }
     if ((el = q('items'))) el.textContent = (b.items ? b.items.length : 0) + '/3';
     if ((el = q('prog'))) el.style.width = Math.round((b.prog || 0) * 100) + '%';
-    if ((el = q('pow'))) { const p = world.power || {}; el.textContent = fmtR(p.supply || 0) + ' / ' + fmtR(p.demand || 0) + ' MW'; }
+    if ((el = q('pow'))) { const p = world.power || {}; el.textContent = 'Verbrauch ' + fmtR(p.demand || 0) + ' von ' + fmtR(p.supply || 0) + ' MW'; }
     if ((el = q('lbuf'))) { const t = b.type === 'lift_top' ? b : world.blds[b.pair]; const inb = (t && t.inb) || {}, ks = Object.keys(inb).filter((k) => inb[k] > 0), sum = ks.reduce((a, k) => a + inb[k], 0); el.innerHTML = sum ? ks.map((k) => `${sw(k)}${iname(k)} ${inb[k]}`).join(' · ') + ` <small class="muted">(${sum}/40)</small>` : 'nichts'; }
     if ((el = q('buf'))) {
       const rc = b.recipe && S.RECIPES[b.recipe];
@@ -600,7 +627,7 @@
   let lastMsReady = null;
   function updateHud() {
     const p = world.power || { supply: 0, demand: 0, sat: 1 };
-    $('pow').textContent = fmtR(p.supply || 0) + '/' + fmtR(p.demand || 0);
+    $('pow').textContent = fmtR(p.demand || 0) + '/' + fmtR(p.supply || 0);
     $('powChip').classList.toggle('bad', (p.sat == null ? 1 : p.sat) < 0.999 && p.demand > 0);
     const ms = S.MILESTONES[world.ms];
     $('msNum').textContent = ms ? world.ms : '★';

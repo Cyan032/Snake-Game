@@ -13,6 +13,7 @@
   - Bohrer (auf Erz) und Farm (auf Ackerboden) liefern Rohstoffe. Bänder I/II/III (0.6/1.2/2.4 Felder/s, 3 Items je Feld), Splitter, Zusammenführer, Lager.
   - Fertigung in Schmelze, Formpresse und Montagewerk.
   - Strom: HQ liefert 12 MW, Kohlekraftwerk 30 MW (Kohle oder Bio-Brikett), Masten mit Reichweite 6 und Verbindung 12.
+  - Anzeige: Kabel zwischen Netzknoten (Spannbaum) und von jeder versorgten Maschine zum nächsten Knoten (`buildWires` in `render.js`, nur Optik). HUD-Strom = genutzt/verfügbar. Info-Fenster nennt den Grund beim Warten (kein Band am Eingang, falsches Material, Ausgang voll).
   - 7 Meilensteine: Lieferungen ans HQ schalten Gebäude und Rezepte frei; Überschuss am HQ wird zu 50 % verkauft. Geld kommt vom Verkaufsterminal.
 - **Speichern:**
   - `ff.save = {_t, z}`, wobei `z` der kompakte Text aus `serialize` + `cam` + `area` ist (Speicherversion `SAVE_VERSION`; `deserialize` gibt bei falscher Version `null` zurück).

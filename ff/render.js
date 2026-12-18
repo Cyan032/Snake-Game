@@ -557,6 +557,63 @@
     return bp;
   }
 
+  // Stromkabel: Netzknoten als Spannbaum (Abstand ≤ 12), jede Maschine zum nächsten Knoten in Reichweite
+  var wireObj = null, WRANGE = { pole: 6, plant: 6, hq: 8, lift_top: 6, lift_down: 6 }, WPOW = { drill: 1, farm: 1, smelter: 1, press: 1, assembler: 1 };
+  function wireAnchor(b) {
+    var W = (window.FFModels && FFModels.WIRE) || {}, a = W[b.type], cx = b.x + b.w / 2, cz = b.y + b.h / 2;
+    if (!a) return [cx, b.type === 'assembler' ? 1.5 : 1.25, cz];
+    var th = -b.r * PI / 2, c = Math.cos(th), sn = Math.sin(th);
+    return [cx + a[0] * c + a[2] * sn, a[1], cz - a[0] * sn + a[2] * c];
+  }
+  function sag(pos, p, q, drop) {
+    var N = 8, prev = p;
+    for (var i = 1; i <= N; i++) {
+      var t = i / N, y = p[1] + (q[1] - p[1]) * t - drop * 4 * t * (1 - t);
+      var cur = [p[0] + (q[0] - p[0]) * t, y, p[2] + (q[2] - p[2]) * t];
+      pos.push(prev[0], prev[1], prev[2], cur[0], cur[1], cur[2]); prev = cur;
+    }
+  }
+  function buildWires(list) {
+    if (wireObj) { bldRoot.remove(wireObj); wireObj.geometry.dispose(); wireObj = null; }
+    var nodes = [], mach = [], i, j;
+    for (i = 0; i < list.length; i++) {
+      var b = list[i]; if (bArea(b) !== R.area) continue;
+      if (WRANGE[b.type]) nodes.push(b); else if (WPOW[b.type]) mach.push(b);
+    }
+    if (!nodes.length) return;
+    var cx = function (b) { return b.x + b.w / 2; }, cy = function (b) { return b.y + b.h / 2; };
+    var edges = [];
+    for (i = 0; i < nodes.length; i++) for (j = i + 1; j < nodes.length; j++) {
+      var dx = cx(nodes[i]) - cx(nodes[j]), dy = cy(nodes[i]) - cy(nodes[j]), d = dx * dx + dy * dy;
+      if (d <= 144 + 1e-6) edges.push([d, i, j]);
+    }
+    edges.sort(function (a, c) { return a[0] - c[0]; });
+    var par = nodes.map(function (_, k) { return k; });
+    var find = function (a) { while (par[a] !== a) { par[a] = par[par[a]]; a = par[a]; } return a; };
+    var pos = [], anc = nodes.map(wireAnchor);
+    for (i = 0; i < edges.length; i++) {
+      var e = edges[i], ra = find(e[1]), rb = find(e[2]);
+      if (ra === rb) continue;
+      par[ra] = rb;
+      sag(pos, anc[e[1]], anc[e[2]], 0.08 + Math.sqrt(e[0]) * 0.035);
+    }
+    for (i = 0; i < mach.length; i++) {
+      var m = mach[i], best = -1, bd = 1e9;
+      for (j = 0; j < nodes.length; j++) {
+        var ex = cx(m) - cx(nodes[j]), ey = cy(m) - cy(nodes[j]), dd = ex * ex + ey * ey, rg = WRANGE[nodes[j].type];
+        if (dd <= rg * rg + 1e-6 && dd < bd) { bd = dd; best = j; }
+      }
+      if (best >= 0) sag(pos, wireAnchor(m), anc[best], 0.06 + Math.sqrt(bd) * 0.03);
+    }
+    if (!pos.length) return;
+    var g = new T.BufferGeometry();
+    g.setAttribute('position', new T.Float32BufferAttribute(pos, 3));
+    var cave = R.area !== 'top';
+    wireObj = new T.LineSegments(g, new T.LineBasicMaterial({ color: cave ? 0xd09a5a : 0x2b2622, transparent: true, opacity: 0.9 }));
+    wireObj.frustumCulled = false;
+    bldRoot.add(wireObj);
+  }
+
   function sync() {
     lastVer = world.ver;
     var list = world.list || Object.keys(world.blds).map(function (k) { return world.blds[k]; });
@@ -596,6 +653,7 @@
     for (var bk in beltProto) if (!belts[bk] && beltProto[bk]) beltProto[bk].set.ims.forEach(function (im) { im.count = 0; });
     for (bk in belts) { var bp = getBelt(belts[bk].tier, belts[bk].shape); fillSet(bp.set, belts[bk].tr); beltUsed[bk] = bp; }
     updOre();
+    buildWires(list);
     if (hl.id != null) placeHl();
   }
 
